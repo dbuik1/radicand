@@ -5,8 +5,8 @@ headless Chromium; axe-core restricted to WCAG 2.0/2.1/2.2 A+AA tags, plus
 custom keyboard / focus / target-size / reflow / live-region / naming checks).
 Themes audited: **light, dark, high-contrast**.
 
-Latest run: 30 violations (30 known, 0 new), 0 stale known issues, 60
-warnings (axe-incomplete). Every check in sections B–G passed.
+Latest run (30 November 2026): 30 violations (30 known, 0 new), 0 stale known
+issues, 24 warnings (axe-incomplete). Every check in sections B–G passed.
 
 Scan inventory: each theme is axe-scanned in ten states – `symbols`, `finder`
 (the `\` finder open), `drawing`, `my-library`, `settings`,
@@ -40,20 +40,23 @@ escape step) and names and headings.
 
 ## Open findings (tracked in known-issues.json)
 
-The single remaining violation is inside **MathLive's shadow internals**. It is
-reported once per scan, and each theme is scanned once per workspace mode plus
-once with the `\` finder open, so one underlying issue accounts for every entry
-in the run. Each known-issue id names the scan it was seen in
-(`axe-mathlive:<theme>:<scan>:<rule>:<selector>`), so the same rule reported in
-a new mode is a new finding; an entry the run no longer reports is listed as
-stale and fails the run until it is removed.
+The single remaining violation is an axe false positive on the field's
+`role="math"`. It is reported once per scan, and each theme is scanned once
+per workspace mode plus once with the `\` finder open, so one underlying
+issue accounts for every entry in the run. Each known-issue id names the scan
+it was seen in (`axe-mathlive:<theme>:<scan>:<rule>:<selector>`), so the same
+rule reported in a new mode is a new finding; an entry the run no longer
+reports is listed as stale and fails the run until it is removed.
 
-1. **`nested-interactive` on `math-field`** – the focusable host wraps its
-   focusable internal sink. This is MathLive's architecture; not safely fixable
-   from the outside. Revisit on MathLive upgrades. A MathLive 0.111.0 upgrade
-   was trialled: the element's role changed from `math` to `group`, but axe
-   still flags `#equation-editor` with "Element has focusable descendants", so
-   the known issue stays (the project remains on 0.110.0).
+1. **`nested-interactive` on `#equation-editor`** – axe-core (4.12.1) still
+   marks `math` as having presentational children, so it flags the field for
+   holding MathLive's focusable textbox. WAI-ARIA removed that property from
+   `math` (w3c/aria#425); ARIA 1.2 lists "Children Presentational: False".
+   Chrome exposes the textbox inside the field, and check G fails if it stops
+   doing so. The role is the panel's own attribute, not MathLive's: MathLive
+   0.110 also gives the field `math` through ElementInternals, which axe does
+   not read, and 0.111.0 switched that default to `group`. Whether `math` or
+   `group` reads better is for a screen-reader listen to decide, not axe.
 
 ## Recently fixed
 
