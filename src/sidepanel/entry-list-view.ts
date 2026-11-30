@@ -61,6 +61,8 @@ export interface EntryListStore<E extends StoredEntry> {
   get(): readonly E[];
   onChange(listener: (entries: readonly E[], kind: 'content' | 'usage') => void): () => void;
   isReadOnly(): boolean;
+  /** Why the stored entries could not be read, or null once they were. */
+  loadProblem(): string | null;
   delete(id: string): boolean;
   restore(entry: E): boolean;
   exportJson(): string;
@@ -414,7 +416,8 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
           }
         : null;
 
-    const readOnly = store.isReadOnly();
+    const problem = store.loadProblem();
+    const readOnly = store.isReadOnly() || problem !== null;
     const all = store.get();
     config.beforeRebuild?.(all);
     if (ordered === null || ordered.all !== all || orderStale) {
@@ -451,7 +454,10 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     tools.hidden = isEmpty && empty !== null && !empty.hidden;
 
     message.hidden = true;
-    if (readOnly) {
+    if (problem !== null) {
+      message.hidden = false;
+      message.textContent = problem;
+    } else if (readOnly) {
       message.hidden = false;
       message.textContent =
         `These ${noun.many} were saved by a newer version of Radicand, ` +

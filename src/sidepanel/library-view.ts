@@ -122,6 +122,7 @@ export function buildLibraryPanel(
       get: library.getLibraryEntries,
       onChange: library.onLibraryChange,
       isReadOnly: library.isLibraryReadOnly,
+      loadProblem: library.libraryLoadProblem,
       delete: library.deleteLibraryEntry,
       restore: library.restoreLibraryEntry,
       exportJson: library.exportLibrary,

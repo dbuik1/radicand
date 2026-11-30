@@ -72,6 +72,7 @@ export function freeTrigger(trigger: string, taken: (trigger: string) => boolean
 const store = createEntryStore<Shortcut>({
   storageKey: 'shortcuts',
   noun: 'shortcut list',
+  items: 'shortcuts',
   normalise: normaliseShortcut,
   contentKey: (entry) => entry.trigger,
   // Two shortcuts cannot share a trigger, so an imported duplicate gets the
@@ -88,6 +89,8 @@ export const loadShortcuts = store.load;
 export const getShortcuts = store.get;
 /** True when a newer schema version owns the stored record. */
 export const areShortcutsReadOnly = store.isReadOnly;
+/** Why the shortcuts could not be read, or null. */
+export const shortcutsLoadProblem = store.loadProblem;
 export const addShortcut: (fields: NewShortcut) => Shortcut = store.add;
 export const updateShortcut: (id: string, patch: Partial<NewShortcut>) => Shortcut | null =
   store.update;

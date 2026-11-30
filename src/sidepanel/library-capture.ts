@@ -13,7 +13,7 @@ import type { EditorController } from './editor';
 import { announce, report } from './a11y';
 import { createLibraryForm } from './library-form';
 import { spokenName } from './name-maths';
-import { addLibraryEntry, isLibraryReadOnly } from './library';
+import { addLibraryEntry, isLibraryReadOnly, libraryLoadProblem } from './library';
 
 export interface LibraryCapture {
   /** The "Save to library" button, for the equation actions row. */
@@ -59,10 +59,15 @@ export function createLibraryCapture(
       announce('Nothing to save. The equation is empty.', 'assertive');
       return;
     }
+    const problem = libraryLoadProblem();
+    if (problem !== null) {
+      report(problem, 'error');
+      return;
+    }
     if (isLibraryReadOnly()) {
-      announce(
-        'The library was saved by a newer version of the extension and is read-only here.',
-        'assertive',
+      report(
+        'Your formulae were saved by a newer version of Radicand, so they can’t be changed here.',
+        'error',
       );
       return;
     }

@@ -121,6 +121,28 @@ describe('expression library store', () => {
     vi.restoreAllMocks();
   });
 
+  it('reports a failed load and never writes over the record it could not read', async () => {
+    vi.resetModules();
+    const fake = fakeChrome();
+    fake.stored.set('library', { version: 1, entries: [{ id: 'kept', name: 'Kept', body: 'x' }] });
+    fake.chrome.storage.local.get.mockRejectedValueOnce(new Error('IO error'));
+    vi.stubGlobal('chrome', fake.chrome);
+    vi.stubGlobal('document', { getElementById: () => null });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const a11y = await import('./a11y');
+    const shown: string[] = [];
+    a11y.setResultDisplay((message, kind) => shown.push(`${kind}: ${message}`));
+    const library = await import('./library');
+    await library.loadLibrary();
+
+    const problem = 'Your formulae couldn’t be loaded. Close Radicand and open it again.';
+    expect(library.libraryLoadProblem()).toBe(problem);
+    expect(shown).toEqual([`error: ${problem}`]);
+    expect(() => library.addLibraryEntry({ name: 'n', body: 'y' })).toThrow(problem);
+    expect(fake.chrome.storage.local.set).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   it('drops a malformed entry without losing its neighbours', async () => {
     const good = {
       id: 'keep',
