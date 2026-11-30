@@ -63,7 +63,25 @@ export function addRecent(item: RecentSymbol): void {
   }
 }
 
-/** Load persisted recents once. Notifies listeners if anything was restored. */
+/** The stored list's usable symbols, or null when it holds none. */
+function parseStored(value: unknown): RecentSymbol[] | null {
+  if (!Array.isArray(value)) return null;
+  const parsed = value
+    .filter(
+      (v): v is RecentSymbol =>
+        !!v &&
+        typeof v.glyph === 'string' &&
+        typeof v.label === 'string' &&
+        typeof v.latex === 'string',
+    )
+    .slice(0, MAX);
+  return parsed.length > 0 ? parsed : null;
+}
+
+/**
+ * Load persisted recents once, then follow the list as other windows change
+ * it. Notifies listeners whenever the list changes.
+ */
 export async function loadRecent(): Promise<void> {
   if (loaded || !hasChromeStorage()) {
     loaded = true;
@@ -72,20 +90,20 @@ export async function loadRecent(): Promise<void> {
   loaded = true;
   try {
     const stored = await chrome.storage.local.get(STORAGE_KEY);
-    const value = stored[STORAGE_KEY] as RecentSymbol[] | undefined;
-    if (Array.isArray(value) && value.length > 0) {
-      recent = value
-        .filter(
-          (v): v is RecentSymbol =>
-            !!v &&
-            typeof v.glyph === 'string' &&
-            typeof v.label === 'string' &&
-            typeof v.latex === 'string',
-        )
-        .slice(0, MAX);
+    const value = parseStored(stored[STORAGE_KEY]);
+    if (value) {
+      recent = value;
       notify();
     }
   } catch (error) {
     console.error('Failed to load recent symbols:', error);
   }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes[STORAGE_KEY]) return;
+    const value = parseStored(changes[STORAGE_KEY].newValue);
+    // This window's own write comes back unchanged and needs no redraw.
+    if (!value || JSON.stringify(value) === JSON.stringify(recent)) return;
+    recent = value;
+    notify();
+  });
 }
