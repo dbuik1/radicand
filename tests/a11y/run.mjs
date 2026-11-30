@@ -1168,6 +1168,40 @@ try {
     });
   }
 
+  // The field as Chrome exposes it: `math` named "Equation", with MathLive's
+  // focusable textbox exposed inside it. The allow-listed nested-interactive
+  // entries are safe only while Chrome keeps that textbox in the tree, since
+  // axe-core still treats `math` children as presentational.
+  const cdp = await namesPage.context().newCDPSession(namesPage);
+  const { root } = await cdp.send('DOM.getDocument');
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'math-field' });
+  const { nodes: fieldNodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+  const field = fieldNodes.find((n) => !n.ignored);
+  const { nodes: allNodes } = await cdp.send('Accessibility.getFullAXTree');
+  const byId = new Map(allNodes.map((n) => [n.nodeId, n]));
+  // The nearest ancestor the tree exposes, skipping ignored wrappers such as
+  // the shadow root.
+  const exposedParent = (n) => {
+    let p = byId.get(n.parentId);
+    while (p?.ignored) p = byId.get(p.parentId);
+    return p;
+  };
+  const fieldInTree = allNodes.find((n) => !n.ignored && n.backendDOMNodeId === field?.backendDOMNodeId);
+  const textbox = allNodes.find(
+    (n) => n.role?.value === 'textbox' && fieldInTree && exposedParent(n) === fieldInTree,
+  );
+  const exposed = `${field?.role?.value} "${field?.name?.value}" holding ${textbox ? `textbox "${textbox.name?.value}"` : 'no textbox'}`;
+  if (field?.role?.value !== 'math' || field?.name?.value !== 'Equation' || textbox?.name?.value !== 'Equation') {
+    findings.push({
+      id: 'name:equation-field',
+      severity: 'violation',
+      detail: `the equation field is exposed as ${exposed}, not math "Equation" holding textbox "Equation"`,
+    });
+  } else {
+    console.log(`  Equation field exposed as ${exposed}`);
+  }
+  await cdp.detach();
+
   // Check heading order
   const headings = await namesPage.evaluate(() => {
     return Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6')).map((h) => {
