@@ -22,7 +22,6 @@ import type { EditorController } from './editor';
 import { createPalette } from './palette';
 import { createDrawToFind } from './draw-find';
 import { buildLibraryPanel } from './library-view';
-import { getLibraryEntries, onLibraryChange } from './library';
 import { createLibraryCapture } from './library-capture';
 import type { LibraryCapture } from './library-capture';
 import { createSettingsView } from './settings-view';
@@ -235,25 +234,20 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
       };
     },
     library: () => {
-      const body = document.createElement('div');
-      const panel = buildLibraryPanel(editor, { onEscape: () => close('field') });
-      // Saving starts here, beside the formulae it adds to.
+      // Saving starts here, above the formulae it adds to.
       capture.button.classList.add('library-save');
       bindPart('saveToLibrary', capture.button);
-      body.append(capture.button, panel.element);
-      const status = document.createElement('p');
-      const syncStatus = (): void => {
-        const count = getLibraryEntries().length;
-        status.textContent =
-          count === 0 ? 'No formulae saved yet' : `${count} formula${count === 1 ? '' : 'e'}`;
-      };
-      onLibraryChange(syncStatus);
-      syncStatus();
+      const panel = buildLibraryPanel(editor, {
+        onEscape: () => close('field'),
+        leading: capture.button,
+      });
       return {
-        body,
-        status,
-        focus: () => body.querySelector<HTMLElement>('#library-filter')?.focus(),
-        onOpen: panel.refresh,
+        body: panel.element,
+        status: panel.status,
+        focus: panel.focus,
+        onOpen: panel.reorder,
+        // A form left open is abandoned: the tab always reopens on the list.
+        onClose: panel.reset,
       };
     },
     customShortcuts: () => {

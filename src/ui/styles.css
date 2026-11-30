@@ -1778,6 +1778,12 @@ input:user-invalid,
   gap: var(--space-1);
 }
 
+/* The field's gap spaces its hint and error lines; an empty one, kept so a
+   later message is announced, takes no room. */
+.library-form__field > p {
+  margin: 0;
+}
+
 .library-form__label {
   font-weight: 600;
   font-size: var(--font-small);
@@ -1830,6 +1836,15 @@ input:user-invalid,
   flex-direction: column;
   gap: var(--space-2);
   padding-top: var(--space-2);
+}
+
+/* The list view and the empty state stack their parts; a form shown in
+   the list's place brings its own spacing. */
+.library-panel__view,
+.library-panel__empty-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 /* The filter's label sits above it; the sort order shares its line. */
@@ -1995,13 +2010,6 @@ input:user-invalid,
   font-size: var(--font-code);
 }
 
-.shortcuts-panel__list-view,
-.shortcuts-panel__empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
 .shortcuts-common {
   display: flex;
   flex-direction: column;
@@ -2049,7 +2057,7 @@ input:user-invalid,
   white-space: nowrap;
 }
 
-.shortcuts-import__summary {
+.library-panel__summary {
   margin: 0;
   font-size: var(--font-small);
 }
@@ -2079,6 +2087,14 @@ input:user-invalid,
 }
 
 .shortcut-list__desc {
+  font-size: var(--font-small);
+}
+
+.shortcut-list__keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
   font-size: var(--font-small);
 }
 

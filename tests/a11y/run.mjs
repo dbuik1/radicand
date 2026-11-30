@@ -72,7 +72,7 @@ async function addCommonShortcuts(page) {
     () =>
       [...document.querySelectorAll('.mode:not([hidden]) button')]
         .map((el) => el.textContent.trim())
-        .find((t) => /^Add \d+ common shortcuts$/.test(t)) ?? '',
+        .find((t) => t === 'Add common shortcuts') ?? '',
   );
   if (label === '') throw new Error('the Shortcuts tab did not open on its empty state');
   await clickButton(page, label);
@@ -1104,7 +1104,7 @@ try {
   await liveRegionPage.keyboard.type('\\varepsilon');
   await liveRegionPage.keyboard.press('Tab'); // Blank out selection
   await liveRegionPage.keyboard.press('Tab');
-  await expectShortcutFocus('tab-to-name', 'Name');
+  await expectShortcutFocus('tab-to-name', 'Name (optional)');
   await liveRegionPage.keyboard.type('Epsilon');
   await liveRegionPage.keyboard.press('Enter'); // save
   await liveRegionPage.waitForTimeout(150);
@@ -1119,7 +1119,7 @@ try {
   await liveRegionPage.keyboard.press('Enter'); // arm
   await liveRegionPage.keyboard.press('Enter'); // delete: focus lands on Undo
   await liveRegionPage.waitForTimeout(150);
-  await expectShortcutFocus('delete', 'Undo delete of vareps');
+  await expectShortcutFocus('delete', 'Undo delete of \\vareps');
   await liveRegionPage.keyboard.press('Enter'); // undo
   await liveRegionPage.waitForTimeout(150);
   await expectShortcutFocus('undo', 'library-row__insert');

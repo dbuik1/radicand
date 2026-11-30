@@ -942,7 +942,7 @@ try {
     //      chrome.storage.local, a trigger from it confirms in the field, and
     //      at 320px every control of the mode is on screen.
     await openTab('customShortcuts');
-    await page.locator('.mode--customShortcuts button', { hasText: /^Add \d+ common shortcuts$/ }).click();
+    await page.locator('.mode--customShortcuts button:visible', { hasText: /^Add common shortcuts$/ }).click();
     await page.locator('.mode--customShortcuts .library-row__insert').first().waitFor({ timeout: 5000 });
     const stored = await untilStored(
         () => chrome.storage.local.get('shortcuts').then((r) => (r.shortcuts?.entries?.length ?? 0) >= 40),

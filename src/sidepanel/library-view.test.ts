@@ -164,7 +164,7 @@ describe('library view', () => {
     expect(names()).toEqual(['Second', 'First']);
     panel.element.querySelector<HTMLButtonElement>('.library-row__insert[aria-label="First"]')!.click();
     expect(names()).toEqual(['Second', 'First']); // unchanged while in use
-    panel.refresh();
+    panel.reorder();
     expect(names()).toEqual(['First', 'Second']);
   });
 
@@ -325,7 +325,7 @@ describe('library view', () => {
     replace.click();
     replace.dispatchEvent(new Event('change', { bubbles: true }));
     const exportFirst = [...panel.querySelectorAll('button')].find(
-      (button) => button.textContent === 'Export current library first',
+      (button) => button.textContent === 'Export my formulae first',
     )!;
     expect(exportFirst.hidden).toBe(false);
 

@@ -1,8 +1,9 @@
 /**
- * The shared inline form for authoring a library entry – used by the
+ * The authoring forms' shared parts – the form shell, a labelled field and
+ * the LaTeX box – and the formula form built from them, used by the
  * capture flow ("Save to library" / Alt+S) and by Edit in the Library tab.
- * An inline disclosure, not a modal: the panel's established pattern – it
- * traps no focus and dims nothing.
+ * The shortcut form is built from the same parts. A form is shown in
+ * place, not as a modal: it traps no focus and dims nothing.
  *
  * Fields: Name (focused on mount), the LaTeX body (with a "Blank out
  * selection" control that turns the selected part of the body text into a
@@ -93,7 +94,7 @@ let fieldIdCounter = 0;
 export function formField(
   labelText: string,
   input: HTMLInputElement | HTMLTextAreaElement,
-  hint?: HTMLElement,
+  ...descriptions: HTMLElement[]
 ): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'library-form__field';
@@ -104,14 +105,108 @@ export function formField(
   input.id = id;
   label.htmlFor = id;
   wrap.append(label, input);
-  if (hint) {
-    // The hint or error is part of the field's description, so a screen
-    // reader reads it on arrival at the field, not only when it changes.
-    hint.id = `${id}-hint`;
-    input.setAttribute('aria-describedby', hint.id);
-    wrap.appendChild(hint);
+  if (descriptions.length > 0) {
+    // Hints and errors describe the field, so a screen reader reads them on
+    // arrival at the field, not only when they change.
+    descriptions.forEach((description, index) => {
+      description.id = `${id}-hint${index === 0 ? '' : `-${index}`}`;
+    });
+    input.setAttribute('aria-describedby', descriptions.map((d) => d.id).join(' '));
+    wrap.append(...descriptions);
   }
   return wrap;
+}
+
+/** A plain one-line text input for a form. */
+export function textInput(value: string, spellcheck = true): HTMLInputElement {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'field__control library-form__input';
+  input.value = value;
+  input.autocomplete = 'off';
+  input.spellcheck = spellcheck;
+  return input;
+}
+
+/** How a trigger is used, under every Trigger field. */
+export function triggerHint(): HTMLElement {
+  const hint = document.createElement('p');
+  hint.className = 'field__hint';
+  hint.textContent = 'In the equation, type \\ and the trigger, then Space';
+  return hint;
+}
+
+/** The first field with a problem, for Enter to land on. */
+export interface FormProblem {
+  control: HTMLElement;
+  message: string;
+}
+
+export interface FormShellOptions {
+  /** Heading above the fields, which may hold maths between $ signs. */
+  title?: string;
+  submitLabel: string;
+  /** Re-validate; the first problem, or null when the form can be saved. */
+  check: () => FormProblem | null;
+  /** Called with the form valid. */
+  submit: () => void;
+  /** Called on Cancel and Escape. */
+  onClose: () => void;
+  /** Extra controls after Cancel, such as an edit form's Delete. */
+  extraControls?: HTMLElement[];
+}
+
+/**
+ * The shell every authoring form shares: an optional heading, Save and
+ * Cancel, and the keys. Enter saves – or, while a field has a problem,
+ * reads the problem out and moves focus to that field, so Save never sits
+ * disabled without saying why. Escape anywhere in the form cancels.
+ */
+export function createFormShell(options: FormShellOptions): {
+  form: HTMLFormElement;
+  buttons: HTMLElement;
+} {
+  const form = document.createElement('form');
+  form.className = 'library-form';
+  if (options.title !== undefined) {
+    const heading = document.createElement('h3');
+    heading.className = 'library-form__title';
+    heading.id = `library-form-title-${fieldIdCounter++}`;
+    renderName(heading, options.title);
+    form.setAttribute('aria-labelledby', heading.id);
+    form.appendChild(heading);
+  }
+  const save = document.createElement('button');
+  save.type = 'submit';
+  save.className = 'btn btn--primary';
+  save.textContent = options.submitLabel;
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'btn btn--secondary';
+  cancel.textContent = 'Cancel';
+  cancel.addEventListener('click', () => options.onClose());
+  const buttons = document.createElement('div');
+  buttons.className = 'library-form__buttons';
+  buttons.append(save, cancel, ...(options.extraControls ?? []));
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const problem = options.check();
+    if (problem) {
+      announce(problem.message, 'assertive');
+      problem.control.focus();
+      return;
+    }
+    options.submit();
+  });
+  form.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      options.onClose();
+    }
+  });
+  return { form, buttons };
 }
 
 export interface LatexEditor {
@@ -222,20 +317,7 @@ export function createLatexEditor(options: {
 }
 
 export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
-  const form = document.createElement('form');
-  form.className = 'library-form';
-  if (options.title !== undefined) {
-    const heading = document.createElement('h3');
-    heading.className = 'library-form__title';
-    renderName(heading, options.title);
-    form.appendChild(heading);
-  }
-
-  const nameInput = document.createElement('input');
-  nameInput.type = 'text';
-  nameInput.className = 'field__control library-form__input';
-  nameInput.value = options.initial.name ?? '';
-  nameInput.autocomplete = 'off';
+  const nameInput = textInput(options.initial.name ?? '');
   const namePreview = document.createElement('p');
   namePreview.className = 'library-form__name-preview';
   namePreview.setAttribute('aria-hidden', 'true');
@@ -249,31 +331,16 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
     emptyMessage: 'Enter the LaTeX for this formula.',
     onInput: () => refresh(),
   });
-  const bodyInput = latex.input;
 
-  const triggerInput = document.createElement('input');
-  triggerInput.type = 'text';
-  triggerInput.className = 'field__control library-form__input';
-  triggerInput.value = options.initial.trigger ?? '';
-  triggerInput.autocomplete = 'off';
-  triggerInput.spellcheck = false;
+  const triggerInput = textInput(options.initial.trigger ?? '', false);
   const triggerError = document.createElement('p');
   triggerError.className = 'field__error';
   triggerError.setAttribute('role', 'status');
-
-  const keywordsInput = document.createElement('input');
-  keywordsInput.type = 'text';
-  keywordsInput.className = 'field__control library-form__input';
-  keywordsInput.value = options.initial.keywords ?? '';
-  keywordsInput.autocomplete = 'off';
+  const keywordsInput = textInput(options.initial.keywords ?? '');
 
   // Existing categories are offered, so a name is reused rather than
   // respelled into a second category.
-  const categoryInput = document.createElement('input');
-  categoryInput.type = 'text';
-  categoryInput.className = 'field__control library-form__input';
-  categoryInput.value = options.initial.category ?? '';
-  categoryInput.autocomplete = 'off';
+  const categoryInput = textInput(options.initial.category ?? '');
   const categoryList = document.createElement('datalist');
   categoryList.id = `library-categories-${fieldIdCounter++}`;
   for (const { label } of categoriesOf(getLibraryEntries())) {
@@ -286,33 +353,19 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   const more = options.moreOptions ? document.createElement('details') : null;
   if (more) more.className = 'library-form__more';
 
-  const save = document.createElement('button');
-  save.type = 'submit';
-  save.className = 'btn btn--primary';
-  save.textContent = options.submitLabel;
-  const cancel = document.createElement('button');
-  cancel.type = 'button';
-  cancel.className = 'btn btn--secondary';
-  cancel.textContent = 'Cancel';
-
-  /** The first field with a problem, for Enter to land on. */
-  let firstProblem: { control: HTMLInputElement | HTMLTextAreaElement; message: string } | null =
-    null;
-
-  /** Re-validate and re-render the preview; returns overall validity. */
-  const refresh = (): boolean => {
+  /** Re-validate and re-render the preview; the first problem, if any. */
+  const refresh = (): FormProblem | null => {
     const bodyValid = latex.validate();
     const triggerIssue = triggerProblem(triggerInput.value.trim(), options.excludeId)?.message ?? null;
     triggerError.textContent = triggerIssue ?? '';
     triggerInput.setAttribute('aria-invalid', String(triggerIssue !== null));
-    firstProblem = !bodyValid
-      ? { control: bodyInput, message: latex.problem() }
+    const problem = !bodyValid
+      ? { control: latex.input, message: latex.problem() }
       : triggerIssue !== null
         ? { control: triggerInput, message: triggerIssue }
         : null;
-    const valid = firstProblem === null;
     // A problem behind the closed disclosure would be invisible: open it.
-    if (!valid && more && !more.open) more.open = true;
+    if (problem && more && !more.open) more.open = true;
     // Duplicate names are warned about, never blocked.
     const name = nameInput.value.trim();
     const duplicate = getLibraryEntries().some(
@@ -320,11 +373,11 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
     );
     nameHint.textContent =
       name !== '' && duplicate ? 'Another formula already has this name.' : '';
-    return valid;
+    return problem;
   };
 
   for (const input of [nameInput, triggerInput]) {
-    input.addEventListener('input', refresh);
+    input.addEventListener('input', () => refresh());
   }
   // Maths between $ signs in the name is shown rendered under the field.
   const renderNamePreview = (): void => {
@@ -335,36 +388,25 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   };
   nameInput.addEventListener('input', renderNamePreview);
 
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!refresh()) {
-      // Save stays enabled so Enter always answers: the problem is read out
-      // and focus lands on the field that has it.
-      if (firstProblem) {
-        announce(firstProblem.message, 'assertive');
-        firstProblem.control.focus();
-      }
-      return;
-    }
-    const trigger = triggerInput.value.trim();
-    const keywords = keywordsInput.value.trim();
-    const category = categoryInput.value.trim();
-    options.onSubmit({
-      name: nameInput.value.trim() || 'Untitled formula',
-      body: latex.value(),
-      ...(trigger !== '' ? { trigger } : {}),
-      ...(keywords !== '' ? { keywords } : {}),
-      ...(category !== '' ? { category } : {}),
-    });
-    options.onClose();
-  });
-  cancel.addEventListener('click', () => options.onClose());
-  form.addEventListener('keydown', (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
+  const { form, buttons } = createFormShell({
+    ...(options.title !== undefined ? { title: options.title } : {}),
+    submitLabel: options.submitLabel,
+    check: refresh,
+    submit: () => {
+      const trigger = triggerInput.value.trim();
+      const keywords = keywordsInput.value.trim();
+      const category = categoryInput.value.trim();
+      options.onSubmit({
+        name: nameInput.value.trim() || 'Untitled formula',
+        body: latex.value(),
+        ...(trigger !== '' ? { trigger } : {}),
+        ...(keywords !== '' ? { keywords } : {}),
+        ...(category !== '' ? { category } : {}),
+      });
       options.onClose();
-    }
+    },
+    onClose: options.onClose,
+    ...(options.extraControls ? { extraControls: options.extraControls } : {}),
   });
 
   // The quick form's equation is on screen in the field above it, so its
@@ -374,14 +416,10 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   const preview = latex.preview;
   const nameWrap = formField('Name', nameInput, nameHint);
   nameWrap.appendChild(namePreview);
-  const triggerWrap = formField('Trigger (optional, used as \\trigger)', triggerInput, triggerError);
+  const triggerWrap = formField('Trigger (optional)', triggerInput, triggerHint(), triggerError);
   const keywordsWrap = formField('Keywords (optional)', keywordsInput);
   const categoryWrap = formField('Category (optional)', categoryInput);
   categoryWrap.appendChild(categoryList);
-
-  const buttons = document.createElement('div');
-  buttons.className = 'library-form__buttons';
-  buttons.append(save, cancel, ...(options.extraControls ?? []));
 
   if (more) {
     const summary = document.createElement('summary');
