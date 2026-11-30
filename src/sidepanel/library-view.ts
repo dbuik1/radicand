@@ -653,7 +653,7 @@ export function buildLibraryPanel(
       // shortcut's – is left off; the store handles its own entries' triggers.
       const result = importLibraryEntries(imported, strategy, (entry) => {
         const problem = entry.trigger === undefined ? null : triggerProblem(entry.trigger);
-        return problem !== null && !problem.startsWith('A library formula');
+        return problem !== null && problem.kind !== 'formula';
       });
       closeForm(importBtn);
       const untriggered =

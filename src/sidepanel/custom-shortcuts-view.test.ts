@@ -146,9 +146,9 @@ describe('custom shortcuts view', () => {
     expect(fieldLabelled('LaTeX').getAttribute('aria-invalid')).toBe('true');
 
     type(trigger, 'int');
-    expect(error()).toBe('\\int is already a LaTeX command. Choose a different trigger.');
+    expect(error()).toBe('\\int is already a LaTeX command. Choose another trigger.');
     type(trigger, 'dx');
-    expect(error()).toBe('A library formula already uses \\dx. Choose a different trigger.');
+    expect(error()).toBe('A formula already uses \\dx. Choose another trigger.');
     type(fieldLabelled('LaTeX'), '\\mathrm{d}x');
     submit();
     expect(shortcuts.getShortcuts()).toHaveLength(0);

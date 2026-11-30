@@ -302,7 +302,7 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   /** Re-validate and re-render the preview; returns overall validity. */
   const refresh = (): boolean => {
     const bodyValid = latex.validate();
-    const triggerIssue = triggerProblem(triggerInput.value.trim(), options.excludeId);
+    const triggerIssue = triggerProblem(triggerInput.value.trim(), options.excludeId)?.message ?? null;
     triggerError.textContent = triggerIssue ?? '';
     triggerInput.setAttribute('aria-invalid', String(triggerIssue !== null));
     firstProblem = !bodyValid

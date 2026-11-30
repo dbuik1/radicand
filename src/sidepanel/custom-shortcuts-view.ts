@@ -197,9 +197,10 @@ function createShortcutForm(options: ShortcutFormOptions): HTMLFormElement {
 
   const refresh = (): boolean => {
     const trigger = cleanTrigger(triggerInput.value);
-    let triggerIssue =
-      trigger === '' ? 'Enter a trigger of two or more letters.' : triggerProblem(trigger, initial?.id);
-    if (triggerIssue?.includes('already')) triggerIssue += ' Choose a different trigger.';
+    const triggerIssue =
+      trigger === ''
+        ? 'Enter a trigger of two or more letters.'
+        : (triggerProblem(trigger, initial?.id)?.message ?? null);
     const showTrigger = triggerIssue !== null && (attempted || triggerTouched);
     triggerError.textContent = showTrigger ? (triggerIssue ?? '') : '';
     triggerInput.setAttribute('aria-invalid', String(showTrigger));
@@ -628,7 +629,7 @@ export function buildCustomShortcutsPanel(
     // left out, so the set can never shadow either.
     const usable = COMMON_SHORTCUTS.filter((entry) => {
       const problem = triggerProblem(entry.trigger);
-      return problem === null || problem.startsWith('A custom shortcut');
+      return problem === null || problem.kind === 'shortcut';
     });
     const added = addSeededShortcuts(usable);
     report(
@@ -693,7 +694,7 @@ export function buildCustomShortcutsPanel(
     // A copy renamed on import must avoid them too.
     const unavailable = (trigger: string): boolean => {
       const problem = triggerProblem(trigger);
-      return problem !== null && !problem.startsWith('A custom shortcut');
+      return problem !== null && problem.kind !== 'shortcut';
     };
     const blocked: Shortcut[] = [];
     const accepted: Shortcut[] = [];
@@ -750,7 +751,7 @@ export function buildCustomShortcutsPanel(
     if (repeated.length > 0) parts.push(repeatsField(fileName, repeated));
     if (blocked.length > 0) {
       const inLibrary = blocked
-        .filter((entry) => triggerProblem(entry.trigger)?.startsWith('A library'))
+        .filter((entry) => triggerProblem(entry.trigger)?.kind === 'formula')
         .map((entry) => entry.trigger);
       const commands = blocked
         .filter((entry) => !inLibrary.includes(entry.trigger))
