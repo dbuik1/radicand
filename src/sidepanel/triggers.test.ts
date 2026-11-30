@@ -66,11 +66,11 @@ describe('trigger registry', () => {
     const shortcut = shortcuts.addShortcut({ trigger: 'RR', latex: 'r' });
     const { triggerProblem } = triggers;
     expect(triggerProblem('')).toBeNull();
-    expect(triggerProblem('a1')).toMatch(/only contain letters/);
-    expect(triggerProblem('a')).toMatch(/at least two letters/);
-    expect(triggerProblem('alpha')).toMatch(/already a LaTeX command/);
-    expect(triggerProblem('pyth')).toMatch(/library formula already uses/);
-    expect(triggerProblem('RR')).toMatch(/custom shortcut already uses/);
+    expect(triggerProblem('a1')?.kind).toBe('not-letters');
+    expect(triggerProblem('a')?.kind).toBe('too-short');
+    expect(triggerProblem('alpha')?.kind).toBe('latex-command');
+    expect(triggerProblem('pyth')?.kind).toBe('formula');
+    expect(triggerProblem('RR')?.kind).toBe('shortcut');
     // Editing an entry never collides with itself.
     expect(triggerProblem('pyth', formula.id)).toBeNull();
     expect(triggerProblem('RR', shortcut.id)).toBeNull();

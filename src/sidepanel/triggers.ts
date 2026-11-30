@@ -88,6 +88,20 @@ export const editorTriggers: EditorTriggers = {
   },
 };
 
+/** What is wrong with a trigger; callers branch on `kind`, never on the words. */
+export type TriggerProblemKind =
+  | 'not-letters'
+  | 'too-short'
+  | 'latex-command'
+  | 'shortcut'
+  | 'formula';
+
+export interface TriggerProblem {
+  kind: TriggerProblemKind;
+  /** One sentence for the person typing, naming their fix. */
+  message: string;
+}
+
 /**
  * Why a trigger string is unacceptable, or null when it is fine. A strict
  * prefix of a real command is deliberately allowed – triggers never
@@ -95,18 +109,31 @@ export const editorTriggers: EditorTriggers = {
  * `excludeId` is the entry being edited, so its own trigger does not
  * self-collide.
  */
-export function triggerProblem(trigger: string, excludeId?: string): string | null {
+export function triggerProblem(trigger: string, excludeId?: string): TriggerProblem | null {
   if (trigger === '') return null;
-  if (!/^[a-zA-Z]+$/.test(trigger)) return 'A trigger can only contain letters.';
-  if (!TRIGGER_PATTERN.test(trigger)) return 'A trigger needs at least two letters.';
+  if (!/^[a-zA-Z]+$/.test(trigger)) {
+    return { kind: 'not-letters', message: 'Use letters only, with no spaces or digits.' };
+  }
+  if (!TRIGGER_PATTERN.test(trigger)) {
+    return { kind: 'too-short', message: 'Use two or more letters.' };
+  }
   if (validateLatex(`\\${trigger}`).length === 0) {
-    return `\\${trigger} is already a LaTeX command.`;
+    return {
+      kind: 'latex-command',
+      message: `\\${trigger} is already a LaTeX command. Choose another trigger.`,
+    };
   }
   if (getShortcuts().some((s) => s.trigger === trigger && s.id !== excludeId)) {
-    return `A custom shortcut already uses \\${trigger}.`;
+    return {
+      kind: 'shortcut',
+      message: `A shortcut already uses \\${trigger}. Choose another trigger.`,
+    };
   }
   if (getLibraryEntries().some((e) => e.trigger === trigger && e.id !== excludeId)) {
-    return `A library formula already uses \\${trigger}.`;
+    return {
+      kind: 'formula',
+      message: `A formula already uses \\${trigger}. Choose another trigger.`,
+    };
   }
   return null;
 }

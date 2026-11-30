@@ -54,6 +54,7 @@ function normaliseEntry(raw: unknown, makeId: () => string): LibraryEntry | null
 const store = createEntryStore<LibraryEntry>({
   storageKey: 'library',
   noun: 'library',
+  items: 'formulae',
   normalise: normaliseEntry,
   /** Duplicate identity beyond ids: same name (case-folded) and body. */
   contentKey: (entry) => `${entry.name.trim().toLowerCase()}\0${entry.body}`,
@@ -72,6 +73,8 @@ export const loadLibrary = store.load;
 export const getLibraryEntries = store.get;
 /** True when a newer schema version owns the stored record. */
 export const isLibraryReadOnly = store.isReadOnly;
+/** Why the library could not be read, or null. */
+export const libraryLoadProblem = store.loadProblem;
 /** Add an entry; returns it with its generated identity and timestamps. */
 export const addLibraryEntry: (fields: NewLibraryEntry) => LibraryEntry = store.add;
 export const updateLibraryEntry: (id: string, patch: Partial<NewLibraryEntry>) => LibraryEntry | null =

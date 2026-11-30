@@ -65,8 +65,8 @@ describe('custom shortcuts view', () => {
     expect(panel.status.textContent).toBe('No shortcuts yet');
     expect(root.querySelector<HTMLElement>('#shortcuts-filter')!.closest('[hidden]')).not.toBeNull();
     expect(buttonNamed('Add shortcut')).toBeDefined();
-    expect(buttonNamed(`Add ${common.COMMON_SHORTCUTS.length} common shortcuts`)).toBeDefined();
-    expect(buttonNamed('Import…')).toBeDefined();
+    expect(buttonNamed('Add common shortcuts')).toBeDefined();
+    expect(buttonNamed('Import shortcuts…')).toBeDefined();
     const groups = [...root.querySelectorAll('.shortcuts-common__name')].map((g) => g.textContent);
     expect(groups).toEqual([
       'Number sets',
@@ -92,14 +92,14 @@ describe('custom shortcuts view', () => {
   it('adds the common set, leaving out a My library trigger, and takes it back', async () => {
     const { panel, root, buttonNamed, library, common, shortcuts, rows } = await mount();
     library.addLibraryEntry({ name: 'Differential', body: '\\mathrm{d}x', trigger: 'dx' });
-    buttonNamed(`Add ${common.COMMON_SHORTCUTS.length} common shortcuts`).click();
+    buttonNamed('Add common shortcuts').click();
     const count = common.COMMON_SHORTCUTS.length - 1;
     expect(shortcuts.getShortcuts()).toHaveLength(count);
     expect(rows()).not.toContain('dx');
     expect(panel.status.textContent).toBe(`${count} shortcuts`);
     // Rows run in trigger order, ignoring case.
     expect(rows().slice(0, 3)).toEqual(['AA', 'abs', 'al']);
-    expect(root.querySelector('.shortcuts-panel__empty')!.closest('[hidden]')).not.toBeNull();
+    expect(root.querySelector('.library-panel__empty-view')!.closest('[hidden]')).not.toBeNull();
 
     buttonNamed('Remove common shortcuts').click();
     expect(shortcuts.getShortcuts()).toHaveLength(0);
@@ -111,7 +111,7 @@ describe('custom shortcuts view', () => {
     const { panel, root, buttonNamed, fieldLabelled, type, submit, shortcuts, rows } = await mount();
     buttonNamed('Add shortcut').click();
     await flush();
-    expect(panel.status.textContent).toBe('Adding a shortcut');
+    expect(panel.status.textContent).toBe('');
     expect(root.querySelector('h3')!.textContent).toBe('Add shortcut');
     // A fresh form opens clean, with focus on Trigger.
     expect(document.activeElement).toBe(fieldLabelled('Trigger'));
@@ -119,7 +119,7 @@ describe('custom shortcuts view', () => {
 
     type(fieldLabelled('Trigger'), '\\vareps');
     type(fieldLabelled('LaTeX'), '\\varepsilon');
-    type(fieldLabelled('Name'), 'Epsilon');
+    type(fieldLabelled('Name (optional)'), 'Epsilon');
     submit();
     expect(shortcuts.getShortcuts()).toMatchObject([
       { trigger: 'vareps', latex: '\\varepsilon', name: 'Epsilon' },
@@ -138,7 +138,8 @@ describe('custom shortcuts view', () => {
     buttonNamed('Add shortcut').click();
     await flush();
     const trigger = fieldLabelled('Trigger');
-    const error = (): string => document.getElementById(trigger.getAttribute('aria-describedby')!)!.textContent!;
+    const error = (): string =>
+      trigger.closest('.library-form__field')!.querySelector('.field__error')!.textContent!;
 
     submit();
     expect(error()).toBe('Enter a trigger of two or more letters.');
@@ -146,9 +147,9 @@ describe('custom shortcuts view', () => {
     expect(fieldLabelled('LaTeX').getAttribute('aria-invalid')).toBe('true');
 
     type(trigger, 'int');
-    expect(error()).toBe('\\int is already a LaTeX command. Choose a different trigger.');
+    expect(error()).toBe('\\int is already a LaTeX command. Choose another trigger.');
     type(trigger, 'dx');
-    expect(error()).toBe('A library formula already uses \\dx. Choose a different trigger.');
+    expect(error()).toBe('A formula already uses \\dx. Choose another trigger.');
     type(fieldLabelled('LaTeX'), '\\mathrm{d}x');
     submit();
     expect(shortcuts.getShortcuts()).toHaveLength(0);
@@ -181,24 +182,24 @@ describe('custom shortcuts view', () => {
     const edit = root.querySelector<HTMLButtonElement>('.library-row__edit')!;
     edit.click();
     await flush();
-    expect(panel.status.textContent).toBe('Editing eps');
-    expect(root.querySelector('h3')!.textContent).toBe('Edit shortcut');
+    expect(panel.status.textContent).toBe('');
+    expect(root.querySelector('h3')!.textContent).toBe('Edit \\eps');
     // Its own trigger is no clash.
     expect(fieldLabelled('Trigger').getAttribute('aria-invalid')).toBe('false');
-    type(fieldLabelled('Name'), 'Small epsilon');
+    type(fieldLabelled('Name (optional)'), 'Small epsilon');
     submit();
     expect(shortcuts.getShortcuts()[0]).toMatchObject({ trigger: 'eps', name: 'Small epsilon' });
     expect(document.activeElement).toBe(root.querySelector('.library-row__edit'));
 
     root.querySelector<HTMLButtonElement>('.library-row__edit')!.click();
     await flush();
-    const del = buttonNamed('Delete');
+    const del = buttonNamed('Delete \\eps');
     del.click();
     expect(shortcuts.getShortcuts()).toHaveLength(1);
-    expect(del.textContent).toBe('Delete – press again');
+    expect(del.textContent).toBe('Delete \\eps – press again');
     del.click();
     expect(shortcuts.getShortcuts()).toHaveLength(0);
-    const undo = buttonNamed('Undo delete of eps');
+    const undo = buttonNamed('Undo delete of \\eps');
     expect(document.activeElement).toBe(undo);
     undo.click();
     expect(rows()).toEqual(['eps']);
@@ -245,16 +246,16 @@ describe('custom shortcuts view', () => {
       library.addLibraryEntry({ name: 'Differential', body: '\\mathrm{d}x', trigger: 'dx' });
       shortcuts.addShortcut({ trigger: 'eps', latex: '\\varepsilon' });
       await chooseFile(root, fileWith(incoming));
-      expect(panel.status.textContent).toBe('Importing shortcuts.json');
-      expect(root.querySelector('.shortcuts-import__summary')!.textContent).toBe(
+      expect(panel.status.textContent).toBe('');
+      expect(root.querySelector('.library-panel__summary')!.textContent).toBe(
         'shortcuts.json holds 4 shortcuts. 1 uses a trigger you already have.',
       );
       expect(root.querySelector('form .field__hint')!.textContent).toBe(
-        'dx is also a trigger in the library, so it will be skipped. Change it there to import it. ' +
-          '\\int is a LaTeX command, so it will be skipped.',
+        'dx is a formula’s trigger and will be skipped. Change it in the Library to import it. ' +
+          '\\int is a LaTeX command and will be skipped.',
       );
       expect(document.activeElement).toBe(root.querySelector('input[value="skip"]'));
-      expect(buttonNamed('Export current shortcuts first')).toBeUndefined();
+      expect(buttonNamed('Export my shortcuts first')).toBeUndefined();
       submit();
       expect(shortcuts.getShortcuts().map((s) => s.trigger).sort()).toEqual(['RR', 'eps']);
       expect(shortcuts.getShortcuts().find((s) => s.trigger === 'eps')!.latex).toBe('\\varepsilon');
@@ -285,7 +286,7 @@ describe('custom shortcuts view', () => {
       const replace = root.querySelector<HTMLInputElement>('input[value="replace"]')!;
       replace.checked = true;
       replace.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(buttonNamed('Export current shortcuts first')).toBeDefined();
+      expect(buttonNamed('Export my shortcuts first')).toBeDefined();
       submit();
       expect(shortcuts.getShortcuts()).toHaveLength(2);
       expect(buttonNamed('Replace 2 shortcuts – press again')).toBeDefined();

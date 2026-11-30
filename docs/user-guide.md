@@ -13,7 +13,7 @@ Contents
 5. [Style part of the equation](#5-style-part-of-the-equation)
 6. [Copy the equation into another program](#6-copy-the-equation-into-another-program)
 7. [Hear the equation](#7-hear-the-equation)
-8. [Save and reuse equations: the library](#8-save-and-reuse-equations-the-library)
+8. [Save and reuse formulae: the library](#8-save-and-reuse-formulae-the-library)
 9. [Type your own shortcuts](#9-type-your-own-shortcuts)
 10. [Read or edit the source](#10-read-or-edit-the-source)
 11. [Make the panel yours: Settings](#11-make-the-panel-yours-settings)
@@ -120,9 +120,9 @@ handwriting samples and needs no connection. Every symbol you can draw is
 also findable by the search, which is the keyboard route to the same
 symbols.
 
-**From your library.** The **Library** tab lists your saved equations. This is for whole equations, not single
+**From your library.** The **Library** tab lists your saved formulae. This is for whole equations, not single
 symbols: the quadratic formula in one keystroke, say. See
-[section 8](#8-save-and-reuse-equations-the-library).
+[section 8](#8-save-and-reuse-formulae-the-library).
 
 ## 4. Build structures
 
@@ -187,7 +187,7 @@ styles:
 Screen readers read the equation the same way as they move through it, so
 the setting shapes both.
 
-## 8. Save and reuse equations: the library
+## 8. Save and reuse formulae: the library
 
 **Save.** Press **Save to library** at the top of the Library tab, or
 **Alt+S** (**Option+S**) from anywhere in the panel. The form saves the whole equation, or just the selection if
@@ -197,29 +197,29 @@ Maths between dollar signs in the name is shown as maths – *Area of a
 circle $\pi r^2$* – and read out as words; `\$` is a plain dollar sign.
 *More options* opens the LaTeX, with a preview, a trigger, keywords and a category.
 
-**Empty slots in a saved equation.** Select part of the LaTeX in the form
-and press *Blank out selection* to turn it into an empty slot. The equation
+**Empty slots in a formula.** Select part of the LaTeX in the form
+and press *Blank out selection* to turn it into an empty slot. The formula
 then comes back as a template you fill in with Tab.
 
 **Insert.** Three ways:
 
 - The **Library** tab lists everything you have saved. Filter by typing, sort by
-  recently used, name or recently added, and press **Enter** on an entry
-  to insert it. Once any entry has a category (set in the **Category**
+  recently used, name or recently added, and press **Enter** on a formula
+  to insert it. Once any formula has a category (set in the **Category**
   field of the save or edit form, which suggests the ones you already
   use, or carried in by an import), a **Category** menu appears beside the sort menu:
   choose a category to list only its formulae, combined with whatever
   you have typed, and choose **All categories** to see everything again.
 - The **symbol search** (**Ctrl+/**, or the *Find a symbol* box) matches
-  saved equations as well as symbols.
-- A **trigger** of your own. Give an entry a trigger such as `quad` in the
+  your formulae and shortcuts as well as symbols.
+- A **trigger** of your own. Give a formula a trigger such as `quad` in the
   form and then, in the equation, type `\quad` and press **space**, **Tab**
   or **Enter**. Triggers never fire on their own, so they cannot hijack a
   command you were typing.
 
-**Keep it safe.** *Export library* writes a JSON file you can back up or
-share; *Import library…* reads one, and asks whether to merge or replace
-what you already have. A formula whose trigger is already in use – by
+**Keep it safe.** *Export formulae* writes a JSON file you can back up or
+share; *Import formulae…* reads one, and asks whether to skip duplicates,
+keep both copies, or replace your formulae. A formula whose trigger is already in use – by
 another formula, a shortcut or a LaTeX command – comes in without
 it. The optional starter pack adds a small set of common
 formulae to build on. The library lives in this browser profile only, so
@@ -258,7 +258,7 @@ calculus and brackets, skipping any
 trigger you already use. *Remove common shortcuts* takes out the ones you
 have not changed.
 
-**Keep them safe.** *Export shortcuts* writes a JSON file. *Import…* reads
+**Keep them safe.** *Export shortcuts* writes a JSON file. *Import shortcuts…* reads
 one and asks whether to skip duplicates, keep both copies, or replace your
 shortcuts. If the file uses a trigger more than once, it also asks whether
 to keep every copy, each under a new trigger, or only the first. Like the library, shortcuts live in this browser profile only.
@@ -308,7 +308,7 @@ else is off.
 
 The *Keyboard shortcuts* button at the end of the Shortcuts tab lists these
 inside the panel, with the live bindings if you have changed them. On a Mac read Cmd for Ctrl and Option for
-Alt in the first two groups.
+Alt, except in the matrix keys, which are Ctrl on every keyboard.
 
 Panel
 

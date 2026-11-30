@@ -92,6 +92,8 @@ export interface EntryStoreConfig<E extends StoredEntry> {
   storageKey: string;
   /** Named in error messages after "the": "the library". */
   noun: string;
+  /** What the entries are called in the plural: "formulae". */
+  items: string;
   /**
    * Coerce one raw stored value, tolerantly: unusable fields fall back and
    * only an entry with nothing to insert returns null. The record is never
@@ -119,6 +121,11 @@ export interface EntryStore<E extends StoredEntry> {
   get(): readonly E[];
   /** True when a newer schema version owns the stored record. */
   isReadOnly(): boolean;
+  /**
+   * Why the stored entries could not be read, or null. While set, every
+   * mutation is refused: a write would replace the unread record.
+   */
+  loadProblem(): string | null;
   /** Add an entry from its user-supplied fields; throws when unusable. */
   add(fields: object): E;
   /**
@@ -171,7 +178,7 @@ function makeId(): string {
 }
 
 export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig<E>): EntryStore<E> {
-  const { storageKey, noun, normalise, contentKey, keepBoth, triggerOf, withoutTrigger } = config;
+  const { storageKey, noun, items, normalise, contentKey, keepBoth, triggerOf, withoutTrigger } = config;
   // Listeners live for the panel's lifetime (the panel never unmounts).
   const listeners = new Set<EntryListener<E>>();
   let entries: E[] = [];
@@ -182,6 +189,7 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
    * newer format. The views say so to the user.
    */
   let readOnly = false;
+  let loadProblem: string | null = null;
 
   function normaliseRecord(raw: unknown): E[] {
     if (raw === null || typeof raw !== 'object') return [];
@@ -254,7 +262,7 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
 
   function persistNow(): void {
     persistTimer = undefined;
-    if (!hasChromeStorage() || readOnly) return;
+    if (!hasChromeStorage() || readOnly || loadProblem !== null) return;
     const record: StoredRecord<E> = { version: RECORD_VERSION, entries };
     const carried = changeCount;
     chrome.storage.local
@@ -298,6 +306,7 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
   }
 
   function assertWritable(): void {
+    if (loadProblem !== null) throw new Error(loadProblem);
     if (readOnly) {
       throw new Error(`The ${noun} was saved by a newer version and is read-only here.`);
     }
@@ -331,6 +340,9 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
         notify();
       } catch (error) {
         console.error(`Failed to load the ${noun}:`, error);
+        loadProblem = `Your ${items} couldn’t be loaded. Close Radicand and open it again.`;
+        notify();
+        report(loadProblem, 'error');
       }
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== 'local' || !changes[storageKey]) return;
@@ -339,6 +351,7 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
         // Skip re-notification for this context's own write echoing back.
         if (JSON.stringify(next) === JSON.stringify(entries)) return;
         readOnly = isNewerVersion(raw);
+        loadProblem = null;
         entries = next;
         notify();
       });
@@ -347,6 +360,7 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
 
     get: () => entries,
     isReadOnly: () => readOnly,
+    loadProblem: () => loadProblem,
 
     add(fields) {
       assertWritable();
@@ -394,7 +408,7 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
     recordUse(id) {
       // Inserting from a read-only store still works – only the counter is
       // skipped, since it could never be persisted.
-      if (readOnly) return;
+      if (readOnly || loadProblem !== null) return;
       const index = entries.findIndex((entry) => entry.id === id);
       if (index === -1) return;
       const used = { ...entries[index]!, uses: entries[index]!.uses + 1, lastUsed: Date.now() };

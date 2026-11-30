@@ -628,7 +628,7 @@ function buildTidyBracketsField(value: boolean): HTMLElement {
   const hint = document.createElement('span');
   hint.id = 'set-tidy-brackets-hint';
   hint.className = 'field__hint';
-  hint.textContent = 'Plain brackets replace \\left( \\right) around short content';
+  hint.textContent = 'Writes ( ) instead of \\left( \\right) where it can';
 
   labelWrap.append(label, hint);
   row.append(input, labelWrap);

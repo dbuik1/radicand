@@ -6,9 +6,9 @@
 
    Conventions:
    - Design tokens as custom properties; themes override the tokens only.
-   - Type in rem off an 18px root × the user's font-size setting.
-   - All interactive targets >= 24x24 CSS px (SC 2.5.8): chips 30px,
-     slim buttons 28px, buttons/inputs 36px, symbol keys 44px.
+   - Type in rem off a 16px root × the user's font-size setting.
+   - All interactive targets >= 24x24 CSS px (SC 2.5.8): category tabs and
+     slim buttons 36px; buttons, inputs and symbol keys 44px.
    - Focus is never suppressed; 3px ring, 2px offset (SC 2.4.7, SC 2.4.11).
    - Windows forced-colors: tokens yield to system keywords via the default
      `forced-color-adjust: auto`; only the focus ring (and selection states
@@ -17,12 +17,13 @@
 
 /* ---- Bundled maths typeface (SIL OFL) ------------------------------------ */
 /* STIX Two Math keeps even, sturdy stroke weights – no hairlines to vanish
-   for low-vision readers – and ships inside the extension, so the offline
-   invariant holds. Applied at the equation field's frame level only;
-   MathLive's internals are untouched. */
+   for low-vision readers. It draws the symbol keys, the search and Draw
+   results, and any character in the field MathLive's own fonts lack. The
+   bundled file holds only those characters; scripts/math-font.mjs builds
+   it and checks after every build that nothing drawn is missing. */
 @font-face {
   font-family: 'STIX Two Math';
-  src: url('../assets/fonts/STIXTwoMath-Regular.woff2') format('woff2');
+  src: url('../assets/fonts/STIXTwoMath-subset.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -134,7 +135,7 @@
 /* ---- Dark theme ---------------------------------------------------------- */
 /* Contrast vs #080d17: text 18.1:1, muted 12.2:1, border 6.3:1, accent
    8.1:1, focus 13.5:1, danger 8.6:1. The focus ring is amber, a hue nothing else in the palette uses, so it stays visible
-   on accent-filled controls such as the selected category chip. */
+   on filled controls too. */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --color-bg: #080d17;
@@ -1219,6 +1220,14 @@ details[open] > .disclosure__summary::before {
   transition: background-color var(--motion-fast);
 }
 
+/* A subscript letter the maths face lacks, drawn as the letter lowered and
+   reduced like the face's own subscript glyphs. */
+.palette__sub {
+  font-size: 0.6em;
+  line-height: 0;
+  vertical-align: -0.25em;
+}
+
 .palette__btn:hover {
   background: var(--color-hover);
 }
@@ -1778,6 +1787,12 @@ input:user-invalid,
   gap: var(--space-1);
 }
 
+/* The field's gap spaces its hint and error lines; an empty one, kept so a
+   later message is announced, takes no room. */
+.library-form__field > p {
+  margin: 0;
+}
+
 .library-form__label {
   font-weight: 600;
   font-size: var(--font-small);
@@ -1830,6 +1845,15 @@ input:user-invalid,
   flex-direction: column;
   gap: var(--space-2);
   padding-top: var(--space-2);
+}
+
+/* The list view and the empty state stack their parts; a form shown in
+   the list's place brings its own spacing. */
+.library-panel__view,
+.library-panel__empty-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 /* The filter's label sits above it; the sort order shares its line. */
@@ -1995,13 +2019,6 @@ input:user-invalid,
   font-size: var(--font-code);
 }
 
-.shortcuts-panel__list-view,
-.shortcuts-panel__empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
 .shortcuts-common {
   display: flex;
   flex-direction: column;
@@ -2049,7 +2066,7 @@ input:user-invalid,
   white-space: nowrap;
 }
 
-.shortcuts-import__summary {
+.library-panel__summary {
   margin: 0;
   font-size: var(--font-small);
 }
@@ -2079,6 +2096,14 @@ input:user-invalid,
 }
 
 .shortcut-list__desc {
+  font-size: var(--font-small);
+}
+
+.shortcut-list__keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
   font-size: var(--font-small);
 }
 

@@ -603,6 +603,36 @@ function useItem(editor: EditorController, item: PaletteItem, focus: boolean): v
   announce(`Inserted ${item.label}`);
 }
 
+/** Subscript letters the maths face lacks, as the letters they lower. */
+const SUBSCRIPT_LETTERS: Record<string, string> = {
+  ₕ: 'h', ₖ: 'k', ₗ: 'l', ₘ: 'm', ₙ: 'n', ₚ: 'p', ₛ: 's', ₜ: 't',
+};
+
+/**
+ * Write a key's glyph, drawing each subscript letter the maths face lacks
+ * as its letter in a <sub>, so the whole key is drawn in STIX Two rather
+ * than part of it in a fallback font. scripts/math-font.mjs knows the same
+ * set when it builds the font subset.
+ */
+function writeGlyph(target: HTMLElement, glyph: string): void {
+  target.replaceChildren();
+  let run = '';
+  for (const char of glyph) {
+    const letter = SUBSCRIPT_LETTERS[char];
+    if (letter === undefined) {
+      run += char;
+      continue;
+    }
+    if (run !== '') target.append(run);
+    run = '';
+    const sub = document.createElement('sub');
+    sub.className = 'palette__sub';
+    sub.textContent = letter;
+    target.append(sub);
+  }
+  if (run !== '') target.append(run);
+}
+
 /**
  * Build a fresh roving-tabindex grid of symbol buttons. A NEW element is
  * returned on every call (the caller swaps it in for any previous one), so
@@ -631,7 +661,7 @@ function buildGrid(
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'palette__btn';
-    btn.textContent = item.glyph;
+    writeGlyph(btn, item.glyph);
     btn.setAttribute('aria-label', item.label);
     btn.title = item.label;
     btn.tabIndex = buttons.length === 0 ? 0 : -1;
