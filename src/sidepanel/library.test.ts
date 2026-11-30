@@ -189,6 +189,22 @@ describe('expression library store', () => {
     expect(notifications).toBe(1);
   });
 
+  it('keeps an unsaved entry when an older stored record lands', async () => {
+    vi.useFakeTimers();
+    const { library, fake } = await freshLibrary();
+    library.addLibraryEntry({ name: 'first', body: 'x' });
+    await vi.advanceTimersByTimeAsync(500);
+    const olderRecord = fake.stored.get('library');
+    // The next entry is still waiting on its write when the first write's
+    // stored record arrives.
+    library.addLibraryEntry({ name: 'second', body: 'y' });
+    fake.emit({ library: { newValue: olderRecord } });
+    expect(library.getLibraryEntries().map((entry) => entry.name)).toEqual(['first', 'second']);
+    await vi.advanceTimersByTimeAsync(500);
+    const stored = fake.stored.get('library') as { entries: { name: string }[] };
+    expect(stored.entries.map((entry) => entry.name)).toEqual(['first', 'second']);
+  });
+
   it('records use for the recently-used sort', async () => {
     const { library } = await freshLibrary();
     const entry = library.addLibraryEntry({ name: 'a', body: 'x' });

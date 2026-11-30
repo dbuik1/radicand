@@ -213,14 +213,56 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
   /** Set while writes are failing, so the failure is reported once. */
   let saveFailed = false;
 
+  /**
+   * Every local change that storage has not yet confirmed holding: entries
+   * added or edited, by id, and ids deleted. A stored record that lands
+   * meanwhile is older than these changes, so they are laid back over it.
+   */
+  let unwritten: { upserts: Map<string, E>; deletes: Set<string> } | null = null;
+  /** Counts local changes, so a confirmed write clears only what it carried. */
+  let changeCount = 0;
+
+  function trackUnwritten(before: readonly E[], next: readonly E[]): void {
+    const previous = new Map(before.map((entry) => [entry.id, entry]));
+    const kept = new Set<string>();
+    unwritten ??= { upserts: new Map(), deletes: new Set() };
+    for (const entry of next) {
+      kept.add(entry.id);
+      if (previous.get(entry.id) === entry) continue;
+      unwritten.upserts.set(entry.id, entry);
+      unwritten.deletes.delete(entry.id);
+    }
+    for (const id of previous.keys()) {
+      if (kept.has(id)) continue;
+      unwritten.deletes.add(id);
+      unwritten.upserts.delete(id);
+    }
+  }
+
+  function withUnwritten(stored: E[]): E[] {
+    if (unwritten === null) return stored;
+    const { upserts, deletes } = unwritten;
+    const merged = stored
+      .filter((entry) => !deletes.has(entry.id))
+      .map((entry) => upserts.get(entry.id) ?? entry);
+    const present = new Set(merged.map((entry) => entry.id));
+    for (const entry of upserts.values()) {
+      if (!present.has(entry.id)) merged.push(entry);
+    }
+    return merged;
+  }
+
   function persistNow(): void {
     persistTimer = undefined;
     if (!hasChromeStorage() || readOnly) return;
     const record: StoredRecord<E> = { version: RECORD_VERSION, entries };
+    const carried = changeCount;
     chrome.storage.local
       .set({ [storageKey]: record })
       .then(() => {
         saveFailed = false;
+        // Changes made while this write was in flight are still unwritten.
+        if (changeCount === carried) unwritten = null;
       })
       .catch((error: unknown) => {
         console.error(`Failed to save the ${noun}:`, error);
@@ -248,6 +290,8 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
   }
 
   function commit(next: E[], kind: EntryChangeKind = 'content'): void {
+    trackUnwritten(entries, next);
+    changeCount++;
     entries = next;
     notify(kind);
     schedulePersist();
@@ -291,7 +335,7 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
       chrome.storage.onChanged.addListener((changes, area) => {
         if (area !== 'local' || !changes[storageKey]) return;
         const raw: unknown = changes[storageKey].newValue;
-        const next = normaliseRecord(raw);
+        const next = withUnwritten(normaliseRecord(raw));
         // Skip re-notification for this context's own write echoing back.
         if (JSON.stringify(next) === JSON.stringify(entries)) return;
         readOnly = isNewerVersion(raw);
