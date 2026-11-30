@@ -697,17 +697,6 @@ try {
       .waitFor({ state: 'visible', timeout: 5000 })
       .then(() => true, () => false);
     check('"Show every piece" brings the whole interface back', restored);
-    // The restore is saved after a short delay, and the stored change is
-    // applied again when it lands; let it land before the next section
-    // opens a menu that the re-application could close under it.
-    await untilStored(
-      () =>
-        (chrome.storage.sync ?? chrome.storage.local)
-          .get('settings')
-          .then((r) => r.settings?.parts?.source !== false),
-      undefined,
-      { timeout: 5000 },
-    );
     await closeView();
   });
 
@@ -1100,6 +1089,11 @@ try {
     check(
       'a category set in the edit form appears in the filter at once',
       (await page.locator('#library-category option').allTextContents()).join('|') === 'All categories|Algebra',
+    );
+    // An edit still waiting to be written stays on top of a stored library
+    // that lands meanwhile, so the edit is stored before the next library is.
+    await untilStored(() =>
+      chrome.storage.local.get('library').then((r) => r.library?.entries?.[0]?.category === 'Algebra'),
     );
     await page.evaluate(() => {
       const entry = (i, name, category) => ({

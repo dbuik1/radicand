@@ -21,6 +21,7 @@
  */
 import type { Settings } from '../types';
 import { assetUrl } from './runtime';
+import { getSettings, onSettingsChange } from './settings';
 
 /** The SRE surface we use, from the ambient declaration in src/types. */
 type SreModule = typeof import('speech-rule-engine');
@@ -94,7 +95,6 @@ const SRE_MATHMAPS_PATH = 'sre/mathmaps';
 
 let srePromise: Promise<SreModule | null> | null = null;
 let configuredKey = '';
-let desired: Settings | null = null;
 
 /** Lazily import SRE once. Resolves to `null` if the import fails. */
 function loadSre(): Promise<SreModule | null> {
@@ -129,23 +129,19 @@ async function ensureEngine(sre: SreModule, settings: Settings): Promise<void> {
   configuredKey = key;
 }
 
-/**
- * Record the desired speech settings. Safe to call before SRE has loaded; the
- * settings are applied on the next speech request (or immediately if SRE is
- * already configured).
- */
-export async function configureSpeech(settings: Settings): Promise<void> {
-  desired = settings;
-  if (!srePromise) return; // not loaded yet; will apply lazily on first use
-  const sre = await loadSre();
-  if (sre) {
-    try {
-      await ensureEngine(sre, settings);
-    } catch (error) {
-      console.error('Failed to configure SRE; will use fallback speech:', error);
-    }
-  }
-}
+// Speech follows the settings wherever they change – in this window or,
+// through storage, in another one – so a loaded engine is reconfigured at
+// once and the next Read aloud never waits on it.
+onSettingsChange((settings) => {
+  if (!srePromise) return; // not loaded yet; configured on first use
+  void loadSre().then((sre) =>
+    sre
+      ? ensureEngine(sre, settings).catch((error: unknown) => {
+          console.error('Failed to configure SRE; will use fallback speech:', error);
+        })
+      : undefined,
+  );
+});
 
 /**
  * Generate a spoken-text string for the given MathML.
@@ -160,7 +156,7 @@ async function generateSpeech(
   try {
     const sre = await loadSre();
     if (sre) {
-      if (desired) await ensureEngine(sre, desired);
+      await ensureEngine(sre, getSettings());
       const spoken = sanitiseSpeech(sre.toSpeech(mathml));
       if (spoken) return spoken;
     }
@@ -295,9 +291,8 @@ export function stopSpeaking(): void {
  * Warm up SRE in the background after first paint, so the first real speech
  * request is fast. Failure is non-fatal – the fallback covers it.
  */
-export function warmUpSpeech(settings: Settings): void {
-  desired = settings;
+export function warmUpSpeech(): void {
   void loadSre().then((sre) => {
-    if (sre) void ensureEngine(sre, settings).catch(() => undefined);
+    if (sre) void ensureEngine(sre, getSettings()).catch(() => undefined);
   });
 }

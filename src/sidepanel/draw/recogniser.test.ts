@@ -10,8 +10,8 @@ import { recogniseStrokes, NO_MATCH_THRESHOLD, MAX_CANDIDATES } from './template
  * symbol appears prominently in the ranked list. Lookalikes are real –
  * a drawn √ IS also a ✓, an ε an ∈ – so several cases accept the honest
  * confusable set rather than demanding a single winner. The pipeline's
- * held-out benchmark (npm run draw:prototypes) is the accuracy authority;
- * these are regression floors.
+ * held-out benchmark (npm run draw:benchmark) is the accuracy authority
+ * and gates the claimed figures; these are regression floors.
  *
  * Sloppy trials shear, wobble and jitter each drawing – deterministic
  * (seeded LCG, reset per test) so a regression is never flakiness.

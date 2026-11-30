@@ -19,7 +19,6 @@ import { INTERFACE_PARTS } from './interface-parts';
 import { hiddenParts, setPart, showEveryPart } from './part-visibility';
 import type { Settings, Surface, Theme, SpeechRuleSet, SpeechVerbosity } from '../types';
 import { getSettings, updateSettings, onSettingsChange } from './settings';
-import { configureSpeech } from './speech';
 import { announce } from './a11y';
 import { openInTab, openInWindow } from './presentation';
 
@@ -442,7 +441,6 @@ export function createSettingsView(): HTMLElement {
         settings.speechRuleSet,
         (speechRuleSet) => {
           void updateSettings({ speechRuleSet });
-          void configureSpeech({ ...getSettings(), speechRuleSet });
           announce(
             `Speech style changed to ${speechRuleSet === 'mathspeak' ? 'MathSpeak' : 'ClearSpeak'}`,
           );
@@ -459,7 +457,6 @@ export function createSettingsView(): HTMLElement {
         settings.speechVerbosity,
         (speechVerbosity) => {
           void updateSettings({ speechVerbosity });
-          void configureSpeech({ ...getSettings(), speechVerbosity });
           announce(`Speech verbosity set to ${speechVerbosity}`);
         },
       ),

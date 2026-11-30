@@ -43,8 +43,8 @@ Load `dist/` in Chrome from `chrome://extensions` with Developer mode on
 1. Branch from `main` and keep each pull request to one change.
 2. Run the checks before opening it:
    `npm run typecheck`, `npm test`, `npm run build`, `npm run test:e2e`,
-   `npm run test:ext` and `npm run test:a11y`. CI runs the same on Linux
-   and Windows.
+   `npm run test:ext` and `npm run test:a11y`. CI runs them all on Linux
+   and the three browser suites on Windows too.
 3. Title it as a [Conventional Commit](https://www.conventionalcommits.org/)
    (`fix: …`, `feat: …`, `docs: …`).
 4. Write British English in interface text, comments and docs.

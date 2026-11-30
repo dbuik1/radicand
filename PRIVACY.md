@@ -14,10 +14,13 @@ Everything below stays in your browser, in the extension's own storage:
   interface are shown.
 - The **size and position of the pop-out window**, so it reopens where you
   left it.
+- A **copy of your theme and text sizes**, so the panel opens in the right
+  colours straight away.
 - The **equation you are working on**, so it is still there when you reopen
   the panel. It is held in memory only and is gone when you quit the browser.
 
-The library, shortcuts and recent symbols are kept only on this device.
+The library, shortcuts, recent symbols, window size and that copy of your
+theme are kept only on this device.
 Settings are saved in Chrome's synced extension storage, so if you have
 turned on Chrome sync they follow you to your other devices through your
 Google account, under Google's privacy policy. The extension never sends

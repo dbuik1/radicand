@@ -1,4 +1,4 @@
-# Accessibility audit – baseline (1 October 2026, produced from commit 6419408)
+# Accessibility audit – baseline (1 October 2026)
 
 Produced by `npm run test:a11y` (Playwright driving the real side-panel build in
 headless Chromium; axe-core restricted to WCAG 2.0/2.1/2.2 A+AA tags, plus

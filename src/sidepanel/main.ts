@@ -19,7 +19,7 @@ import { bindPart, installPartAnnouncements } from './part-visibility';
 import { createSourceView } from './source';
 import { installSlashFractionHint } from './slash-hint';
 import { installStaticMathStyles } from './static-maths';
-import { getCachedAppearance, getSettings, loadSettings, onSettingsChange } from './settings';
+import { getCachedAppearance, loadSettings, onSettingsChange } from './settings';
 import { applyAppearance } from './appearance';
 import { warmUpSpeech } from './speech';
 import { loadLibrary } from './library';
@@ -192,11 +192,8 @@ async function boot(): Promise<void> {
 
   // Warm SRE up when the browser is idle, well clear of first paint and the
   // user's first keystrokes. The built-in MathLive fallback covers the gap
-  // until SRE is ready. Read settings freshly here
-  // (rather than capturing them at boot) so, if this fires before the
-  // chrome.storage read above resolves, it still fires again correctly: any
-  // later change re-warms via configureSpeech in settings-view.ts.
-  whenIdle(() => warmUpSpeech(getSettings()));
+  // until SRE is ready, and speech.ts follows every later settings change.
+  whenIdle(() => warmUpSpeech());
 }
 
 if (document.readyState === 'loading') {

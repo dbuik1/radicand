@@ -133,6 +133,7 @@ console.log('✓ no-network check passed: only justified, inert external referen
     'Luca Ongaro',
     'Open Database License',
     'David Carlisle',
+    'Title to copyright in this software',
     'LaTeX Project Public Licence',
   ];
   const missing = required.filter((marker) => !notices.includes(marker));
