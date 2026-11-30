@@ -39,6 +39,18 @@ const spoken = (latex: string): Promise<string> =>
   speakAloud(toMathMlDocument(convertLatexToMathMl(latex)), () => 'fallback');
 
 describe('spoken text from the speech engine', () => {
+  it.each([
+    ['a fraction', '\\frac{a}{b}', 'a over b'],
+    ['a square root', '\\sqrt{x}', 'the square root of x'],
+    ['a power', 'x^2', 'x squared'],
+    ['a subscript', 'x_1', 'x sub 1'],
+    ['a matrix', '\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}', 'the 2 by 2 matrix Row 1: 1 2 Row 2: 3 4'],
+    ['a Greek letter', '\\alpha', 'alpha'],
+    ['a relation', 'a\\le b', 'a is less than or equal to b'],
+  ])('reads %s', async (_name, latex, expected) => {
+    expect(await spoken(latex)).toBe(expected);
+  });
+
   it('follows a speech style chosen in another window', async () => {
     await spoken('x');
     storageChanged({ settings: { newValue: { ...DEFAULT_SETTINGS, speechRuleSet: 'mathspeak' } } }, 'sync');
