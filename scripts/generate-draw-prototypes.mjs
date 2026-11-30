@@ -28,8 +28,8 @@
  * 3. Picks PROTOTYPES_PER_CLASS representative drawings per class –
  *    the medoid first, then greedy farthest-point coverage – using the
  *    app's own $P cloud distance.
- * 4. Benchmarks the two-stage matcher (coarse 16-point prefilter → fine
- *    comparison) on the held-out drawings and prints per-rank accuracy
+ * 4. Benchmarks the app's own matcher (draw/matcher.ts) on the held-out
+ *    drawings and prints per-rank accuracy
  *    plus the score distributions the runtime thresholds are calibrated
  *    from.
  * 5. Writes the quantised prototypes JSON, which the runtime lazy-loads.
@@ -40,16 +40,9 @@ import { createInterface } from 'node:readline';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { convertLatexToMarkup } from 'mathlive';
-import { toCloud, cloudDistance, boundingAspect } from '../src/sidepanel/draw/recogniser.ts';
-import {
-  COARSE_SIZE,
-  COARSE_PROTOTYPES,
-  SHORTLIST,
-  aspectPenalty,
-  strokeCountPenalty,
-  groupPartners,
-  groupAdjacently,
-} from '../src/sidepanel/draw/matching-policy.ts';
+import { toCloud, cloudDistance } from '../src/sidepanel/draw/recogniser.ts';
+import { groupAdjacently } from '../src/sidepanel/draw/matching-policy.ts';
+import { createMatcher } from '../src/sidepanel/draw/matcher.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -351,70 +344,6 @@ function quantise(strokes) {
   });
 }
 
-// -------------------------------------------------------------- benchmark
-/**
- * Replicates the runtime's two-stage matching (templates.ts): a coarse
- * 16-point prefilter over everything, then the full comparison over the
- * shortlist. Returns the ranked class list for one drawing.
- */
-function makeMatcher(entries) {
-  // The policy constants and the aspect penalty are IMPORTED from the
-  // runtime (templates.ts), so this benchmark cannot drift from the
-  // matcher the app actually runs.
-  const compiled = entries.map((entry) => ({
-    latex: entry.c,
-    coarse: entry.p.map((strokes) => toCloud(strokes, 'preserve', COARSE_SIZE)),
-    preserved: entry.p.map((strokes) => toCloud(strokes, 'preserve')),
-    stretched: entry.p.map((strokes) => toCloud(strokes, 'stretch')),
-    aspects: entry.p.map(boundingAspect),
-    strokeCounts: entry.p.map((strokes) => strokes.length),
-  }));
-  const byLatex = new Map(compiled.map((template, index) => [template.latex, index]));
-  return (strokes) => {
-    const coarse = toCloud(strokes, 'preserve', COARSE_SIZE);
-    const preserved = toCloud(strokes, 'preserve');
-    const stretchedCloud = toCloud(strokes, 'stretch');
-    const aspect = boundingAspect(strokes);
-    const shortlisted = compiled
-      .map((template) => ({
-        template,
-        coarse: Math.min(
-          ...template.coarse.slice(0, COARSE_PROTOTYPES).map((c) => cloudDistance(coarse, c)),
-        ),
-      }))
-      .sort((a, b) => a.coarse - b.coarse)
-      .slice(0, SHORTLIST);
-    // Grouped classes' partners are always scored (mirrors templates.ts).
-    const inShortlist = new Set(shortlisted.map(({ template }) => template.latex));
-    for (const { template } of [...shortlisted]) {
-      for (const partner of groupPartners(template.latex)) {
-        const partnerIndex = byLatex.get(partner);
-        if (partnerIndex === undefined || inShortlist.has(partner)) continue;
-        inShortlist.add(partner);
-        shortlisted.push({ template: compiled[partnerIndex], coarse: Infinity });
-      }
-    }
-    return shortlisted
-      .map(({ template }) => {
-        let score = Infinity;
-        for (let i = 0; i < template.preserved.length; i++) {
-          const penalty =
-            aspectPenalty(aspect, template.aspects[i]) +
-            strokeCountPenalty(strokes.length, template.strokeCounts[i]);
-          score = Math.min(
-            score,
-            Math.min(
-              cloudDistance(preserved, template.preserved[i]),
-              cloudDistance(stretchedCloud, template.stretched[i]),
-            ) + penalty,
-          );
-        }
-        return { latex: template.latex, score };
-      })
-      .sort((a, b) => a.score - b.score);
-  };
-}
-
 // -------------------------------------------------------------------- run
 const mapping = buildMapping();
 const classes = await collect(mapping);
@@ -440,7 +369,7 @@ for (const store of kept) {
 entries.sort((a, b) => (a.c < b.c ? -1 : a.c > b.c ? 1 : 0)); // codepoint order – locale-independent
 
 console.log('benchmarking on held-out human drawings…');
-const match = makeMatcher(entries);
+const { rank: match } = createMatcher(entries);
 const benchmarkedClasses = new Set();
 let total = 0;
 let top1 = 0;
@@ -456,8 +385,8 @@ for (const store of kept) {
     if (ranked.length === 0) continue;
     total++;
     benchmarkedClasses.add(store.meta.latex);
-    // Top-k describes the displayed list: grouped classes sit adjacently
-    // (mirrors templates.ts); score/margin stats stay on the raw ranking.
+    // Top-k describes the displayed list, where grouped classes sit
+    // adjacently; score and margin stats stay on the raw ranking.
     const rank = groupAdjacently(ranked, (r) => r.latex).findIndex(
       (r) => r.latex === store.meta.latex,
     );

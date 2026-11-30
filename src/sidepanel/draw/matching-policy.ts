@@ -1,10 +1,8 @@
 /**
  * Draw-to-find's matching policy: every tunable the ranking depends on,
- * in one dependency-free module. The runtime matcher (templates.ts) and
- * the generator's benchmark (scripts/generate-draw-prototypes.mjs) both
- * import it, so the published accuracy figures always describe the
- * matcher the app actually runs – and the generator can import this file
- * under Node's type-stripping without dragging in the prototype JSON.
+ * in one dependency-free module, read by the matcher (matcher.ts). Neither
+ * imports the prototype JSON, so the benchmark and the generator can run
+ * the app's own matcher under Node's type-stripping.
  */
 
 /**
@@ -27,9 +25,10 @@ export const CONFIDENT_THRESHOLD = 1.1;
  * …provided the runner-up (ignoring exact ties) trails by at least this
  * much: a near-tie between different shapes is ambiguity, not confidence.
  * On the benchmark, wrong winners' margins sit at p50 0.12 while correct
- * ones reach p50 0.34; these two gates together read 83.9% of confident
- * verdicts correct over 26.4% of drawings – better on both axes than the
- * pre-penalty calibration (80.4% over 23.6%).
+ * ones reach p50 0.34; these two gates together read 84.4% of confident
+ * verdicts correct over 27.4% of drawings (gated by the benchmark's
+ * --check) – better on both axes than the pre-penalty calibration (80.4%
+ * over 23.6%).
  */
 export const CONFIDENT_MARGIN = 0.25;
 /** Candidates shown at most. */
