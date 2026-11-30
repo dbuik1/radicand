@@ -6,9 +6,9 @@
 
    Conventions:
    - Design tokens as custom properties; themes override the tokens only.
-   - Type in rem off an 18px root × the user's font-size setting.
-   - All interactive targets >= 24x24 CSS px (SC 2.5.8): chips 30px,
-     slim buttons 28px, buttons/inputs 36px, symbol keys 44px.
+   - Type in rem off a 16px root × the user's font-size setting.
+   - All interactive targets >= 24x24 CSS px (SC 2.5.8): category tabs and
+     slim buttons 36px; buttons, inputs and symbol keys 44px.
    - Focus is never suppressed; 3px ring, 2px offset (SC 2.4.7, SC 2.4.11).
    - Windows forced-colors: tokens yield to system keywords via the default
      `forced-color-adjust: auto`; only the focus ring (and selection states
@@ -135,7 +135,7 @@
 /* ---- Dark theme ---------------------------------------------------------- */
 /* Contrast vs #080d17: text 18.1:1, muted 12.2:1, border 6.3:1, accent
    8.1:1, focus 13.5:1, danger 8.6:1. The focus ring is amber, a hue nothing else in the palette uses, so it stays visible
-   on accent-filled controls such as the selected category chip. */
+   on filled controls too. */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --color-bg: #080d17;

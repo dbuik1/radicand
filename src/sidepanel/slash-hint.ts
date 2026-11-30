@@ -9,7 +9,6 @@
 import { announce } from './a11y';
 import type { EditorController } from './editor';
 import { getSettings, updateSettings } from './settings';
-import { SEARCH_SHORTCUT_LABEL } from './shortcut-labels';
 
 export interface SlashHintHooks {
   /**
@@ -19,7 +18,7 @@ export interface SlashHintHooks {
   openSettings: (from: HTMLElement) => void;
 }
 
-const HINT_TEXT = `Typing / built a fraction. ${SEARCH_SHORTCUT_LABEL} searches for a symbol.`;
+const HINT_TEXT = 'Typing / built a fraction.';
 
 /**
  * Attached in the bubble phase on the field's host element: MathLive's own
