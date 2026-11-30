@@ -46,6 +46,9 @@ export const SAVE_SHORTCUT_LABEL = isMacPlatform() ? 'Option+S' : 'Alt+S';
 export const PRIMARY_MODIFIER_LABEL = isMacPlatform() ? 'Cmd' : 'Ctrl';
 export const PRIMARY_MODIFIER_KEY = isMacPlatform() ? 'Meta' : 'Control';
 
+/** Add a matrix row / column: Ctrl on every keyboard, a Mac's included. */
+export const MATRIX_SHORTCUT_LABEL = 'Ctrl+Enter / Ctrl+Shift+Enter';
+
 /** Put focus in the Symbols search box, from anywhere in the panel. */
 export const SEARCH_SHORTCUT_LABEL = `${PRIMARY_MODIFIER_LABEL}+/`;
 /** The same chord as `aria-keyshortcuts` spells it. */

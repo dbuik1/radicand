@@ -7,7 +7,9 @@
  */
 import {
   COPY_SHORTCUT_LABEL,
+  MATRIX_SHORTCUT_LABEL,
   PANEL_SHORTCUT_LABEL,
+  PRIMARY_MODIFIER_LABEL,
   SAVE_SHORTCUT_LABEL,
   SEARCH_SHORTCUT_LABEL,
   SETTINGS_SHORTCUT_LABEL,
@@ -53,10 +55,18 @@ function shortcutRow(description: string, shortcut: string): HTMLElement {
   desc.className = 'shortcut-list__desc';
   desc.textContent = description;
 
-  const kbd = document.createElement('kbd');
-  kbd.textContent = shortcut;
+  // Alternatives ("Ctrl+B / Ctrl+I") are one chip each, so a narrow panel
+  // wraps between them rather than through a key.
+  const keys = document.createElement('span');
+  keys.className = 'shortcut-list__keys';
+  shortcut.split(' / ').forEach((part, index) => {
+    if (index > 0) keys.append(' / ');
+    const kbd = document.createElement('kbd');
+    kbd.textContent = part;
+    keys.append(kbd);
+  });
 
-  row.append(desc, kbd);
+  row.append(desc, keys);
   return row;
 }
 
@@ -66,29 +76,44 @@ export function buildShortcutHints(): HTMLElement {
   list.className = 'shortcut-list';
   list.textContent = 'Loading…';
 
+  // The browser commands' names here match the user guide's table, not
+  // the longer descriptions Chrome shows on its own shortcuts page.
+  const commandNames: Record<string, string> = {
+    _execute_action: 'Open or close the panel',
+    'toggle-symbols': 'Show or hide the symbols',
+  };
   const defaults = [
-    { description: 'Open or close the panel', shortcut: PANEL_SHORTCUT_LABEL },
-    { description: 'Show or hide the symbols', shortcut: SYMBOLS_SHORTCUT_LABEL },
+    { description: commandNames['_execute_action']!, shortcut: PANEL_SHORTCUT_LABEL },
+    { description: commandNames['toggle-symbols']!, shortcut: SYMBOLS_SHORTCUT_LABEL },
   ];
+  const mod = PRIMARY_MODIFIER_LABEL;
 
+  // The same rows, in the same order and words, as the user guide's
+  // Keyboard shortcuts section. The panel's own keys are never in
+  // chrome.commands, so they are always listed.
   const renderList = (items: { description: string; shortcut: string }[]): void => {
     list.replaceChildren();
     for (const item of items) {
       list.appendChild(shortcutRow(item.description, item.shortcut));
     }
-    // "Quick copy" is a panel-local shortcut (not registered with
-    // chrome.commands), so it is always listed here regardless of whether the
-    // fetch below succeeds.
-    list.appendChild(shortcutRow('Quick copy', COPY_SHORTCUT_LABEL));
-    list.appendChild(shortcutRow('Save to library', SAVE_SHORTCUT_LABEL));
-    list.appendChild(shortcutRow('Search for a symbol', SEARCH_SHORTCUT_LABEL));
-    list.appendChild(shortcutRow('Build a fraction while typing', '/'));
-    list.appendChild(shortcutRow('Open settings', SETTINGS_SHORTCUT_LABEL));
-    // The `\` finder's keys: typed in the field, so they are never in
-    // chrome.commands – always listed here.
-    list.appendChild(shortcutRow('Find a command', '\\ then letters'));
-    list.appendChild(shortcutRow('Choose from the command list', 'Arrow Up / Down'));
-    list.appendChild(shortcutRow('Insert the highlighted command', 'Enter, Tab or space'));
+    for (const [description, shortcut] of [
+      ['Search for a symbol', SEARCH_SHORTCUT_LABEL],
+      ['Quick copy', COPY_SHORTCUT_LABEL],
+      ['Save to library', SAVE_SHORTCUT_LABEL],
+      ['Open Settings', SETTINGS_SHORTCUT_LABEL],
+      ['Return to the equation', 'Escape'],
+      ['Find a command', '\\ then letters'],
+      ['Choose from the command list', 'Arrow Up / Arrow Down'],
+      ['Insert the highlighted command', 'Enter, Tab or space'],
+      ['Dismiss the command list', 'Escape'],
+      ['Build a fraction', '/'],
+      ['Next empty slot', 'Tab'],
+      ['Bold / italic', `${mod}+B / ${mod}+I`],
+      ['Add a matrix row / column', MATRIX_SHORTCUT_LABEL],
+      ['Undo', `${mod}+Z`],
+    ] as const) {
+      list.appendChild(shortcutRow(description, shortcut));
+    }
     list.appendChild(buildShortcutsLink());
   };
 
@@ -101,8 +126,7 @@ export function buildShortcutHints(): HTMLElement {
       .then((commands) => {
         renderList(
           commands.map((cmd) => ({
-            description:
-              cmd.name === '_execute_action' ? 'Open or close the panel' : cmd.description || 'Extension shortcut',
+            description: commandNames[cmd.name ?? ''] ?? cmd.description ?? 'Extension shortcut',
             shortcut: cmd.shortcut || 'Not set',
           })),
         );
