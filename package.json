@@ -19,7 +19,7 @@
     "dev": "vite",
     "prebuild": "npm run copy-assets",
     "build": "tsc --noEmit && vite build",
-    "postbuild": "node scripts/check-no-network.mjs && node scripts/check-command-index.mjs && node scripts/check-css-selectors.mjs",
+    "postbuild": "node scripts/check-no-network.mjs && node scripts/check-command-index.mjs && node scripts/check-css-selectors.mjs && node scripts/math-font.mjs",
     "check:network": "node scripts/check-no-network.mjs",
     "check:css": "node scripts/check-css-selectors.mjs",
     "check:exports": "node scripts/check-unused-exports.mjs",

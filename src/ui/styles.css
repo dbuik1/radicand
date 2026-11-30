@@ -17,12 +17,13 @@
 
 /* ---- Bundled maths typeface (SIL OFL) ------------------------------------ */
 /* STIX Two Math keeps even, sturdy stroke weights – no hairlines to vanish
-   for low-vision readers – and ships inside the extension, so the offline
-   invariant holds. Applied at the equation field's frame level only;
-   MathLive's internals are untouched. */
+   for low-vision readers. It draws the symbol keys, the search and Draw
+   results, and any character in the field MathLive's own fonts lack. The
+   bundled file holds only those characters; scripts/math-font.mjs builds
+   it and checks after every build that nothing drawn is missing. */
 @font-face {
   font-family: 'STIX Two Math';
-  src: url('../assets/fonts/STIXTwoMath-Regular.woff2') format('woff2');
+  src: url('../assets/fonts/STIXTwoMath-subset.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -1217,6 +1218,14 @@ details[open] > .disclosure__summary::before {
   border-radius: var(--radius-control);
   cursor: pointer;
   transition: background-color var(--motion-fast);
+}
+
+/* A subscript letter the maths face lacks, drawn as the letter lowered and
+   reduced like the face's own subscript glyphs. */
+.palette__sub {
+  font-size: 0.6em;
+  line-height: 0;
+  vertical-align: -0.25em;
 }
 
 .palette__btn:hover {
