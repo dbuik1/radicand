@@ -697,17 +697,6 @@ try {
       .waitFor({ state: 'visible', timeout: 5000 })
       .then(() => true, () => false);
     check('"Show every piece" brings the whole interface back', restored);
-    // The restore is saved after a short delay, and the stored change is
-    // applied again when it lands; let it land before the next section
-    // opens a menu that the re-application could close under it.
-    await untilStored(
-      () =>
-        (chrome.storage.sync ?? chrome.storage.local)
-          .get('settings')
-          .then((r) => r.settings?.parts?.source !== false),
-      undefined,
-      { timeout: 5000 },
-    );
     await closeView();
   });
 
