@@ -2,8 +2,8 @@
 
 A release is a version tag. Pushing one runs
 [`.github/workflows/release.yml`](../.github/workflows/release.yml), which
-checks the tag against `package.json`, runs the type-check, unit tests and
-build, and attaches `radicand-<version>.zip` to the GitHub release –
+checks the tag against `package.json`, runs the type-check, unit tests,
+browser suites and build, and attaches `radicand-<version>.zip` to the GitHub release –
 creating the release if it does not exist yet. That zip is what goes to
 the Chrome Web Store.
 
@@ -21,11 +21,13 @@ the Chrome Web Store.
    git push origin main --follow-tags
    ```
 
-   Without push access from the command line, publish the release on
-   GitHub instead: **Releases › Draft a new release**, type the new tag
-   (for example `v1.0.1`) and choose **Create new tag on publish**, target
-   `main`, then **Publish release**. The tag starts the same workflow,
-   which attaches the zip to that release.
+   Without push access from the command line, bump the version with
+   `npm version 1.0.1 --no-git-tag-version` and merge that change into
+   `main` through a pull request. Then publish the release on GitHub:
+   **Releases › Draft a new release**, type the new tag (for example
+   `v1.0.1`), choose **Create new tag on publish**, target `main`, then
+   **Publish release**. The tag starts the same workflow. It stops if the
+   tag does not match the version in `package.json` on `main`.
 
 4. When the workflow finishes, download the zip from the release and upload
    it in the [Chrome Web Store developer dashboard](https://chrome.google.com/webstore/devconsole)
