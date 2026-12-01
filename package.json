@@ -37,7 +37,8 @@
     "test:e2e": "node tests/e2e/run.mjs",
     "test:ext": "node tests/ext/run.mjs",
     "pretest:a11y": "npm run copy-assets",
-    "test:a11y": "node tests/a11y/run.mjs"
+    "test:a11y": "node tests/a11y/run.mjs",
+    "test:all": "npm run typecheck && npm test && npm run build && npm run test:e2e && npm run test:a11y && npm run test:ext"
   },
   "dependencies": {
     "mathlive": "0.110.0",
