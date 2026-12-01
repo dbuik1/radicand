@@ -5,7 +5,34 @@
  * binary.
  */
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { chromium } from 'playwright';
+
+/**
+ * The newest full Chromium already in Playwright's default cache. A machine
+ * that upgraded Playwright without re-downloading still holds an older
+ * revision, which runs these suites fine.
+ */
+function newestCachedChromium() {
+  const cache = path.join(os.homedir(), '.cache', 'ms-playwright');
+  let revisions;
+  try {
+    revisions = fs
+      .readdirSync(cache)
+      .filter((name) => /^chromium-\d+$/.test(name))
+      .sort((a, b) => Number(b.slice(9)) - Number(a.slice(9)));
+  } catch {
+    return undefined;
+  }
+  for (const revision of revisions) {
+    for (const dir of ['chrome-linux64', 'chrome-linux']) {
+      const binary = path.join(cache, revision, dir, 'chrome');
+      if (fs.existsSync(binary)) return binary;
+    }
+  }
+  return undefined;
+}
 
 const CANDIDATES = [
   process.env.CHROME_PATH,
@@ -14,6 +41,7 @@ const CANDIDATES = [
   // Playwright version would download.
   process.env.PLAYWRIGHT_BROWSERS_PATH &&
     `${process.env.PLAYWRIGHT_BROWSERS_PATH}/chromium`,
+  newestCachedChromium(),
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
   '/usr/bin/google-chrome',

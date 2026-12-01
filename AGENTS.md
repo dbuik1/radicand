@@ -25,6 +25,10 @@ Hard invariants:
 - `npm run test:ext` – smoke-tests the built `dist/` loaded into Chromium as
   a real unpacked extension (manifest, service worker, storage, offline)
 - `npm run test:a11y` – WCAG audit
+- `npm run test:all` – typecheck, unit, build, e2e, a11y and extension
+  smoke in order, stopping at the first failure; the one check to run
+  before pushing. The browser suites find a Chromium already in
+  Playwright's cache by themselves, so no `CHROME_PATH` is needed
 - `npm run typecheck` – strict `tsc --noEmit`, then the unused-export check
 - `npm run check:network` – re-run the offline guard on an existing `dist/`
   without rebuilding
