@@ -46,7 +46,7 @@ describe('format-aware source view', () => {
 
   beforeEach(async () => {
     document.body.innerHTML = '';
-    await updateSettings({ displayFormat: DEFAULT_SETTINGS.displayFormat });
+    await updateSettings({ displayFormat: DEFAULT_SETTINGS.displayFormat, sourceOpen: DEFAULT_SETTINGS.sourceOpen });
     api = fakeEditor('x^2');
     const view = createSourceView(api.controller);
     document.body.appendChild(view);
@@ -90,6 +90,15 @@ describe('format-aware source view', () => {
     details.open = true;
     details.dispatchEvent(new Event('toggle'));
     expect(textarea.value).toBe('a+b');
+  });
+
+  it('opens and closes with the stored setting when it arrives after the box is built', async () => {
+    const details = document.querySelector<HTMLDetailsElement>('details.source')!;
+    expect(details.open).toBe(false);
+    await updateSettings({ sourceOpen: true });
+    expect(details.open).toBe(true);
+    await updateSettings({ sourceOpen: false });
+    expect(details.open).toBe(false);
   });
 
   it('does not clobber the source while the user is typing in it', () => {

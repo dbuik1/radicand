@@ -122,6 +122,9 @@ export function createSourceView(editor: EditorController): HTMLElement {
   });
 
   onSettingsChange((settings) => {
+    // The stored open state can arrive after the box is built; the box
+    // follows it, and opening it brings the text up to date (see mirror).
+    if (details.open !== settings.sourceOpen) details.open = settings.sourceOpen;
     if (settings.displayFormat === format) return;
     format = settings.displayFormat;
     nameSummary(format);
