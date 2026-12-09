@@ -217,11 +217,11 @@ then comes back as a template you fill in with Tab.
   or **Enter**. Triggers never fire on their own, so they cannot hijack a
   command you were typing.
 
-**Keep it safe.** *Export formulae* writes a JSON file you can back up or
-share; *Import formulae…* reads one, and asks whether to skip duplicates,
+**Keep it safe.** Under **Import and export**, below the list, *Export
+formulae* writes a JSON file you can back up or share; *Import formulae…* reads one, and asks whether to skip duplicates,
 keep both copies, or replace your formulae. A formula whose trigger is already in use – by
 another formula, a shortcut or a LaTeX command – comes in without
-it. The optional starter pack adds a small set of common
+it. *Add starter formulae*, in the same place, adds a small set of common
 formulae to build on. The library lives in this browser profile only, so
 export it before moving machines.
 
@@ -259,7 +259,8 @@ calculus and brackets, skipping any
 trigger you already use. *Remove common shortcuts* takes out the ones you
 have not changed.
 
-**Keep them safe.** *Export shortcuts* writes a JSON file. *Import shortcuts…* reads
+**Keep them safe.** Under **Import and export**, below the list, *Export
+shortcuts* writes a JSON file. *Import shortcuts…* reads
 one and asks whether to skip duplicates, keep both copies, or replace your
 shortcuts. If the file uses a trigger more than once, it also asks whether
 to keep every copy, each under a new trigger, or only the first. Like the library, shortcuts live in this browser profile only.

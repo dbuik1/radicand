@@ -225,8 +225,16 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   listHost.className = 'library-panel__list-host';
   listHost.appendChild(list);
 
-  const tools = document.createElement('div');
+  // Rarely used next to inserting, so it sits closed under the list; it
+  // opens by itself while the list is empty, when the starter set and an
+  // import are the ways to fill it.
+  const tools = document.createElement('details');
   tools.className = 'library-panel__tools';
+  const toolsSummary = document.createElement('summary');
+  toolsSummary.className = 'disclosure__summary';
+  toolsSummary.textContent = 'Import and export';
+  const toolsActions = document.createElement('div');
+  toolsActions.className = 'library-panel__tools-actions';
   const exportBtn = button(`Export ${noun.many}`, 'btn btn--secondary btn--slim');
   const importBtn = button(`Import ${noun.many}…`, 'btn btn--secondary btn--slim');
   const starterBtn = button(config.starter.addLabel, 'btn btn--secondary btn--slim');
@@ -241,7 +249,8 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   fileInput.accept = '.json,application/json';
   fileInput.hidden = true;
   fileInput.setAttribute('aria-label', `Import ${noun.many} file`);
-  tools.append(exportBtn, importBtn, starterBtn, fileInput, starterHint);
+  toolsActions.append(exportBtn, importBtn, starterBtn, fileInput, starterHint);
+  tools.append(toolsSummary, toolsActions);
 
   const empty = config.emptyView ?? null;
   listView.append(
@@ -273,7 +282,11 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
       return;
     }
     const first = [config.leading, ...listView.querySelectorAll<HTMLElement>('input, select, button')].find(
-      (control) => control && !control.closest('[hidden]') && !(control as HTMLButtonElement).disabled,
+      (control) =>
+        control &&
+        !control.closest('[hidden]') &&
+        !(control as HTMLButtonElement).disabled &&
+        (control.closest('details')?.open ?? true),
     );
     first?.focus();
   };
@@ -415,6 +428,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   let ordered: { all: readonly E[]; entries: E[] } | null = null;
   /** A use count moved: the order may be out of date until `reorder()`. */
   let orderStale = false;
+  let wasEmpty = false;
 
   const rebuild = (): { shown: number; total: number } => {
     const active = document.activeElement;
@@ -462,6 +476,9 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     if (empty) empty.hidden = !isEmpty || readOnly;
     exportBtn.hidden = isEmpty;
     tools.hidden = isEmpty && empty !== null && !empty.hidden;
+    if (isEmpty) tools.open = true;
+    else if (wasEmpty && !tools.contains(document.activeElement)) tools.open = false;
+    wasEmpty = isEmpty;
 
     message.hidden = true;
     if (problem !== null) {
