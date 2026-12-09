@@ -64,11 +64,26 @@ async function inkBoxes(page, latex, char, face, embedFonts = true) {
 const MATH_ITALIC = { file: 'KaTeX_Math-Italic', style: 'italic' };
 const AMS = { file: 'KaTeX_AMS-Regular', style: 'normal' };
 
+/**
+ * Same glyph: the ink box within 2px each way and the amount of ink within
+ * a tenth. The box alone is not enough: a system serif R can land within
+ * 2px of the hollow blackboard R while carrying far more ink.
+ */
+function sameGlyph({ drawn, reference }) {
+  return (
+    Math.abs(drawn.width - reference.width) <= 2 &&
+    Math.abs(drawn.height - reference.height) <= 2 &&
+    Math.abs(drawn.ink - reference.ink) <= reference.ink / 10
+  );
+}
+
 function assertSameGlyph(result, label) {
   const { drawn, reference } = result;
-  const close = Math.abs(drawn.width - reference.width) <= 2 && Math.abs(drawn.height - reference.height) <= 2;
-  if (!close) {
-    throw new Error(`${label}: ink ${drawn.width}×${drawn.height} in the PNG, ${reference.width}×${reference.height} in the face`);
+  if (!sameGlyph(result)) {
+    throw new Error(
+      `${label}: ink ${drawn.width}×${drawn.height} (${drawn.ink} px) in the PNG, ` +
+        `${reference.width}×${reference.height} (${reference.ink} px) in the face`,
+    );
   }
 }
 
@@ -97,7 +112,9 @@ export async function leavingTheFacesOutChangesTheGlyph(page) {
   const result = await inkBoxes(page, '\\mathbb{R}', 'R', AMS, false);
   const { drawn, reference } = result;
   if (drawn.ink === 0) throw new Error('nothing drawn without the faces');
-  if (Math.abs(drawn.width - reference.width) <= 2 && Math.abs(drawn.height - reference.height) <= 2) {
-    throw new Error('the glyph matched the face even with the faces left out');
+  if (sameGlyph(result)) {
+    throw new Error(
+      `the glyph matched the face even with the faces left out: ${drawn.width}×${drawn.height} (${drawn.ink} px)`,
+    );
   }
 }

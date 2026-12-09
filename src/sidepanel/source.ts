@@ -91,6 +91,10 @@ export function createSourceView(editor: EditorController): HTMLElement {
   // noise to users who don't read it. The open state persists per user, so
   // LaTeX-fluent users pay the cost once.
   details.open = getSettings().sourceOpen;
+  // Once the user opens or closes the box here, that wins over a stored
+  // value read or synced later. Set on the summary's click, which comes
+  // before the box toggles, since the toggle event itself fires later.
+  let userToggled = false;
   details.addEventListener('toggle', () => {
     if (details.open !== getSettings().sourceOpen) {
       void updateSettings({ sourceOpen: details.open });
@@ -106,6 +110,9 @@ export function createSourceView(editor: EditorController): HTMLElement {
   const summary = document.createElement('summary');
   summary.className = 'disclosure__summary';
   summary.textContent = 'Equation source';
+  summary.addEventListener('click', () => {
+    userToggled = true;
+  });
   details.appendChild(summary);
 
   const body = document.createElement('div');
@@ -286,8 +293,9 @@ export function createSourceView(editor: EditorController): HTMLElement {
 
   onSettingsChange((settings) => {
     // The stored open state can arrive after the box is built; the box
-    // follows it, and opening it brings the text up to date (see mirror).
-    if (details.open !== settings.sourceOpen) details.open = settings.sourceOpen;
+    // follows it until the user toggles it here, and opening it brings the
+    // text up to date (see mirror).
+    if (!userToggled && details.open !== settings.sourceOpen) details.open = settings.sourceOpen;
     if (settings.displayFormat === format) return;
     format = settings.displayFormat;
     applyFormat();
