@@ -830,7 +830,7 @@ try {
       (await page.locator('.actions-bar__status').textContent()).includes('Saved "Smoke expression"'),
     );
     await openTab('library');
-    const row = page.locator('.library-row__insert[aria-label="Smoke expression"]');
+    const row = page.locator('.library-row__insert[aria-label="Insert formula, Smoke expression"]');
     await row.waitFor({ timeout: 5000 });
     await page.evaluate(() => { window.__cleared = document.querySelector('math-field').setValue(''); });
     await row.click();
@@ -849,7 +849,7 @@ try {
     await reloadPanel();
     await openTab('library');
     const survived = await page
-      .locator('.library-row__insert[aria-label="Smoke expression"]')
+      .locator('.library-row__insert[aria-label="Insert formula, Smoke expression"]')
       .waitFor({ timeout: 5000 })
       .then(() => true, () => false);
     check('the library survives a reload through chrome.storage.local', survived, 'the saved entry was not listed after the reload');
@@ -948,7 +948,7 @@ try {
     const listed = await row.waitFor({ timeout: 5000 }).then(() => true, () => false);
     check('the name renders its maths in the Library tab', listed);
     const label = listed ? await row.getAttribute('aria-label') : '';
-    check('the name is spoken as words', /^Area /.test(label ?? '') && !(label ?? '').includes('$'), label ?? '');
+    check('the name is spoken as words', /^Insert formula, Area /.test(label ?? '') && !(label ?? '').includes('$'), label ?? '');
     const laidOut = await page.evaluate(() => {
       const maths = document.querySelector('.library-row .ML__latex');
       return maths ? getComputedStyle(maths).display === 'inline-block' : false;

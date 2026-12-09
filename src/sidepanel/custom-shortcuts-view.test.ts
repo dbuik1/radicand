@@ -11,7 +11,8 @@ import type { EditorController } from './editor';
 function stubEditor() {
   const insert = vi.fn();
   const focus = vi.fn();
-  const editor = { insert, focus } as unknown as EditorController;
+  // Rows insert through insertEntry; one spy stands for both inserts.
+  const editor = { insert, insertEntry: insert, focus } as unknown as EditorController;
   return { editor, insert, focus };
 }
 
@@ -60,13 +61,24 @@ describe('custom shortcuts view', () => {
     document.body.innerHTML = '';
   });
 
-  it('opens empty on the three ways in and the whole common set, grouped', async () => {
+  it('opens empty on the three ways in, with the common set closed and unbuilt', async () => {
     const { panel, root, buttonNamed, common } = await mount();
     expect(panel.status.textContent).toBe('No shortcuts yet');
     expect(root.querySelector<HTMLElement>('#shortcuts-filter')!.closest('[hidden]')).not.toBeNull();
     expect(buttonNamed('Add shortcut')).toBeDefined();
     expect(buttonNamed('Add common shortcuts')).toBeDefined();
     expect(buttonNamed('Import shortcuts…')).toBeDefined();
+    const details = root.querySelector<HTMLDetailsElement>('.shortcuts-common')!;
+    expect(details.open).toBe(false);
+    expect(root.querySelectorAll('.shortcuts-common__item')).toHaveLength(0);
+
+    // Opened, it shows the whole set, grouped; a second open builds nothing more.
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
+    details.open = false;
+    details.dispatchEvent(new Event('toggle'));
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
     const groups = [...root.querySelectorAll('.shortcuts-common__name')].map((g) => g.textContent);
     expect(groups).toEqual([
       'Number sets',
@@ -89,7 +101,7 @@ describe('custom shortcuts view', () => {
     expect(document.activeElement).toBe(buttonNamed('Add shortcut'));
   });
 
-  it('adds the common set, leaving out a My library trigger, and takes it back', async () => {
+  it('adds the common set, leaving out triggers that Library formulae use, and takes it back', async () => {
     const { panel, root, buttonNamed, library, common, shortcuts, rows } = await mount();
     library.addLibraryEntry({ name: 'Differential', body: '\\mathrm{d}x', trigger: 'dx' });
     buttonNamed('Add common shortcuts').click();
@@ -322,7 +334,7 @@ describe('custom shortcuts view', () => {
       radio.dispatchEvent(new Event('change', { bubbles: true }));
     };
 
-    it('never renames a kept copy onto a My library trigger', async () => {
+    it('never renames a kept copy onto a trigger a Library formula uses', async () => {
       const { root, shortcuts, library, submit } = await mount();
       library.addLibraryEntry({ name: 'Nine', body: '9', trigger: 'zzb' });
       shortcuts.addShortcut({ trigger: 'zz', latex: '1' });

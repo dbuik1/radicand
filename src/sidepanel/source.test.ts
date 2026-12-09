@@ -19,6 +19,7 @@ function fakeEditor(initial = '') {
       for (const l of listeners) l();
     },
     insert: () => {},
+    insertEntry: () => false,
     isEmpty: () => latex.trim() === '',
     focus: () => {},
     onChange: (l: () => void) => {
@@ -97,6 +98,7 @@ describe('format-aware source view', () => {
       getSpokenText: () => '',
       setLatex: () => {},
       insert: () => {},
+      insertEntry: () => false,
       isEmpty: () => false,
       focus: () => {},
       onChange: () => () => {},

@@ -4,9 +4,13 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
  * The composed trigger namespace: shortcuts and library triggers reach the
  * field through one lookup, and the authoring forms validate against both.
  */
+const announce = vi.fn();
+
 async function fresh() {
   vi.resetModules();
   vi.stubGlobal('chrome', undefined);
+  announce.mockReset();
+  vi.doMock('./a11y', () => ({ announce }));
   const library = await import('./library');
   const shortcuts = await import('./shortcuts');
   const triggers = await import('./triggers');
@@ -49,15 +53,31 @@ describe('trigger registry', () => {
     expect(triggers.editorTriggers.lookup('same')?.body).toBe('s');
   });
 
-  it('records use on the store that owns the id', async () => {
+  it('records use on the store that owns the id and announces the insert', async () => {
     const { library, shortcuts, triggers } = await fresh();
     const formula = library.addLibraryEntry({ name: 'F', body: 'f', trigger: 'ff' });
     const shortcut = shortcuts.addShortcut({ trigger: 'ss', latex: 's' });
-    triggers.editorTriggers.recordUse(formula.id);
-    triggers.editorTriggers.recordUse(shortcut.id);
-    triggers.editorTriggers.recordUse(shortcut.id);
+    triggers.editorTriggers.inserted({ id: formula.id, name: 'F' }, false);
+    triggers.editorTriggers.inserted({ id: shortcut.id, name: '\\ss' }, true);
+    triggers.editorTriggers.inserted({ id: shortcut.id, name: '\\ss' }, false);
     expect(library.getLibraryEntries()[0]!.uses).toBe(1);
     expect(shortcuts.getShortcuts()[0]!.uses).toBe(2);
+    expect(announce.mock.calls.map(([message]) => message)).toEqual([
+      'Inserted F',
+      'Inserted \\ss around the selection',
+      'Inserted \\ss',
+    ]);
+  });
+
+  it('inserts a picked entry through the wrapping insert, as a typed trigger does', async () => {
+    const { library, triggers } = await fresh();
+    const formula = library.addLibraryEntry({ name: 'Modulus', body: '\\left|#?\\right|' });
+    const insertEntry = vi.fn(() => true);
+    const editor = { insertEntry } as unknown as Parameters<typeof triggers.insertUserEntry>[0];
+    triggers.insertUserEntry(editor, triggers.fromLibrary(formula), false);
+    expect(insertEntry).toHaveBeenCalledWith('\\left|#?\\right|', { focus: false });
+    expect(library.getLibraryEntries()[0]!.uses).toBe(1);
+    expect(announce).toHaveBeenCalledWith('Inserted Modulus around the selection');
   });
 
   it('validates a trigger against LaTeX and both namespaces', async () => {

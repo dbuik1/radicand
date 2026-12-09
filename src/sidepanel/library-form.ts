@@ -119,6 +119,53 @@ export function formField(
 }
 
 /** A plain one-line text input for a form. */
+/** A labelled set of radio buttons, the first one chosen. */
+export interface RadioGroup<V extends string> {
+  element: HTMLFieldSetElement;
+  /** The chosen value. */
+  value: () => V;
+}
+
+export function radioGroup<V extends string>(options: {
+  name: string;
+  legend: string;
+  /** A line under the legend, read with the group. */
+  hint?: { id: string; text: string };
+  choices: readonly { value: V; label: string }[];
+}): RadioGroup<V> {
+  const field = document.createElement('fieldset');
+  field.className = 'library-form__field';
+  const legend = document.createElement('legend');
+  legend.className = 'library-form__label';
+  legend.textContent = options.legend;
+  field.appendChild(legend);
+  if (options.hint) {
+    const hint = document.createElement('p');
+    hint.className = 'field__hint';
+    hint.id = options.hint.id;
+    hint.textContent = options.hint.text;
+    field.setAttribute('aria-describedby', hint.id);
+    field.appendChild(hint);
+  }
+  const radios = options.choices.map(({ value, label }, index) => {
+    const row = document.createElement('label');
+    row.className = 'library-form__radio';
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = options.name;
+    radio.value = value;
+    radio.checked = index === 0;
+    row.append(radio, document.createTextNode(` ${label}`));
+    field.appendChild(row);
+    return radio;
+  });
+  const first = options.choices[0]!.value;
+  return {
+    element: field,
+    value: () => (radios.find((radio) => radio.checked)?.value as V | undefined) ?? first,
+  };
+}
+
 export function textInput(value: string, spellcheck = true): HTMLInputElement {
   const input = document.createElement('input');
   input.type = 'text';

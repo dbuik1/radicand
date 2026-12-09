@@ -10,7 +10,7 @@
  * never moves a row under the user's hands.
  */
 import type { EditorController } from './editor';
-import { announce, report } from './a11y';
+import { report } from './a11y';
 import { createEntryListView } from './entry-list-view';
 import type { EntryListView } from './entry-list-view';
 import { createLibraryForm } from './library-form';
@@ -18,7 +18,7 @@ import * as library from './library';
 import type { LibraryEntry } from './library';
 import { STARTER_PACK } from './library-starter';
 import { hasNameMaths, renderName, spokenName } from './name-maths';
-import { triggerProblem } from './triggers';
+import { fromLibrary, insertUserEntry, triggerProblem } from './triggers';
 import { categoriesOf, categoryKey } from './library-filter';
 
 type SortOrder = 'used' | 'name' | 'added';
@@ -153,20 +153,24 @@ export function buildLibraryPanel(
         trigger.textContent = `\\${entry.trigger}`;
         content.push(trigger);
       }
+      // The whole row inserts; the verb says so, as a button-shaped label
+      // inside the one button rather than a second control per row.
+      const verb = document.createElement('span');
+      verb.className = 'library-row__verb';
+      verb.setAttribute('aria-hidden', 'true');
+      verb.textContent = 'Insert formula';
+      content.push(verb);
       return {
         content,
-        label: spokenName(entry.name),
+        // Starts with the visible verb, so speech input can name it.
+        label: `Insert formula, ${spokenName(entry.name)}`,
         // The rendered name speaks for itself; a tooltip would show words.
         ...(hasNameMaths(entry.name) ? {} : { title: entry.name }),
         search: `${entry.name} ${spokenName(entry.name)} ${entry.keywords ?? ''} ${entry.trigger ?? ''}`.toLowerCase(),
         previews: [{ target: preview, latex: entry.body }],
       };
     },
-    insert: (entry, focusField) => {
-      editor.insert(entry.body, { focus: focusField });
-      library.recordLibraryUse(entry.id);
-      announce(`Inserted ${spokenName(entry.name)}`);
-    },
+    insert: (entry, focusField) => insertUserEntry(editor, fromLibrary(entry), focusField),
     order: (entries) => sorted(entries, currentSort),
     matches: (entry) => currentCategory === null || categoryKey(entry) === currentCategory,
     extraControls: [sortLabel, sort, categoryLabel, categorySelect],
@@ -196,19 +200,13 @@ export function buildLibraryPanel(
         },
         // A save rebuilds the row, so its button is found again by id.
         onClose: () => hooks.close(),
-        ...(hooks.deleteButton ? { extraControls: [hooks.deleteButton] } : {}),
+        extraControls: [hooks.deleteButton],
       }),
     starter: {
       addLabel: 'Add starter formulae',
       removeLabel: 'Remove starter formulae',
-      add: () => {
-        const added = library.addSeededEntries(STARTER_PACK);
-        report(
-          added === 0
-            ? 'The starter formulae are already in your library'
-            : `Added ${added} starter ${added === 1 ? 'formula' : 'formulae'}`,
-        );
-      },
+      add: () => library.addSeededEntries(STARTER_PACK),
+      alreadyAdded: 'The starter formulae are already in your library',
     },
     planImport: (imported) => ({
       parts: [],

@@ -8,6 +8,9 @@ import * as library from '../../src/sidepanel/library';
 import * as shortcuts from '../../src/sidepanel/shortcuts';
 import { editorTriggers } from '../../src/sidepanel/triggers';
 import { addRecent } from '../../src/sidepanel/recent';
+import { buildLibraryPanel } from '../../src/sidepanel/library-view';
+import { buildCustomShortcutsPanel } from '../../src/sidepanel/custom-shortcuts-view';
+import { createQuickSearch } from '../../src/sidepanel/symbol-search';
 
 const host = document.getElementById('host');
 if (!host) throw new Error('missing #host');
@@ -19,6 +22,19 @@ const editor = createEditor(host, {
   onFinderInsert: addRecent,
 });
 
+// The tabs and the quick search that insert the user's own entries, mounted
+// only for the specs that click them, so the others keep a bare field.
+function mountEntryViews(): void {
+  const views = document.createElement('div');
+  views.id = 'views';
+  const libraryPanel = buildLibraryPanel(editor);
+  const shortcutsPanel = buildCustomShortcutsPanel(editor, { onEscape: () => editor.focus() });
+  const quick = createQuickSearch(editor);
+  views.append(quick.root, libraryPanel.element, shortcutsPanel.element);
+  document.body.appendChild(views);
+  window.__quickSearch = quick;
+}
+
 declare global {
   interface Window {
     __editor: typeof editor;
@@ -29,6 +45,8 @@ declare global {
     __library: typeof library;
     /** The in-memory custom shortcuts store. */
     __shortcuts: typeof shortcuts;
+    __mountEntryViews: typeof mountEntryViews;
+    __quickSearch: ReturnType<typeof createQuickSearch>;
     __ready: boolean;
   }
 }
@@ -38,4 +56,5 @@ window.__getSettings = getSettings;
 window.__updateSettings = updateSettings;
 window.__library = library;
 window.__shortcuts = shortcuts;
+window.__mountEntryViews = mountEntryViews;
 window.__ready = true;

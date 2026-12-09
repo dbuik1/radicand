@@ -35,6 +35,8 @@ import { createCommandFinder } from './finder';
 import { installSelectionCapture, wrapIntoFirstSlot } from './selection-wrap';
 import type { EditorTriggers, FinderInsertListener } from './contracts';
 
+export type { EditorTriggers, TriggerEntry, UserEntry } from './contracts';
+
 const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 
 /**
@@ -87,6 +89,13 @@ export interface EditorController {
    * grid cost one keypress each (Pearson AEE / MathType convention).
    */
   insert(latex: string, options?: { focus?: boolean }): void;
+  /**
+   * Insert a library formula's or shortcut's body as `insert` does, except
+   * that a selection in the field goes into the body's first empty slot,
+   * as it does when the entry's `\`-trigger is typed. Returns whether it
+   * wrapped the selection.
+   */
+  insertEntry(body: string, options?: { focus?: boolean }): boolean;
   /** Whether the field currently holds an equation. */
   isEmpty(): boolean;
   /** Move keyboard focus into the field. */
@@ -415,9 +424,7 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
       accept: (name) => {
         const entry = triggers.lookup(name);
         if (entry === null) return false;
-        const wrapped = insertTrigger(entry.body);
-        triggers.recordUse(entry.id);
-        announce(`Inserted ${entry.name}${wrapped ? ' around the selection' : ''}`);
+        triggers.inserted(entry, insertTrigger(entry.body));
         return true;
       },
     },
@@ -459,6 +466,14 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
     autoBoxTimer = setTimeout(boxTrailingStructure, getSettings().commandDelay);
   });
 
+  const insertAtCaret = (latex: string, focus: boolean): void => {
+    if (focus) focusField();
+    mf.insert(latex, { focus, selectionMode: 'placeholder' });
+    // Keep the caret/inserted structure visible when the field has scrolled
+    // (e.g. inserting near the right edge of a long equation).
+    mf.executeCommand('scrollIntoView');
+  };
+
   const getValue = (format: OutputFormat): string => {
     if (format === 'mathml') return toMathMlDocument(mf.getValue('math-ml'));
     return mf.getValue('latex');
@@ -470,13 +485,15 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
     getLatex: () => mf.getValue('latex'),
     getSpokenText: () => mf.getValue('spoken'),
     setLatex: (latex: string) => mf.setValue(latex),
-    insert: (latex: string, options?: { focus?: boolean }) => {
-      const focus = options?.focus ?? true;
-      if (focus) focusField();
-      mf.insert(latex, { focus, selectionMode: 'placeholder' });
-      // Keep the caret/inserted structure visible when the field has scrolled
-      // (e.g. inserting near the right edge of a long equation).
-      mf.executeCommand('scrollIntoView');
+    insert: (latex: string, options?: { focus?: boolean }) => insertAtCaret(latex, options?.focus ?? true),
+    insertEntry: (body: string, options?: { focus?: boolean }) => {
+      // Read from the field itself: a row or search pick has no `\`
+      // keystroke for the selection capture to see. The selection survives
+      // focus leaving the field, so a pick from the tabs still finds it.
+      const selected = mf.mode === 'math' && !mf.selectionIsCollapsed ? mf.getValue(mf.selection, 'latex') : '';
+      const wrapped = selected.trim() === '' ? null : wrapIntoFirstSlot(body, selected);
+      insertAtCaret(wrapped ?? body, options?.focus ?? true);
+      return wrapped !== null;
     },
     isEmpty: () => mf.getValue('latex').trim().length === 0,
     focus: focusField,

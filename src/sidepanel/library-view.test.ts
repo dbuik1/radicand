@@ -18,8 +18,10 @@ function stubEditor() {
     getValue: () => '',
     focus,
   };
+  // Rows insert through insertEntry; one spy stands for both inserts.
   const editor = {
     insert,
+    insertEntry: insert,
     focus,
     element,
     isEmpty: () => false,
@@ -54,7 +56,8 @@ describe('library view', () => {
     document.body.appendChild(panel);
 
     const insertBtn = panel.querySelector<HTMLButtonElement>('.library-row__insert')!;
-    expect(insertBtn.getAttribute('aria-label')).toBe('Pythagoras');
+    expect(insertBtn.getAttribute('aria-label')).toBe('Insert formula, Pythagoras');
+    expect(insertBtn.querySelector('.library-row__verb')!.textContent).toBe('Insert formula');
     // The row is the name over its preview, with the trigger in its own
     // right-hand slot – never folded into the name.
     expect(insertBtn.querySelector('.library-row__text .library-row__name')!.textContent).toBe(
@@ -85,7 +88,7 @@ describe('library view', () => {
     // The row rebuilt with the new name.
     expect(
       panel.querySelector('.library-row__insert')!.getAttribute('aria-label'),
-    ).toBe('New name');
+    ).toBe('Insert formula, New name');
   });
 
   it('requires a second press to delete, then offers a working undo', async () => {
@@ -133,7 +136,7 @@ describe('library view', () => {
     document.body.appendChild(panel);
 
     const insertBtn = panel.querySelector<HTMLButtonElement>(
-      '.library-row__insert[aria-label="Second"]',
+      '.library-row__insert[aria-label="Insert formula, Second"]',
     )!;
     insertBtn.focus();
     insertBtn.click();
@@ -159,10 +162,10 @@ describe('library view', () => {
     document.body.appendChild(panel.element);
     const names = () =>
       [...panel.element.querySelectorAll('.library-row__insert')].map((button) =>
-        button.getAttribute('aria-label'),
+        button.querySelector('.library-row__name')!.textContent,
       );
     expect(names()).toEqual(['Second', 'First']);
-    panel.element.querySelector<HTMLButtonElement>('.library-row__insert[aria-label="First"]')!.click();
+    panel.element.querySelector<HTMLButtonElement>('.library-row__insert[aria-label="Insert formula, First"]')!.click();
     expect(names()).toEqual(['Second', 'First']); // unchanged while in use
     panel.reorder();
     expect(names()).toEqual(['First', 'Second']);
@@ -292,7 +295,7 @@ describe('library view', () => {
     const rows = panel.querySelectorAll('.library-row');
     expect(rows).toHaveLength(1);
     expect(rows[0]!.querySelector('.library-row__insert')!.getAttribute('aria-label')).toBe(
-      'Std dev',
+      'Insert formula, Std dev',
     );
   });
 

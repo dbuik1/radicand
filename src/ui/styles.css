@@ -748,9 +748,10 @@ body {
   background: var(--color-hover);
 }
 
-/* ---- Disclosure summaries (the source, the common shortcut set) ---------- */
+/* ---- Disclosure summaries (the source, the common shortcut set, import
+   and export under the Library and Shortcuts lists) ---------------------- */
 /* 36px rows with a chevron that rotates 90° when open; each section's open
-   state persists per user (wired in the views). */
+   state is set by the view that owns it. */
 .disclosure__summary {
   display: flex;
   align-items: center;
@@ -2008,11 +2009,35 @@ input:user-invalid,
   align-self: center;
 }
 
+/* The Library row's "Insert formula": drawn as a slim secondary button,
+   though the whole row is the one button it belongs to. */
+.library-row__verb {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 2px 12px;
+  font-size: var(--font-small);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: var(--color-btn-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+.library-row__insert:hover .library-row__verb {
+  background: var(--color-hover);
+}
+
 .library-panel__tools {
+  margin-top: var(--space-2);
+}
+
+.library-panel__tools-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-2);
+  padding-top: var(--space-2);
 }
 
 /* The starter-pack caption takes its own line under the tool buttons. */

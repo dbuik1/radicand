@@ -82,6 +82,12 @@ async function clickButton(page, text) {
   await page.waitForTimeout(50);
 }
 
+/** In the Shortcuts tab with no shortcuts, open "What the common set adds". */
+async function openCommonSet(page) {
+  await page.click('.mode--customShortcuts .shortcuts-common > summary');
+  await page.waitForSelector('.mode--customShortcuts .shortcuts-common__item', { timeout: 5000 });
+}
+
 /** In the Shortcuts tab with no shortcuts, add the common set. */
 async function addCommonShortcuts(page) {
   const label = await page.evaluate(
@@ -199,7 +205,7 @@ try {
 
     // Then the Library tab, Settings and the keyboard shortcut list.
     for (const [mode, scanLabel] of [
-      ['library', 'my-library'],
+      ['library', 'library'],
       ['settings', 'settings'],
       ['shortcuts', 'keyboard-shortcuts'],
     ]) {
@@ -208,8 +214,9 @@ try {
     }
 
     // The Shortcuts tab in each of its states: empty (with the common set
-    // shown), the list once the set is added, and the add form.
+    // opened), the list once the set is added, and the add form.
     await openMode(page, 'customShortcuts');
+    await openCommonSet(page);
     scans.push(await scan('custom-shortcuts-empty'));
     await addCommonShortcuts(page);
     scans.push(await scan('custom-shortcuts-list'));
@@ -901,7 +908,7 @@ try {
     ['Keyboard shortcuts', 'shortcuts'],
     ['Library', 'library'],
     // Empty first (the common set's grid), then the list, then the form.
-    ['Shortcuts', 'customShortcuts'],
+    ['Shortcuts', 'customShortcuts', openCommonSet],
     ['Shortcuts list', 'customShortcuts', addCommonShortcuts],
     ['Shortcuts form', 'customShortcuts', (page) => clickButton(page, 'Add shortcut')],
   ];

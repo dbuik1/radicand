@@ -12,6 +12,7 @@ function fakeEditor(): EditorController {
     getSpokenText: () => 'x',
     setLatex: () => {},
     insert: () => {},
+    insertEntry: () => false,
     isEmpty: () => false,
     focus: () => {},
     onChange: () => () => {},

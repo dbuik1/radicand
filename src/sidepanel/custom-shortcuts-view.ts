@@ -13,7 +13,7 @@
  * command or a formula's trigger, and an import names the ones it skips.
  */
 import type { EditorController } from './editor';
-import { announce, report } from './a11y';
+import { report } from './a11y';
 import { button, createEntryListView, listed, renderPreview } from './entry-list-view';
 import type { EntryListView, FormHooks } from './entry-list-view';
 import {
@@ -22,10 +22,11 @@ import {
   createFormShell,
   createLatexEditor,
   formField,
+  radioGroup,
   textInput,
   triggerHint,
 } from './library-form';
-import type { FormProblem } from './library-form';
+import type { FormProblem, RadioGroup } from './library-form';
 import {
   addSeededShortcuts,
   addShortcut,
@@ -39,57 +40,35 @@ import {
   importShortcuts,
   onShortcutsChange,
   parseShortcutsFile,
-  recordShortcutUse,
   removeSeededShortcuts,
   restoreShortcut,
-  shortcutLabel,
   updateShortcut,
 } from './shortcuts';
 import type { NewShortcut, Shortcut } from './shortcuts';
 import { COMMON_SHORTCUTS } from './shortcuts-common';
-import { triggerProblem } from './triggers';
+import { fromShortcut, insertUserEntry, triggerProblem } from './triggers';
 import type { ImportStrategy } from './entry-store';
-
-/** "1 shortcut", "3 shortcuts". */
-function shortcuts(count: number): string {
-  return `${count} shortcut${count === 1 ? '' : 's'}`;
-}
 
 /**
  * The choice offered when a file uses the same trigger more than once:
  * keep every copy under a new trigger, or only the first.
  */
-function repeatsField(fileName: string, repeated: readonly string[]): HTMLFieldSetElement {
-  const field = document.createElement('fieldset');
-  field.className = 'library-form__field';
-  const legend = document.createElement('legend');
-  legend.className = 'library-form__label';
-  legend.textContent = 'Repeated triggers in the file';
-  const hint = document.createElement('p');
-  hint.className = 'field__hint';
-  hint.id = 'shortcuts-import-repeats-hint';
+function repeatsField(fileName: string, repeated: readonly string[]): RadioGroup<'rename' | 'first'> {
   const one = repeated.length === 1;
-  hint.textContent =
-    `${listed(repeated.map((trigger) => `\\${trigger}`))} ` +
-    `${one ? 'appears' : 'each appear'} more than once in ${fileName}.`;
-  field.setAttribute('aria-describedby', hint.id);
-  field.append(legend, hint);
-  const choices = [
-    { value: 'rename', label: 'Keep every copy, giving the extra copies new triggers' },
-    { value: 'first', label: 'Keep only the first copy of each' },
-  ];
-  choices.forEach(({ value, label }, index) => {
-    const row = document.createElement('label');
-    row.className = 'library-form__radio';
-    const radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = 'shortcuts-import-repeats';
-    radio.value = value;
-    radio.checked = index === 0;
-    row.append(radio, document.createTextNode(` ${label}`));
-    field.appendChild(row);
+  return radioGroup({
+    name: 'shortcuts-import-repeats',
+    legend: 'Repeated triggers in the file',
+    hint: {
+      id: 'shortcuts-import-repeats-hint',
+      text:
+        `${listed(repeated.map((trigger) => `\\${trigger}`))} ` +
+        `${one ? 'appears' : 'each appear'} more than once in ${fileName}.`,
+    },
+    choices: [
+      { value: 'rename', label: 'Keep every copy, giving the extra copies new triggers' },
+      { value: 'first', label: 'Keep only the first copy of each' },
+    ],
   });
-  return field;
 }
 
 /**
@@ -201,20 +180,33 @@ function createShortcutForm(options: ShortcutFormOptions): HTMLFormElement {
   return form;
 }
 
-/** The common set, grouped and rendered, as it will look once added. */
+/**
+ * The common set, grouped and rendered, as it will look once added. It
+ * starts closed and builds its rows on first open: 45 maths previews would
+ * otherwise cost every first visit to the tab, opened or not.
+ */
 function buildCommonSet(): HTMLDetailsElement {
   const details = document.createElement('details');
   details.className = 'shortcuts-common';
-  details.open = true;
   const summary = document.createElement('summary');
   summary.className = 'disclosure__summary';
   summary.textContent = 'What the common set adds';
   details.appendChild(summary);
+  let built = false;
+  details.addEventListener('toggle', () => {
+    if (!details.open || built) return;
+    built = true;
+    details.append(...commonSetGroups());
+  });
+  return details;
+}
 
+function commonSetGroups(): HTMLElement[] {
   const groups = new Map<string, (typeof COMMON_SHORTCUTS)[number][]>();
   for (const entry of COMMON_SHORTCUTS) {
     groups.set(entry.group, [...(groups.get(entry.group) ?? []), entry]);
   }
+  const sections: HTMLElement[] = [];
   for (const [group, entries] of groups) {
     const section = document.createElement('div');
     section.className = 'shortcuts-common__group';
@@ -242,9 +234,9 @@ function buildCommonSet(): HTMLDetailsElement {
       list.appendChild(item);
     }
     section.append(title, list);
-    details.appendChild(section);
+    sections.push(section);
   }
-  return details;
+  return sections;
 }
 
 export type CustomShortcutsPanel = EntryListView<Shortcut>;
@@ -278,12 +270,8 @@ export function buildCustomShortcutsPanel(
 
   // Formulae's triggers and anything MathLive treats as a command are left
   // out, so the set can never shadow either.
-  const addCommon = (): void => {
-    const added = addSeededShortcuts(COMMON_SHORTCUTS.filter((entry) => !unavailable(entry.trigger)));
-    report(
-      added === 0 ? 'The common shortcuts are already in your list' : `Added ${shortcuts(added)}`,
-    );
-  };
+  const addCommon = (): number =>
+    addSeededShortcuts(COMMON_SHORTCUTS.filter((entry) => !unavailable(entry.trigger)));
 
   const editForm = (shortcut: Shortcut, hooks: FormHooks): HTMLElement =>
     createShortcutForm({
@@ -296,7 +284,7 @@ export function buildCustomShortcutsPanel(
         report(`Saved \\${fields.trigger}`);
       },
       onClose: () => hooks.close(),
-      ...(hooks.deleteButton ? { extraControls: [hooks.deleteButton] } : {}),
+      extraControls: [hooks.deleteButton],
     });
 
   const view: CustomShortcutsPanel = createEntryListView<Shortcut>({
@@ -347,11 +335,7 @@ export function buildCustomShortcutsPanel(
         previews: [{ target: glyph, latex: shortcut.latex }],
       };
     },
-    insert: (shortcut, focusField) => {
-      editor.insert(shortcut.latex, { focus: focusField });
-      recordShortcutUse(shortcut.id);
-      announce(`Inserted ${shortcutLabel(shortcut)}`);
-    },
+    insert: (shortcut, focusField) => insertUserEntry(editor, fromShortcut(shortcut), focusField),
     order: (entries) =>
       [...entries].sort(
         (a, b) =>
@@ -365,6 +349,7 @@ export function buildCustomShortcutsPanel(
       addLabel: 'Add common shortcuts',
       removeLabel: 'Remove common shortcuts',
       add: addCommon,
+      alreadyAdded: 'The common shortcuts are already in your list',
     },
     planImport: (imported, fileName) => planImport(imported, fileName),
     onEscape: options.onEscape,
@@ -388,7 +373,7 @@ export function buildCustomShortcutsPanel(
   addBtn.addEventListener('click', () => openAdd(addBtn));
   emptyAdd.addEventListener('click', () => openAdd(emptyAdd));
   emptyCommon.addEventListener('click', () => {
-    addCommon();
+    view.addStarter();
     view.focus();
   });
   emptyImport.addEventListener('click', () => view.chooseFile(emptyImport));
@@ -416,7 +401,8 @@ function planImport(imported: Shortcut[], fileName: string) {
   const repeated = [...counts].filter(([, count]) => count > 1).map(([trigger]) => trigger);
 
   const parts: HTMLElement[] = [];
-  if (repeated.length > 0) parts.push(repeatsField(fileName, repeated));
+  const repeats = repeated.length > 0 ? repeatsField(fileName, repeated) : null;
+  if (repeats) parts.push(repeats.element);
   if (blocked.length > 0) {
     const inLibrary = blocked
       .filter((entry) => triggerProblem(entry.trigger)?.kind === 'formula')
@@ -451,10 +437,8 @@ function planImport(imported: Shortcut[], fileName: string) {
       ? { summary: `${clashing} ${clashing === 1 ? 'uses a trigger' : 'use triggers'} you already have.` }
       : {}),
     parts,
-    run: (strategy: ImportStrategy, form: HTMLFormElement) => {
-      const keepAll =
-        form.querySelector<HTMLInputElement>('input[name="shortcuts-import-repeats"]:checked')
-          ?.value !== 'first';
+    run: (strategy: ImportStrategy) => {
+      const keepAll = repeats?.value() !== 'first';
       const { entries, dropped } = resolveRepeats(accepted, {
         keepAll,
         taken: (trigger) => (strategy !== 'replace' && own.has(trigger)) || unavailable(trigger),

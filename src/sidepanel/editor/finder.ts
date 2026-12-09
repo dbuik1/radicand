@@ -123,13 +123,15 @@ export function createCommandFinder(
       mf.insert(candidate.latex, { focus: true, selectionMode: 'placeholder' });
       mf.executeCommand('scrollIntoView');
     }
-    if (candidate.triggerId !== undefined) {
-      triggers?.recordUse(candidate.triggerId);
-    } else if (candidate.glyph !== '' && onInserted) {
-      onInserted({ glyph: candidate.glyph, label: candidate.label, latex: candidate.latex });
-    }
     clearTimeout(announceTimer);
-    announce(`Inserted ${candidate.label}${wrapped ? ' around the selection' : ''}`);
+    if (candidate.triggerId !== undefined && triggers !== undefined) {
+      triggers.inserted({ id: candidate.triggerId, name: candidate.label }, wrapped);
+    } else {
+      if (candidate.glyph !== '' && onInserted) {
+        onInserted({ glyph: candidate.glyph, label: candidate.label, latex: candidate.latex });
+      }
+      announce(`Inserted ${candidate.label}`);
+    }
     close();
   };
 

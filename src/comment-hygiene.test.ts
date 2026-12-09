@@ -14,6 +14,11 @@ const SCANNED_DIRS = ['src', 'tests', 'scripts'];
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'data']);
 const SCANNED_EXTENSIONS = /\.(ts|mjs|css)$/;
 
+const RETIRED_NAMES = /\bstyle toolbar\b|\bStyle (▾ )?menu\b|\bMore (▾ )?menu\b|\bMy library\b|\bCompact view\b/i;
+
+/** The title of an `it`, `test` or `describe` call opening on this line. */
+const TEST_TITLE = /\b(?:it|test|describe)(?:\.\w+)?\(\s*(['"`])(.*?)\1/;
+
 const FORBIDDEN: Array<{ pattern: RegExp; reason: string }> = [
   {
     pattern: /\b(L[1-5]|R[1-4][abc]?|S[0-3]|C[0-3])\b/,
@@ -28,7 +33,7 @@ const FORBIDDEN: Array<{ pattern: RegExp; reason: string }> = [
     reason: 'point-in-time reference – state what holds now',
   },
   {
-    pattern: /\bstyle toolbar\b|\bStyle (▾ )?menu\b|\bMore (▾ )?menu\b|\bMy library\b|\bCompact view\b/i,
+    pattern: RETIRED_NAMES,
     reason: 'retired control name – the Styles category, the Settings button, the Library tab',
   },
 ];
@@ -77,6 +82,25 @@ describe('code comments', () => {
             }
           }
         });
+      }
+    }
+    expect(offences).toEqual([]);
+  });
+});
+
+describe('test titles', () => {
+  it('never name a retired control: a title names what the user can find', () => {
+    const offences: string[] = [];
+    for (const dir of SCANNED_DIRS) {
+      for (const file of listFiles(join(ROOT, dir))) {
+        readFileSync(file, 'utf8')
+          .split('\n')
+          .forEach((line, index) => {
+            const title = TEST_TITLE.exec(line)?.[2];
+            if (title !== undefined && RETIRED_NAMES.test(title)) {
+              offences.push(`${relative(ROOT, file)}:${index + 1} ${title}`);
+            }
+          });
       }
     }
     expect(offences).toEqual([]);

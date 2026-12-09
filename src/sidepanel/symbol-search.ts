@@ -20,7 +20,7 @@
  * focus back to the field. Result counts are announced politely, and every option is
  * named by its description ("For all"), never by its glyph.
  */
-import type { EditorController } from './editor';
+import type { EditorController, UserEntry } from './editor';
 import { SEARCH_SHORTCUT_KEYS } from './shortcut-labels';
 import { createOption, displayName, setActiveOption } from './symbol-list';
 import type { ListEntry } from './symbol-list';
@@ -28,10 +28,11 @@ import { loadSymbolIndex } from './symbol-index';
 import { addRecent } from './recent';
 import { announce } from './a11y';
 import { bindPart, bindToSettings } from './part-visibility';
-import { getLibraryEntries, onLibraryChange, recordLibraryUse } from './library';
+import { getLibraryEntries, onLibraryChange } from './library';
 import type { LibraryEntry } from './library';
 import { spokenName } from './name-maths';
-import { getShortcuts, onShortcutsChange, recordShortcutUse, shortcutLabel } from './shortcuts';
+import { getShortcuts, onShortcutsChange } from './shortcuts';
+import { fromLibrary, fromShortcut, insertUserEntry } from './triggers';
 import type { Shortcut } from './shortcuts';
 
 /** Shown and announced when a search finds nothing. */
@@ -39,13 +40,12 @@ const NO_MATCH = 'No matching symbols – try a shorter or different word';
 
 export interface SymbolEntry extends ListEntry {
   /**
-   * Set on the user's own hits only: the library entry or shortcut id (for
-   * usage recording) and its `\`-trigger. Such a hit's `u` is empty – the
-   * result row renders the saved LaTeX itself in the glyph slot instead.
+   * Set on the user's own hits only: the library formula or shortcut, which
+   * inserts through the same path as its tab's row. Such a hit's `u` is
+   * empty – the result row renders the saved LaTeX itself in the glyph slot
+   * instead.
    */
-  libraryId?: string;
-  shortcutId?: string;
-  trigger?: string;
+  own?: UserEntry & { trigger?: string };
 }
 
 interface SearchEngine {
@@ -66,6 +66,10 @@ interface OwnEntries<E extends { id: string }> {
   hit: (entry: E) => SymbolEntry;
 }
 
+function ownHit(own: UserEntry & { trigger?: string }): SymbolEntry {
+  return { c: own.body, u: '', d: `${own.name}; ${own.keywords ?? ''}`, own };
+}
+
 const LIBRARY: OwnEntries<LibraryEntry> = {
   prefix: 'u:',
   get: getLibraryEntries,
@@ -74,13 +78,7 @@ const LIBRARY: OwnEntries<LibraryEntry> = {
     d: `${entry.name}; ${spokenName(entry.name)}; ${entry.keywords ?? ''}`,
     a: entry.category ?? '',
   }),
-  hit: (entry) => ({
-    c: entry.body,
-    u: '',
-    d: `${spokenName(entry.name)}; ${entry.keywords ?? ''}`,
-    libraryId: entry.id,
-    ...(entry.trigger !== undefined ? { trigger: entry.trigger } : {}),
-  }),
+  hit: (entry) => ownHit(fromLibrary(entry)),
 };
 
 // A shortcut is found by its name, its keywords or the trigger letters
@@ -90,13 +88,7 @@ const SHORTCUTS: OwnEntries<Shortcut> = {
   get: getShortcuts,
   onChange: onShortcutsChange,
   doc: (entry) => ({ d: `${entry.name ?? ''}; ${entry.keywords ?? ''}`, a: entry.trigger }),
-  hit: (entry) => ({
-    c: entry.latex,
-    u: '',
-    d: shortcutLabel(entry),
-    shortcutId: entry.id,
-    trigger: entry.trigger,
-  }),
+  hit: (entry) => ownHit(fromShortcut(entry)),
 };
 
 let enginePromise: Promise<SearchEngine | null> | null = null;
@@ -335,20 +327,18 @@ function createSearchCombobox(
   };
 
   const insertEntry = (entry: SymbolEntry, focusField: boolean): void => {
-    const name = displayName(entry);
-    editor.insert(entry.c, { focus: focusField });
-    // The user's own entries never join Recent (a 12-slot glyph
-    // convenience); their own most-recently-used order is the equivalent.
-    if (entry.libraryId !== undefined) {
-      recordLibraryUse(entry.libraryId);
-    } else if (entry.shortcutId !== undefined) {
-      recordShortcutUse(entry.shortcutId);
-    } else {
-      addRecent({ glyph: entry.u, label: name, latex: entry.c });
-    }
     // A queued result-count announcement must not overwrite this one.
     clearTimeout(announceTimer);
-    announce(`Inserted ${name}`);
+    // The user's own entries never join Recent (a 12-slot glyph
+    // convenience); their own most-recently-used order is the equivalent.
+    if (entry.own !== undefined) {
+      insertUserEntry(editor, entry.own, focusField);
+    } else {
+      const name = displayName(entry);
+      editor.insert(entry.c, { focus: focusField });
+      addRecent({ glyph: entry.u, label: name, latex: entry.c });
+      announce(`Inserted ${name}`);
+    }
     if (focusField) close(); // done searching, caret back in view
     onInserted?.();
   };
@@ -365,12 +355,12 @@ function createSearchCombobox(
     results.forEach((entry, index) => {
       // The user's own hit has no single glyph: render the saved LaTeX
       // itself. At most MAX_RESULTS rows, so eager rendering is fine here.
-      const own = entry.libraryId !== undefined || entry.shortcutId !== undefined;
+      const { own } = entry;
       const option = createOption({
         id: optionId(index),
         label: displayName(entry),
         ...(own ? { glyphLatex: entry.c } : { glyph: entry.u }),
-        command: own ? (entry.trigger !== undefined ? `\\${entry.trigger}` : '') : entry.c,
+        command: own ? (own.trigger !== undefined ? `\\${own.trigger}` : '') : entry.c,
       });
       // Keep the caret in the maths field: a click must not move focus first.
       option.addEventListener('mousedown', (event) => event.preventDefault());

@@ -7,7 +7,8 @@
  * shortcut wins predictably.
  */
 import { validateLatex } from 'mathlive';
-import type { EditorTriggers, TriggerEntry } from './editor/contracts';
+import { announce } from './a11y';
+import type { EditorController, EditorTriggers, TriggerEntry, UserEntry } from './editor';
 import {
   findLibraryTrigger,
   getLibraryEntries,
@@ -28,7 +29,8 @@ import {
 } from './shortcuts';
 import type { Shortcut } from './shortcuts';
 
-function fromShortcut(shortcut: Shortcut): TriggerEntry {
+/** A shortcut as every insertion route sees it. */
+export function fromShortcut(shortcut: Shortcut): TriggerEntry {
   return {
     id: shortcut.id,
     trigger: shortcut.trigger,
@@ -38,21 +40,47 @@ function fromShortcut(shortcut: Shortcut): TriggerEntry {
   };
 }
 
-function fromLibrary(entry: LibraryEntry & { trigger: string }): TriggerEntry {
+/** A library formula as every insertion route sees it; `trigger` only when it has one. */
+export function fromLibrary(entry: LibraryEntry): UserEntry & { trigger?: string } {
   return {
     id: entry.id,
-    trigger: entry.trigger,
     name: spokenName(entry.name),
     body: entry.body,
+    ...(entry.trigger !== undefined ? { trigger: entry.trigger } : {}),
     ...(entry.keywords !== undefined ? { keywords: entry.keywords } : {}),
   };
+}
+
+const withTrigger = (entry: UserEntry & { trigger?: string }): entry is TriggerEntry =>
+  entry.trigger !== undefined;
+
+// Ids are UUIDs, so the store that knows the id is the one that owns it.
+function recordUse(id: string): void {
+  if (getShortcuts().some((shortcut) => shortcut.id === id)) recordShortcutUse(id);
+  else recordLibraryUse(id);
+}
+
+function inserted(entry: Pick<UserEntry, 'id' | 'name'>, wrapped: boolean): void {
+  recordUse(entry.id);
+  announce(`Inserted ${entry.name}${wrapped ? ' around the selection' : ''}`);
+}
+
+/**
+ * Insert a library formula or shortcut picked from a list – its tab or the
+ * quick search – exactly as typing its trigger would: a selection goes into
+ * the first empty slot, the use is recorded and the insert announced.
+ */
+export function insertUserEntry(editor: EditorController, entry: UserEntry, focus: boolean): void {
+  inserted(entry, editor.insertEntry(entry.body, { focus }));
 }
 
 function lookup(name: string): TriggerEntry | null {
   const shortcut = findShortcut(name);
   if (shortcut) return fromShortcut(shortcut);
   const entry = findLibraryTrigger(name);
-  return entry?.trigger !== undefined ? fromLibrary({ ...entry, trigger: entry.trigger }) : null;
+  if (!entry) return null;
+  const own = fromLibrary(entry);
+  return withTrigger(own) ? own : null;
 }
 
 // The finder reads the whole list on every keystroke, so it is built once
@@ -68,9 +96,7 @@ function list(): readonly TriggerEntry[] {
   if (listed === null) {
     listed = [
       ...getShortcuts().map(fromShortcut),
-      ...getLibraryEntries().flatMap((entry) =>
-        entry.trigger !== undefined ? [fromLibrary({ ...entry, trigger: entry.trigger })] : [],
-      ),
+      ...getLibraryEntries().map(fromLibrary).filter(withTrigger),
     ];
   }
   return listed;
@@ -81,11 +107,7 @@ export const editorTriggers: EditorTriggers = {
   isPrefix: (prefix) => isShortcutPrefix(prefix) || isLibraryTriggerPrefix(prefix),
   lookup,
   list,
-  // Ids are UUIDs, so the store that knows the id is the one that owns it.
-  recordUse(id) {
-    if (getShortcuts().some((shortcut) => shortcut.id === id)) recordShortcutUse(id);
-    else recordLibraryUse(id);
-  },
+  inserted,
 };
 
 /** What is wrong with a trigger; callers branch on `kind`, never on the words. */

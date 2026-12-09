@@ -206,8 +206,8 @@ then comes back as a template you fill in with Tab.
 **Insert.** Three ways:
 
 - The **Library** tab lists everything you have saved. Filter by typing, sort by
-  recently used, name or recently added, and press **Enter** on a formula
-  to insert it. Once any formula has a category (set in the **Category**
+  recently used, name or recently added, and click a formula's row, or
+  press **Enter** on it, to insert it (*Insert formula*). Once any formula has a category (set in the **Category**
   field of the save or edit form, which suggests the ones you already
   use, or carried in by an import), a **Category** menu appears beside the sort menu:
   choose a category to list only its formulae, combined with whatever
@@ -219,11 +219,11 @@ then comes back as a template you fill in with Tab.
   or **Enter**. Triggers never fire on their own, so they cannot hijack a
   command you were typing.
 
-**Keep it safe.** *Export formulae* writes a JSON file you can back up or
-share; *Import formulae…* reads one, and asks whether to skip duplicates,
+**Keep it safe.** Under **Import and export**, below the list, *Export
+formulae* writes a JSON file you can back up or share; *Import formulae…* reads one, and asks whether to skip duplicates,
 keep both copies, or replace your formulae. A formula whose trigger is already in use – by
 another formula, a shortcut or a LaTeX command – comes in without
-it. The optional starter pack adds a small set of common
+it. *Add starter formulae*, in the same place, adds a small set of common
 formulae to build on. The library lives in this browser profile only, so
 export it before moving machines.
 
@@ -244,7 +244,8 @@ slot instead of being replaced, so selecting `x` and typing `\abs` gives
 and the caret lands after the result. **Ctrl+Z** brings back the selection
 as it was. A shortcut with no empty slot has nowhere to put the selection,
 so it replaces it; with nothing selected, a shortcut inserts as usual. This
-works the same for library triggers.
+works the same for library formulae, and when you pick a shortcut or
+formula from its tab or from the **Ctrl+/** search instead of typing it.
 
 **Add or edit.** *Add shortcut* opens a form with the trigger, the LaTeX it
 inserts, and an optional name and keywords. A trigger is two or more
@@ -260,7 +261,8 @@ calculus and brackets, skipping any
 trigger you already use. *Remove common shortcuts* takes out the ones you
 have not changed.
 
-**Keep them safe.** *Export shortcuts* writes a JSON file. *Import shortcuts…* reads
+**Keep them safe.** Under **Import and export**, below the list, *Export
+shortcuts* writes a JSON file. *Import shortcuts…* reads
 one and asks whether to skip duplicates, keep both copies, or replace your
 shortcuts. If the file uses a trigger more than once, it also asks whether
 to keep every copy, each under a new trigger, or only the first. Like the library, shortcuts live in this browser profile only.
