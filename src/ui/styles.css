@@ -7,8 +7,10 @@
    Conventions:
    - Design tokens as custom properties; themes override the tokens only.
    - Type in rem off a 16px root × the user's font-size setting.
-   - All interactive targets >= 24x24 CSS px (SC 2.5.8): category tabs and
-     slim buttons 36px; buttons, inputs and symbol keys 44px.
+   - Targets: main buttons, symbol keys and text fields 44px; tabs, slim
+     buttons, summaries and compact selects 36px; everything else, such as
+     checkboxes, the equation-size slider and number, and matrix picker
+     cells, at least 24x24 CSS px (SC 2.5.8). The a11y run checks each tier.
    - Focus is never suppressed; 3px ring, 2px offset (SC 2.4.7, SC 2.4.11).
    - Windows forced-colors: tokens yield to system keywords via the default
      `forced-color-adjust: auto`; only the focus ring, the equation field's

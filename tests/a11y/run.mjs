@@ -707,8 +707,18 @@ try {
   // =========================================================================
   // Check D: target size, WCAG 2.5.8 (light theme)
   // =========================================================================
-  console.log('\n[D] Target size (WCAG 2.5.8)...');
+  console.log('\n[D] Target size (WCAG 2.5.8 and the panel\'s own tiers)...');
   const targetPage = await openPanel(browser, server.url, 'light');
+
+  // The tiers PRODUCT.md and the stylesheet header state: main buttons,
+  // symbol keys and text fields 44px; tabs, slim buttons, summaries and
+  // compact selects 36px; every other target at least 24px (SC 2.5.8). A
+  // target takes the floor of the first tier its selector matches.
+  const TARGET_TIERS = [
+    [44, '.btn:not(.btn--slim), .palette__btn, .field__control, .library-panel__filter, .library-panel__sort'],
+    [36, '.btn--slim, .palette__tab, .tabs__tab, summary, .format-select__control, .matrix-picker__field input'],
+    [24, '*'],
+  ];
 
   // Measure only elements that are actually rendered (checkVisibility handles
   // display:none ancestors, e.g. hidden tab panels, which children's own
@@ -716,7 +726,7 @@ try {
   // states, we activate each palette tab (and the matrix picker popover) and
   // measure while visible.
   const measureVisibleTargets = () =>
-    targetPage.evaluate(() => {
+    targetPage.evaluate((tiers) => {
       const interactive = Array.from(
         document.querySelectorAll('button, select, input, a, [role="tab"], summary'),
       );
@@ -728,24 +738,26 @@ try {
         if (el.classList.contains('skip-link') && document.activeElement !== el) continue;
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0) continue; // not rendered
-        if (rect.width < 24 || rect.height < 24) {
+        const floor = tiers.find(([, selector]) => el.matches(selector))[0];
+        if (rect.width < floor || rect.height < floor) {
           const shortSelector = `${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).split(' ')[0] : ''}`;
           small.push({
             selector: shortSelector,
+            floor,
             width: Math.round(rect.width),
             height: Math.round(rect.height),
           });
         }
       }
       return small;
-    });
+    }, TARGET_TIERS);
 
   const smallById = new Map();
   const record = (targets) => {
     for (const target of targets) {
       const id = `target-size:${target.selector}`;
       if (!smallById.has(id)) {
-        smallById.set(id, `${target.selector}: ${target.width}x${target.height}px (min 24x24)`);
+        smallById.set(id, `${target.selector}: ${target.width}x${target.height}px (min ${target.floor}x${target.floor})`);
       }
     }
   };
@@ -801,9 +813,9 @@ try {
   }
 
   if (smallById.size > 0) {
-    console.log(`  Found ${smallById.size} distinct targets below 24x24px`);
+    console.log(`  Found ${smallById.size} distinct targets below their tier's floor`);
   } else {
-    console.log(`  All interactive targets meet 24x24px minimum`);
+    console.log('  Every target meets its tier: 44px, 36px or the 24px minimum');
   }
 
   // =========================================================================
