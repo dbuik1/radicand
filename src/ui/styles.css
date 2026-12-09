@@ -3023,8 +3023,10 @@ input:user-invalid,
   box-shadow: none;
 }
 
+/* A stuck heading starts at the filter block's lower edge: any higher and
+   the block's background cuts it in half. */
 .shortcuts-panel .library-panel__group {
-  top: calc(var(--tabs-height, 0px) + var(--list-controls-height, 0px) - var(--space-2));
+  top: calc(var(--tabs-height, 0px) + var(--list-controls-height, 0px));
 }
 
 .shortcuts-panel .library-row > button {
@@ -3214,11 +3216,13 @@ fieldset.library-form__field > legend + * {
 /* One line per shortcut: the trigger in a fixed monospace column, so the
    triggers line up down the list and read as what to type, backslash and
    all; then the name; then the result at the right. A long name wraps
-   rather than being cut. */
+   rather than being cut, in even lines. The column fits a backslash and
+   five letters, the longest common trigger, so the names keep the room
+   to stay on one line at 400px. */
 .shortcut-row__trigger {
   flex: none;
   align-self: center;
-  width: 4.25rem;
+  width: 7ch;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--font-small);
@@ -3235,6 +3239,7 @@ fieldset.library-form__field > legend + * {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 /* A shortcut with no name shows its LaTeX in the name's place, wrapping

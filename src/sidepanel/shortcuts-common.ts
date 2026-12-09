@@ -51,7 +51,7 @@ export const COMMON_SHORTCUTS: readonly CommonShortcut[] = [
   { group: 'Fractions and calculus', trigger: 'pd', latex: `\\frac{\\partial ${P}}{\\partial ${P}}`, name: 'Partial derivative' },
   { group: 'Fractions and calculus', trigger: 'dint', latex: `\\int_{${P}}^{${P}} ${P}\\,\\mathrm{d}x`, name: 'Definite integral', keywords: 'bounds' },
   { group: 'Fractions and calculus', trigger: 'limn', latex: '\\lim_{n\\to\\infty}', name: 'Limit as n tends to infinity' },
-  { group: 'Fractions and calculus', trigger: 'sumn', latex: '\\sum_{n=1}^{\\infty}', name: 'Sum from n equals 1 to infinity', keywords: 'series' },
+  { group: 'Fractions and calculus', trigger: 'sumn', latex: '\\sum_{n=1}^{\\infty}', name: 'Sum to infinity', keywords: 'series' },
   // Logic and sets
   { group: 'Logic and sets', trigger: 'AA', latex: '\\forall', name: 'For all' },
   { group: 'Logic and sets', trigger: 'EE', latex: '\\exists', name: 'There exists' },
