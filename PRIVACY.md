@@ -6,10 +6,10 @@ it needs ships inside the extension.
 
 ## What it stores
 
-Everything below stays in your browser, in the extension's own storage:
+Radicand keeps the following in the extension's own storage:
 
 - **Your library** of saved formulae and your **custom shortcuts**.
-- The **symbols you used most recently**, for the Recent tab.
+- The **symbols you used most recently**, for the Recent category.
 - Your **settings**, such as theme, text size and which parts of the
   interface are shown.
 - The **size and position of the pop-out window**, so it reopens where you

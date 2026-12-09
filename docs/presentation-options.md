@@ -19,7 +19,7 @@ allows us to control, and what we recommend for this editor.
 - **Side panel width:** Chrome does **not** expose an API to set or change the
   side panel's width – only the user can drag it. So "make the panel wider by
   default" is not possible while staying a side panel. (We *can* control the
-  content's scale: the interface text-size setting, the equation-size slider
+  content's scale: the *Text size* setting, the *Equation size* slider
   and the auto-fit shrink are all ours.)
 - **Action popup size:** set via CSS on the popup's `<body>`, but Chrome caps it
   at roughly **800×600 px** and the popup **closes whenever it loses focus** –
@@ -57,7 +57,7 @@ permissions (an extension may open its own pages).
 
 ## The toolbar icon and its shortcut
 
-Settings › Interface has a **Toolbar icon opens** select (*Side panel*, *New
+Settings › Window has a **Toolbar icon opens** select (*Side panel*, *New
 window*, *New tab*), stored as `defaultSurface` in the ordinary settings record
 (`chrome.storage.sync`, falling back to local). The service worker
 (`src/background.ts`) applies it at start-up, on install and whenever the
@@ -72,13 +72,13 @@ record changes:
 
 The `_execute_action` command (Ctrl+Shift+U, Cmd+Shift+U on a Mac) is turned
 into a toolbar click by Chrome, so the shortcut opens the same surface. The
-symbols command (Ctrl+Shift+Y) opens it too, then shows or hides the symbols.
+`toggle-symbols` command (Ctrl+Shift+Y) opens it too, then shows or hides the
+four tabs.
 Both can be rebound at `chrome://extensions/shortcuts`. `chrome.sidePanel.open`
 is only allowed in response to a user gesture; a keyboard command is one.
 
-## Possible future enhancements
+## Not built yet
 
-1. **A "pop out" affordance in the panel header** (not just in Settings)
-   for one-click switching.
-
-All of these layer straightforwardly on top of `presentation.ts`.
+- **Open in window from the panel header.** Done when the header offers
+  *Open in window* in one press, without opening Settings. It would call
+  `openInWindow` in `presentation.ts`, as the Settings button does.

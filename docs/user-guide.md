@@ -58,8 +58,8 @@ the highlight, **Enter**, **Tab** or **space** to insert, and **Escape** to
 dismiss the list and keep typing. Each highlighted row and each insertion is
 spoken.
 
-A command completes by itself only when no longer command starts with it:
-`\sqrt` becomes a square root with an empty slot inside it without waiting
+A command completes by itself only when it is not the start of a longer
+command: `\sqrt` becomes a square root with an empty slot inside it without waiting
 for a key press. Otherwise the panel waits for you, so `\le` stays open while
 you type `\leq`, `\left` or `\leftarrow`, and `\sin` while you type `\sinh`.
 Press **Space**, **Tab** or **Enter** to confirm such a command, or pick it
@@ -104,9 +104,9 @@ if that catches you out.
 **The symbol keys.** Below the search box are nine categories: Recent,
 Layout, Operators, Greek, Styles, Sets, Arrows, Functions and Matrix. The
 row of categories scrolls sideways when the panel is narrow. **Arrow Left** and
-**Arrow Right** move between tabs, **Tab** moves into the grid, and the
+**Arrow Right** move between categories, **Tab** moves into the grid, and the
 arrow keys move between symbols. **Enter** or **space** inserts one. The
-Recent tab keeps the twelve symbols you inserted most recently.
+Recent category keeps the twelve symbols you inserted most recently.
 
 From the equation, **Tab** moves to the copy buttons, then *Skip symbols*,
 the four tabs, the search box, the categories and the symbol grid.
@@ -132,15 +132,17 @@ symbols: the quadratic formula in one keystroke, say. See
 | Square root | `\sqrt` | Layout › √ |
 | Power | `^` | Layout › xⁿ |
 | Subscript | `_` | Layout › xₙ |
-| Sum, integral, limit | `\sum`, `\int`, `\lim` | Operators |
-| Matrix | the Matrix tab | Matrix › quick sizes or a custom size up to 20×20 |
+| Sum, integral, limit | `\sum`, `\int`, `\lim` | Functions |
+| Matrix | the Matrix category, with the arrow keys | Matrix › quick sizes or *Custom size…* up to 20×20 |
 
 Inside a matrix, **Ctrl+Enter** adds a row below the cursor and
 **Ctrl+Shift+Enter** adds a column to the right. **Tab** moves between
 cells.
 
-Sums, integrals and limits carry their limits above and below: **Arrow Up**
-and **Arrow Down** move into them.
+Sums, integrals and limits carry their limits above and below. A new sum
+or integral starts in its bottom limit; **Tab** moves to the top limit,
+then on to what follows. **Arrow Up** and **Arrow Down** move into the
+limits from the main part.
 
 ## 5. Style part of the equation
 
@@ -269,16 +271,17 @@ to keep every copy, each under a new trigger, or only the first. Like the librar
 
 ## 10. Read or edit the source
 
-**LaTeX source**, the disclosure under the tabs, shows the equation as
-LaTeX or, with *Show as* set to MathML, as MathML. The LaTeX is editable: change it and the equation follows.
+**Equation source**, the disclosure under the tabs, shows the equation as
+LaTeX or, with *Show as* set to MathML, as MathML. The LaTeX is editable:
+change it and the equation follows. The MathML is read-only.
 Its open or closed state is remembered.
 
 ## 11. Make the panel yours: Settings
 
 The **Settings** button beside the Equation heading, or **Alt+,**
 (**Option+,**), opens Settings inside the panel. Settings apply to every
-window and tab the editor is open in, and follow you to other computers
-signed into the same Chrome profile.
+window and tab the editor is open in. With Chrome sync on, they also
+follow you to your other computers signed in to the same Chrome profile.
 
 Each group below opens and closes from its heading. Copy and Window start
 open, and Settings remembers which groups you leave open.
@@ -286,17 +289,18 @@ open, and Settings remembers which groups you leave open.
 **Copy.** The main copy format and *Tidy brackets in copied LaTeX*, both
 described in [section 6](#6-copy-the-equation-into-another-program).
 
-**Appearance.** Theme (system, light, dark or high contrast), the size of
-the panel's text, and the size of the equation itself, as a slider or a
-typed percentage.
+**Appearance.** *Theme* (system, light, dark or high contrast), *Text size*
+for the panel's text, and *Equation size* for the equation itself, as a
+slider or a typed percentage.
 
 **Speech.** The reading style and level from
 [section 7](#7-hear-the-equation).
 
 **Typing.** *Typing / inserts a fraction* can be switched off if you would
 rather `/` stay a plain slash. *Shrink large equations to fit* keeps a long
-equation on screen. *Autocomplete delay* sets how long a command that no
-longer command starts with waits before completing.
+equation on screen. *Autocomplete delay* sets how long the panel waits
+before completing a command that is not the start of a longer one; 0
+completes it at once.
 
 **Window.** *Open in window* and *Open in tab* move the editor out of the
 side panel, and *Toolbar icon opens* chooses what the icon and its shortcut
@@ -304,8 +308,8 @@ open ([section 1](#1-open-the-panel)).
 
 **Interface.** One checkbox per piece of the panel: the Equation heading,
 the copy buttons, the Read aloud button, the tabs below the field, the
-symbol search box, the symbol categories and keys, the Save to library
-button and the equation source. Switch off what you do not use and the
+*Find a symbol* box, the symbol categories and keys, the Save to library
+button and the Equation source. Switch off what you do not use and the
 panel becomes as bare as an equation field and a keyboard. Every shortcut
 keeps working with its button gone, its result still shows under the
 equation, and *Show every piece* brings the lot
@@ -323,7 +327,7 @@ Panel
 | Action | Keys |
 | --- | --- |
 | Open or close the panel | Ctrl+Shift+U |
-| Show or hide the symbols | Ctrl+Shift+Y |
+| Show or hide the tabs | Ctrl+Shift+Y |
 | Search for a symbol | Ctrl+/ |
 | Quick copy | Alt+C |
 | Save to library | Alt+S |
@@ -373,9 +377,9 @@ The panel is built for keyboard-only use with a screen reader:
 
 The panel targets WCAG 2.2 AA and is checked against it in its automated
 tests. Known issues remain, chiefly in the equation field the MathLive
-library provides, and are being worked on. Radicand changes quickly and
-has not had an independent accessibility audit; reports from people who
-use assistive technology are especially welcome.
+library provides. Radicand has not had an independent accessibility
+audit. Reports from people who use assistive technology are especially
+welcome at the [issue tracker](https://github.com/dbuik1/radicand/issues).
 
 ## 14. When something looks wrong
 
@@ -383,10 +387,10 @@ use assistive technology are especially welcome.
 builds a fraction. The search is **Ctrl+/** (**Cmd+/** on a Mac). If you
 would rather `/` stayed a plain slash, switch off Settings › Typing ›
 *Typing / inserts a fraction*. The first time it happens the panel shows a
-short hint under the field saying the same.
+short hint above the field saying the same.
 
 **A shortcut does nothing.** Another extension or the page may claim the
-same keys. Chrome-registered shortcuts (open the panel, show the symbols)
+same keys. Chrome-registered shortcuts (open the panel, show or hide the tabs)
 can be rebound at `chrome://extensions/shortcuts`. The panel's own
 shortcuts (Ctrl+/, Alt+C, Alt+S, Alt+,) work only while the panel has
 focus: click into it or press **Ctrl+Shift+U** first.

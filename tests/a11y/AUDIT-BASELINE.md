@@ -71,7 +71,7 @@ little between runs:
 
 | Target | Scans (all themes) | Why axe could not decide |
 | --- | --- | --- |
-| `.source > summary` ("LaTeX source") | 6 | Background partly covered by another element |
+| `.source > summary` ("Equation source") | 6 | Background partly covered by another element |
 | `label[for="set-command-delay"]` (Settings) | 3 | Background partly covered by another element |
 | `.shortcut-list__desc` (keyboard shortcut list) | 3 | Background partly covered by another element |
 | Atoms in `#equation-editor` | 3 | Background set by a pseudo-element (the radical sign) |

@@ -2,15 +2,15 @@
 
 An accessible maths equation editor that lives in Chrome's side panel. Type LaTeX or
 pick symbols, see the result as you go, and copy it out as MathML or LaTeX.
-Everything works from the keyboard and with a screen reader, and nothing
-leaves your browser.
+Everything works from the keyboard and with a screen reader, and the
+extension makes no network requests.
 
 Built on [MathLive](https://mathlive.io/).
 
 ## Features
 
 - **Visual editing with LaTeX underneath** – type `\sqrt`, `\alpha` or `/`
-  and see the maths; open the source view to edit the LaTeX directly.
+  and see the maths; open the Equation source to edit the LaTeX directly.
 - **Find any symbol** – search over 700 symbols by description ("for all",
   "open face R"), browse the palette, or draw the symbol and pick from the
   matches.
@@ -46,16 +46,17 @@ Chrome 116 or newer is required.
 ## Accessibility
 
 The editor targets WCAG 2.2 AA, checked by an axe-core audit and
-end-to-end keyboard tests on every change. It works at 400 % zoom and in
+end-to-end keyboard tests on every change. It works at 400% zoom and in
 Windows High Contrast. Known issues remain, chiefly in the equation field
-the MathLive library provides, and are being worked on. Radicand changes
-quickly and has not had an independent accessibility audit. Reports from people who use assistive technology are
+the MathLive library provides. Radicand has not had an independent
+accessibility audit. Reports from people who use assistive technology are
 especially welcome – see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Privacy
 
 No analytics, no network requests and no access to the pages you visit.
-Your library and settings are stored in your browser. The extension asks
+Settings sync through your Chrome profile when Chrome sync is on;
+everything else stays on this computer. The extension asks
 for three permissions, none of which triggers an install warning:
 `sidePanel`, `storage` and `clipboardWrite`. See [PRIVACY.md](PRIVACY.md).
 
