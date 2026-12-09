@@ -22,8 +22,8 @@ import {
  * intercepted and routed through `chrome.tabs.create` instead (this does not
  * require the "tabs" permission). In contexts without `chrome.tabs` (e.g. the
  * unit-test harness, or a plain browser tab this file is opened in), the
- * anchor's normal `href` navigation is left to fall through – Chrome will
- * simply block it there, same as before.
+ * anchor's normal `href` navigation is left to fall through, and Chrome
+ * blocks it there.
  *
  * A genuine `<a>` gives Enter-key activation and correct AT semantics for
  * free, unlike a styled `<button>` or `<span>` standing in for a link.
@@ -80,7 +80,7 @@ export function buildShortcutHints(): HTMLElement {
   // the longer descriptions Chrome shows on its own shortcuts page.
   const commandNames: Record<string, string> = {
     _execute_action: 'Open or close the panel',
-    'toggle-symbols': 'Show or hide the symbols',
+    'toggle-symbols': 'Show or hide the tabs',
   };
   const defaults = [
     { description: commandNames['_execute_action']!, shortcut: PANEL_SHORTCUT_LABEL },

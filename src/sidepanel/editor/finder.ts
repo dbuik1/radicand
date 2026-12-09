@@ -81,7 +81,7 @@ export function createCommandFinder(
   listbox.id = 'command-finder-listbox';
   listbox.className = 'symbol-list command-finder__list';
   listbox.setAttribute('role', 'listbox');
-  listbox.setAttribute('aria-label', 'Matching commands');
+  listbox.setAttribute('aria-label', 'Command list');
   listbox.hidden = true;
 
   const empty = document.createElement('p');
@@ -212,7 +212,7 @@ export function createCommandFinder(
       announce(
         results.length === 0
           ? NO_MATCH
-          : `${results.length} suggestion${results.length === 1 ? '' : 's'}`,
+          : `${results.length} command${results.length === 1 ? '' : 's'}`,
       );
     }, ANNOUNCE_DELAY_MS);
   };

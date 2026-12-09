@@ -79,16 +79,15 @@ export function createDrawToFind(
   surface.className = 'draw-find__surface';
   surface.tabIndex = 0;
   surface.setAttribute('role', 'img');
-  surface.setAttribute('aria-label', 'Drawing area');
+  // Named by the words the empty surface shows, so what a screen reader
+  // hears on arrival matches what is on screen.
+  surface.setAttribute('aria-label', 'Draw a symbol');
 
   const canvas = document.createElement('canvas');
   canvas.className = 'draw-find__canvas';
 
-  // The caption inside the empty surface is also the surface's accessible
-  // description, so what a screen reader hears on arrival is what the
-  // caption says – including the keyboard route to the text search. It is
-  // out of the reading order itself (the description already carries it)
-  // and stays the description after ink hides it.
+  // The caption inside the empty surface repeats the surface's name, so it
+  // is out of the reading order.
   const hint = document.createElement('div');
   hint.className = 'draw-find__hint';
   hint.id = 'draw-hint';
@@ -125,7 +124,7 @@ export function createDrawToFind(
   // The surface cannot be drawn on from the keyboard, so its description
   // ends with the way to search by name instead.
   searchInsteadBtn.id = 'draw-search-instead';
-  surface.setAttribute('aria-describedby', `${hint.id} ${searchInsteadBtn.id}`);
+  surface.setAttribute('aria-describedby', searchInsteadBtn.id);
   controls.append(undoBtn, clearBtn, searchInsteadBtn);
 
   // The visible status line doubles as the live region: what sighted users

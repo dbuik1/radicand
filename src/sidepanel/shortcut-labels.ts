@@ -57,7 +57,7 @@ export const SEARCH_SHORTCUT_KEYS = `${PRIMARY_MODIFIER_KEY}+/`;
 /** Open or close the side panel: the browser command's default binding. */
 export const PANEL_SHORTCUT_LABEL = `${PRIMARY_MODIFIER_LABEL}+Shift+U`;
 
-/** Show or hide the symbols: the browser command's default binding. */
+/** Show or hide the tabs: the browser command's default binding. */
 export const SYMBOLS_SHORTCUT_LABEL = `${PRIMARY_MODIFIER_LABEL}+Shift+Y`;
 
 /**

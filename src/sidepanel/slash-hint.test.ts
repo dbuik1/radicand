@@ -69,7 +69,10 @@ describe('slash-fraction hint', () => {
   it('Dismiss removes it and returns focus to the field', () => {
     const { field } = mount();
     press(field, '/');
-    const dismiss = hint()!.querySelector<HTMLButtonElement>('[aria-label="Dismiss this hint"]')!;
+    const dismiss = Array.from(hint()!.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Dismiss',
+    )!;
+    expect(dismiss.hasAttribute('aria-label')).toBe(false);
     dismiss.focus();
     dismiss.click();
     expect(hint()).toBeNull();

@@ -7,7 +7,7 @@ describe('keyboard shortcuts reference', () => {
     const list = buildShortcutHints();
     expect(list.textContent).toContain('Open or close the panel');
     expect(list.textContent).toContain('Ctrl+Shift+U');
-    expect(list.textContent).toContain('Show or hide the symbols');
+    expect(list.textContent).toContain('Show or hide the tabs');
   });
 
   it('always lists the panel-local shortcuts and the Chrome link', () => {

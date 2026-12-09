@@ -42,7 +42,7 @@ export const INTERFACE_PARTS: readonly InterfacePartSpec[] = [
   {
     part: 'equationHeading',
     label: 'Equation heading',
-    hint: 'Screen readers still announce it.',
+    hint: 'Screen readers still announce it',
     mode: 'hide-visually',
   },
   {
@@ -62,7 +62,7 @@ export const INTERFACE_PARTS: readonly InterfacePartSpec[] = [
   },
   {
     part: 'symbolSearch',
-    label: 'Symbol search box',
+    label: 'Find a symbol box',
     mode: 'remove',
   },
   {

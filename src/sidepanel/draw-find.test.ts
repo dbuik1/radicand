@@ -212,13 +212,13 @@ describe('draw-to-find', () => {
     expect(searchInstead.closest('.draw-find__controls')).not.toBeNull();
     expect(searchInstead.textContent).toMatch(/^Search instead/);
     expect(searchInstead.title).toMatch(/Ctrl\+\/|Cmd\+\//);
-    expect(surface.getAttribute('aria-label')).toBe('Drawing area');
+    expect(surface.getAttribute('aria-label')).toBe('Draw a symbol');
     const description = surface
       .getAttribute('aria-describedby')!
       .split(' ')
       .map((id) => document.getElementById(id)!.textContent)
       .join(' ');
-    expect(description).toContain('Draw a symbol');
+    expect(description).not.toContain('Draw a symbol');
     expect(description).toMatch(/Search instead ?(Ctrl\+\/|Cmd\+\/)/);
   });
 

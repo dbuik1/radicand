@@ -67,7 +67,13 @@ describe('format-aware source view', () => {
     await setDisplay('mathml');
     expect(textarea.readOnly).toBe(true);
     expect(textarea.value).toBe('<math>x^2</math>');
-    expect(textarea.getAttribute('aria-label')).toContain('read-only');
+    expect(textarea.getAttribute('aria-label')).toBe('MathML source');
+    const hint = document.getElementById(textarea.getAttribute('aria-describedby')!)!;
+    expect(hint.hidden).toBe(false);
+    expect(hint.textContent).toBe('To edit, set Show as to LaTeX');
+    await setDisplay('latex');
+    expect(textarea.hasAttribute('aria-describedby')).toBe(false);
+    expect(hint.hidden).toBe(true);
   });
 
   it('applies LaTeX edits back to the field', () => {

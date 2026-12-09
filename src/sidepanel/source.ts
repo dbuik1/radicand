@@ -47,12 +47,11 @@ export function createSourceView(editor: EditorController): HTMLElement {
   // hairline above it goes with it (see boot in main.ts).
   bindPart('source', details);
 
+  // One name whichever format is shown, so it matches the Interface checkbox
+  // that switches it off; "Show as" inside says which format that is.
   const summary = document.createElement('summary');
   summary.className = 'disclosure__summary';
-  const nameSummary = (shown: OutputFormat): void => {
-    summary.textContent = `${FORMAT_NAME[shown]} source`;
-  };
-  nameSummary(getSettings().displayFormat);
+  summary.textContent = 'Equation source';
   details.appendChild(summary);
 
   const body = document.createElement('div');
@@ -81,6 +80,12 @@ export function createSourceView(editor: EditorController): HTMLElement {
   textarea.setAttribute('autocorrect', 'off');
   body.appendChild(textarea);
 
+  const readOnlyHint = document.createElement('span');
+  readOnlyHint.id = 'source-input-hint';
+  readOnlyHint.className = 'field__hint';
+  readOnlyHint.textContent = 'To edit, set Show as to LaTeX';
+  body.appendChild(readOnlyHint);
+
   // Suspend structure auto-boxing while the user edits raw LaTeX here, so a
   // half-typed `\frac` is not rewritten out from under them (the textarea and
   // field would desync until blur).
@@ -95,12 +100,10 @@ export function createSourceView(editor: EditorController): HTMLElement {
     const editable = format === 'latex';
     textarea.readOnly = !editable;
     textarea.classList.toggle('source__input--readonly', !editable);
-    textarea.setAttribute(
-      'aria-label',
-      editable
-        ? `${FORMAT_NAME[format]} source`
-        : `Equation in ${FORMAT_NAME[format]} (read-only – switch "Show as" to LaTeX to edit)`,
-    );
+    textarea.setAttribute('aria-label', `${FORMAT_NAME[format]} source`);
+    readOnlyHint.hidden = editable;
+    if (editable) textarea.removeAttribute('aria-describedby');
+    else textarea.setAttribute('aria-describedby', readOnlyHint.id);
     if (document.activeElement !== textarea) {
       textarea.value = serialise(editor, format);
     }
@@ -127,7 +130,6 @@ export function createSourceView(editor: EditorController): HTMLElement {
     if (details.open !== settings.sourceOpen) details.open = settings.sourceOpen;
     if (settings.displayFormat === format) return;
     format = settings.displayFormat;
-    nameSummary(format);
     applyFormat();
   });
 

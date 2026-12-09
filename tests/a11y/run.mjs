@@ -480,7 +480,7 @@ try {
     findings.push({
       id: 'keyboard:missing-symbol-search',
       severity: 'violation',
-      detail: 'Symbol search box not found in tab order',
+      detail: 'Find a symbol box not found in tab order',
     });
   }
 
@@ -793,7 +793,7 @@ try {
     }
   };
 
-  // Initial (Recent tab) state, then every palette tab, then the matrix picker.
+  // Initial (Recent category) state, then every category, then the matrix picker.
   record(await measureVisibleTargets());
   const tabCount = await targetPage.evaluate(() => document.querySelectorAll('[role="tab"]').length);
   for (let i = 0; i < tabCount; i++) {

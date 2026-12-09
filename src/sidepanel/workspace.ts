@@ -122,7 +122,9 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
   const root = document.createElement('section');
   root.id = 'workspace';
   root.className = 'workspace';
-  root.setAttribute('aria-label', 'Tools');
+  // The guide and Settings call this area the tabs. The tab list inside is
+  // left unnamed so a screen reader does not say the same name twice.
+  root.setAttribute('aria-label', 'Tabs');
   root.tabIndex = -1;
 
   let current: WorkspaceMode = 'symbols';
@@ -136,7 +138,6 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
   const tablist = document.createElement('div');
   tablist.className = 'tabs';
   tablist.setAttribute('role', 'tablist');
-  tablist.setAttribute('aria-label', 'Tools');
   const tabButtons = new Map<TabMode, HTMLButtonElement>();
   for (const { mode, label } of TABS) {
     const button = document.createElement('button');

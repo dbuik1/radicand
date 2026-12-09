@@ -277,7 +277,7 @@ function createSearchCombobox(
   input.spellcheck = false;
 
   // A visible "N results" caption above the list (the live announcement
-  // below says the same for screen readers, so this one stays quiet).
+  // below says the same words for screen readers, so this one stays quiet).
   const count = document.createElement('p');
   count.className = classes.count;
   count.hidden = true;
@@ -401,7 +401,7 @@ function createSearchCombobox(
       announce(
         results.length === 0
           ? NO_MATCH
-          : `${results.length} matching symbol${results.length === 1 ? '' : 's'}`,
+          : `${results.length} result${results.length === 1 ? '' : 's'}`,
       );
     }, 400);
   };

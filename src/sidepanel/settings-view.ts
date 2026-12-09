@@ -14,8 +14,8 @@
  * associated `<label>`, so it is keyboard-operable and correctly named for
  * assistive tech (WCAG 4.1.2). A native control already speaks its new
  * state, so a change is announced only where its effect lands outside the
- * control. The form is the body of the workspace's Settings mode; the
- * starter-pack toggle lives with the other library tools.
+ * control. The form is the body of the workspace's Settings mode; adding
+ * and removing the starter formulae lives with the other Library tools.
  */
 import type { InterfacePartSpec } from './interface-parts';
 import { INTERFACE_PARTS } from './interface-parts';
@@ -26,8 +26,8 @@ import { announce } from './a11y';
 import { openInTab, openInWindow } from './presentation';
 
 /**
- * Discrete font-size multipliers offered to the user. The multiplier maps the
- * 18px root: Small 16 · Medium 18 · Large 20 · Larger 22 · Largest 24 px.
+ * The Text size steps. Each multiplies the 18px root: Small 16, Medium 18,
+ * Large 20, Larger 22 and Largest 24 px.
  */
 const FONT_SCALES: { label: string; value: number }[] = [
   { label: 'Small', value: 16 / 18 },
@@ -274,9 +274,7 @@ function buildPartField(spec: InterfacePartSpec, shown: boolean): HTMLElement {
  * The Interface group: what the panel shows around the equation field. The
  * field is not in it – it is the one thing that is always there – so the
  * group can be emptied completely and the editor still works, by keyboard as
- * much as by pointer. The one control that is not a piece – which surface
- * the toolbar icon opens – sits here because it too decides what the editor
- * looks like when it appears.
+ * much as by pointer.
  *
  * "Show every piece" is the way back from that state in one action, and is
  * inert while nothing is hidden rather than absent, so the group reads the
@@ -430,7 +428,7 @@ export function createSettingsView(): HTMLElement {
       ),
       labelledSelect<string>(
         'set-fontsize',
-        'Font size',
+        'Text size',
         FONT_SCALES.map((s) => ({ label: s.label, value: String(s.value) })),
         String(currentScale),
         (value) => void updateSettings({ fontScale: Number(value) }),
@@ -527,7 +525,7 @@ function buildCommandDelayField(value: number): HTMLElement {
   const hint = document.createElement('span');
   hint.id = 'set-command-delay-hint';
   hint.className = 'field__hint';
-  hint.textContent = 'The wait before a typed \\command fills in';
+  hint.textContent = '0 completes at once';
 
   wrap.append(label, row, hint);
   return wrap;
