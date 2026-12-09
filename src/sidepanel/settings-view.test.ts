@@ -17,6 +17,13 @@ function change(select: HTMLSelectElement, value: string): void {
   select.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+/** Check a radio by id, as a click would. */
+function choose(root: HTMLElement, id: string): void {
+  const radio = root.querySelector<HTMLInputElement>(`[id="${id}"]`)!;
+  radio.checked = true;
+  radio.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 describe('settings view', () => {
   let view: HTMLElement;
 
@@ -30,15 +37,23 @@ describe('settings view', () => {
   });
 
   it('renders labelled controls for every setting', () => {
-    for (const id of [
-      'set-theme',
-      'set-fontsize',
-      'set-ruleset',
-      'set-verbosity',
-    ]) {
+    for (const id of ['set-ruleset', 'set-verbosity']) {
       selectById(view, id); // throws when the control is missing
       const label = view.querySelector(`label[for="${id}"]`);
       expect(label?.textContent?.length).toBeGreaterThan(0);
+    }
+    // The short choices are radio groups named by their visible labels.
+    for (const [id, name, count] of [
+      ['set-copy-format', 'Main copy format', 2],
+      ['set-theme', 'Theme', 4],
+      ['set-fontsize', 'Text size', 5],
+    ] as const) {
+      const group = view.querySelector<HTMLElement>(`#${id}`)!;
+      expect(group.getAttribute('role')).toBe('radiogroup');
+      expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe(name);
+      const radios = group.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${id}"]`);
+      expect(radios).toHaveLength(count);
+      expect([...radios].filter((radio) => radio.checked)).toHaveLength(1);
     }
   });
 
@@ -134,7 +149,7 @@ describe('settings view', () => {
     const status = document.createElement('div');
     status.id = 'sr-status';
     document.body.appendChild(status);
-    change(selectById(view, 'set-theme'), 'dark');
+    choose(view, 'set-theme-dark');
     change(selectById(view, 'set-verbosity'), 'terse');
     const slash = view.querySelector<HTMLInputElement>('#set-slash-fraction')!;
     slash.checked = false;
@@ -145,19 +160,19 @@ describe('settings view', () => {
   });
 
   it('persists and live-applies a theme change', () => {
-    change(selectById(view, 'set-theme'), 'high-contrast');
+    choose(view, 'set-theme-high-contrast');
     expect(getSettings().theme).toBe('high-contrast');
     expect(document.documentElement.dataset.theme).toBe('high-contrast');
   });
 
   it('maps the font-size choice to a numeric scale (root 18px × multiplier)', () => {
-    change(selectById(view, 'set-fontsize'), String(24 / 18));
+    choose(view, `set-fontsize-${24 / 18}`);
     expect(getSettings().fontScale).toBe(24 / 18);
   });
 
   it('syncs its controls when settings change elsewhere', async () => {
     await updateSettings({ theme: 'dark' });
-    expect(selectById(view, 'set-theme').value).toBe('dark');
+    expect(view.querySelector<HTMLInputElement>('input[name="set-theme"]:checked')?.value).toBe('dark');
   });
 
   it('renders the auto-fit checkbox, defaulting to the setting value', () => {

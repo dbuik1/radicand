@@ -560,6 +560,12 @@ body {
   visibility: hidden;
 }
 
+/* Settings is a page of its own: the equation's source under it would read
+   as one more setting, so it waits until Settings closes. */
+.app:has(.workspace[data-mode='settings']) .source {
+  display: none;
+}
+
 .editor-title {
   font-size: 1.25rem;
   font-weight: 700;
@@ -1209,19 +1215,17 @@ details[open] > .disclosure__summary::before {
   cursor: pointer;
 }
 
-/* One selected-row mark for every list of options – the `\` finder, the
-   symbol search and the Draw candidates: the accent tint behind the row and
+/* One selected-row mark for every list of options – the `\` finder and the
+   symbol search: the accent tint behind the row and
    a short accent bar at its start. It stays quieter than the filled main
    button, so the row reads as a choice, not as an action. */
-.symbol-list__option--active,
-.draw-find__option--best {
+.symbol-list__option--active {
   position: relative;
   color: var(--color-tint-text);
   background: var(--color-accent-tint);
 }
 
-.symbol-list__option--active::before,
-.draw-find__option--best::before {
+.symbol-list__option--active::before {
   content: '';
   position: absolute;
   left: 0;
@@ -1235,8 +1239,7 @@ details[open] > .disclosure__summary::before {
 /* The high-contrast theme has no tints – its tint token resolves to the
    accent itself – so there the fill alone marks the row, and the bar,
    which would vanish into it, is dropped. */
-:root[data-theme='high-contrast'] .symbol-list__option--active::before,
-:root[data-theme='high-contrast'] .draw-find__option--best::before {
+:root[data-theme='high-contrast'] .symbol-list__option--active::before {
   display: none;
 }
 
@@ -1497,14 +1500,20 @@ details[open] > .disclosure__summary::before {
 
 .draw-find__controls {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: stretch;
   gap: var(--space-2);
 }
 
-/* The route to the text search ends the region, at its natural width. */
-.draw-find__search-instead {
-  align-self: flex-start;
+/* The three share one row at every panel width: each starts at its label's
+   width and gives up the same share when the row is short, so at 320px a
+   label breaks onto two lines inside its button instead of one button
+   dropping onto a row of its own. */
+.draw-find__controls > .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--space-2);
+  line-height: 1.2;
+  text-wrap: balance;
 }
 
 /* The status line sits under the controls. With nothing to say, or while
@@ -1531,12 +1540,12 @@ details[open] > .disclosure__summary::before {
   font-weight: 600;
 }
 
-/* The candidates are a row of glyph tiles, the Symbols keys' shape, so
-   all five sit in view under the surface; the caption under them names
-   the chosen one. */
+/* The candidates are Symbols keys: the same columns, face, size and edge,
+   so a match reads as the key it inserts. The chosen tile takes the
+   selected category's tint with an accent edge. */
 .draw-find__list {
   display: grid;
-  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   gap: var(--space-2);
   margin: var(--space-1) 0 0;
   padding: 0;
@@ -1544,11 +1553,10 @@ details[open] > .disclosure__summary::before {
 }
 
 .draw-find__option {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
+  min-height: 44px;
   color: var(--color-text);
   background: var(--color-key-bg);
   border: 1px solid var(--color-border);
@@ -1563,29 +1571,19 @@ details[open] > .disclosure__summary::before {
 
 .draw-find__glyph {
   font-family: var(--font-math);
-  font-size: 1.5rem;
+  font-size: 1.3125rem;
   line-height: 1;
 }
 
-/* On a tile the shared selected-row bar lies along the bottom edge, as the
-   selected tab's does. */
 .draw-find__option--best {
   color: var(--color-tint-text);
   background: var(--color-accent-tint);
   border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 0.5px var(--color-accent);
 }
 
 .draw-find__option--best:hover {
   background: var(--color-accent-tint);
-}
-
-.draw-find__option--best::before {
-  top: auto;
-  right: 12px;
-  bottom: 4px;
-  left: 12px;
-  width: auto;
-  height: 3px;
 }
 
 /* The chosen tile's name, then its command in the muted code face. */
@@ -2116,6 +2114,25 @@ select:not([multiple]) {
   cursor: pointer;
 }
 
+/* A text field that offers earlier answers (Category) shows the selects'
+   chevron at all times, on the browser's own list button, so it reads as
+   a choice like the filter's category select and still takes a new name. */
+input[list] {
+  padding-right: 36px;
+}
+
+input[list]::-webkit-calendar-picker-indicator {
+  display: block;
+  width: 36px;
+  height: 100%;
+  margin: 0 -36px 0 0;
+  padding: 0;
+  opacity: 1;
+  color: transparent;
+  background: var(--select-chevron) no-repeat center / 12px 8px;
+  cursor: pointer;
+}
+
 /* Radios and checkboxes outside the settings form take its paint. */
 input[type='radio']:not(.field__checkbox),
 input[type='checkbox']:not(.field__checkbox) {
@@ -2383,6 +2400,134 @@ input[type='number']::-webkit-outer-spin-button {
     0 10px 12px -10px var(--color-scroll-shadow);
 }
 
+/* The Keyboard shortcuts heading and Close stay put the same way, under
+   the tab bar, which hands its scroll shadow to them while they are stuck. */
+.mode[data-mode='shortcuts'] > .mode__title,
+.mode[data-mode='shortcuts'] > .mode__close {
+  position: sticky;
+  top: var(--tabs-height, 0px);
+  z-index: 2;
+}
+
+.mode[data-mode='shortcuts'] > .mode__title {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  margin-block: calc(-1 * var(--space-3)) 0;
+  margin-inline: calc(-1 * var(--space-4));
+  padding: 0 var(--space-4);
+  background: var(--color-bg);
+  transition: box-shadow var(--motion-fast);
+}
+
+.mode[data-mode='shortcuts'] > .mode__close {
+  grid-row: 1;
+  grid-column: 2;
+  top: calc(var(--tabs-height, 0px) + 8px);
+  z-index: 3;
+  align-self: start;
+  margin-top: calc(8px - var(--space-3));
+}
+
+.panel-body[data-scrolled] .mode[data-mode='shortcuts']:not([hidden]) > .mode__title {
+  box-shadow:
+    0 1px 0 var(--color-divider),
+    0 10px 12px -10px var(--color-scroll-shadow);
+}
+
+.panel-body[data-scrolled]:has(.mode[data-mode='shortcuts']:not([hidden])) .tabs {
+  box-shadow: none;
+}
+
+.panel-body:has(.mode[data-mode='shortcuts']:not([hidden])) {
+  scroll-padding-top: calc(var(--tabs-height, 0px) + 64px);
+}
+
+/* A short choice as one row of segments: cells at their words' widths
+   sharing the spare room, inside one 44px track like a field, the chosen
+   one in the selected category chip's tint with an accent edge. The
+   radios stay native: each is laid over its whole cell, transparent, so a
+   click anywhere in the cell chooses it. */
+.segmented {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-field);
+}
+
+.segmented__option {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 36px;
+  padding: 2px 10px;
+  font-size: var(--font-small);
+  line-height: 1.2;
+  text-align: center;
+  color: var(--color-text);
+  border-radius: calc(var(--radius-control) - 3px);
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+
+.segmented__option:hover {
+  background: var(--color-hover);
+}
+
+.segmented__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented__option:has(> .segmented__input:checked) {
+  color: var(--color-tint-text);
+  background: var(--color-accent-tint);
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
+}
+
+.segmented__option:has(> .segmented__input:focus-visible) {
+  z-index: 1;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* At 320px five sizes share 286px: the cells give up their padding first. */
+@media (max-width: 359px) {
+  .segmented__option {
+    padding-inline: 4px;
+    font-size: 0.875rem;
+  }
+}
+
+/* The chosen segment is state, not chrome: it must survive forced colours. */
+@media (forced-colors: active) {
+  .segmented__option:has(> .segmented__input:checked) {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+}
+
+/* No local voice: a plain line in the select's place. */
+.settings__voice-none {
+  margin: 0;
+  font-size: var(--font-small);
+  line-height: 1.45;
+}
+
 /* What scrolls into view for focus stops below that heading. */
 .panel-body:has(.mode:not([hidden]) > .settings__form) {
   scroll-padding-top: 64px;
@@ -2480,14 +2625,6 @@ input[type='number']::-webkit-outer-spin-button {
   border-radius: 50%;
   -webkit-mask: none;
   mask: none;
-}
-
-.field--radios {
-  gap: var(--space-2);
-}
-
-.field--radios .field__row {
-  gap: 10px;
 }
 
 /* Buttons that act at once sit side by side at their natural width. */
@@ -2592,9 +2729,11 @@ input:user-invalid,
   font-size: var(--font-small);
 }
 
+/* The LaTeX is what the field is about, so it reads at near the other
+   fields' size, not at the small code size used for commands in lists. */
 .library-form__body {
   font-family: var(--font-mono);
-  font-size: var(--font-code);
+  font-size: 0.875rem;
 }
 
 .library-form__field .btn {
@@ -2910,18 +3049,20 @@ input:user-invalid,
   margin-top: var(--space-2);
 }
 
-/* The tools as a grid of equal buttons, two to a row where they fit, so
-   Export, Export as Markdown, Import and the starter set line up. */
+/* The tools at their labels' widths from the left edge, like every other
+   button group: the two exports share the first line where they fit and
+   the two ways in follow, so nothing is centred in a stretched cell. */
 .library-panel__tools-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
   padding-top: var(--space-2);
 }
 
 /* The starter-pack caption takes its own line under the tool buttons. */
 .library-panel__tools-hint {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 
 /* A choice in an import: the Settings radio on a line with its words. */
@@ -2933,6 +3074,19 @@ input:user-invalid,
   font-size: var(--font-label);
   line-height: 1.5;
   cursor: pointer;
+}
+
+/* A line under a group's legend describes the file being imported, so it
+   reads at the summary's size above it, not at caption size. */
+fieldset.library-form__field > .field__hint {
+  font-size: var(--font-small);
+}
+
+/* What a choice destroys, under its words in the danger text colour. */
+.library-form__radio-warning {
+  display: block;
+  font-size: var(--font-small);
+  color: var(--color-danger);
 }
 
 /* A group of choices drops the fieldset frame: its legend is a field
@@ -3004,6 +3158,10 @@ fieldset.library-form__field > legend + * {
   font-size: 1.125rem;
 }
 
+.shortcut-row__glyph--stacked {
+  font-size: 0.8125rem;
+}
+
 .shortcuts-common {
   display: flex;
   flex-direction: column;
@@ -3071,36 +3229,18 @@ fieldset.library-form__field > legend + * {
   align-self: flex-start;
 }
 
-/* The way to the panel's own keys: a row like the disclosures above it,
-   with an arrow, since it opens a view instead of expanding in place. */
+/* Save adds to the list and the filter narrows it: a group gap between
+   them, so Save does not read as the filter's first control. */
+.library-save:has(+ .library-panel__controls:not([hidden])) {
+  margin-bottom: var(--space-2);
+}
+
+/* The way to the panel's own keys: a slim button at its label's width,
+   like the tab's other secondary actions. */
 .shortcut-list__open {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 36px;
-  margin-top: var(--space-1);
-  padding: 0;
-  font: inherit;
-  font-size: var(--font-label);
-  font-weight: 600;
-  text-align: start;
-  color: var(--color-text);
-  background: none;
-  border: 0;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  transition: background-color var(--motion-fast);
-}
-
-.shortcut-list__open::after {
-  content: '→';
-  color: var(--color-text-muted);
-  font-weight: 400;
-}
-
-.shortcut-list__open:hover {
-  background: var(--color-hover);
+  display: block;
+  width: fit-content;
+  margin-top: var(--space-2);
 }
 
 /* A form in the list's place is the whole task: the way out to the key

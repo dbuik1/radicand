@@ -234,7 +234,9 @@ describe('draw-to-find', () => {
     const searchInstead = region.querySelector<HTMLButtonElement>('.draw-find__search-instead')!;
     expect(searchInstead.hidden).toBe(false);
     expect(searchInstead.disabled).toBe(false);
-    expect(region.lastElementChild).toBe(searchInstead);
+    // One row with the ink controls, so it never sits alone on a line.
+    expect(searchInstead.parentElement?.className).toBe('draw-find__controls');
+    expect(searchInstead.parentElement?.lastElementChild).toBe(searchInstead);
     expect(searchInstead.textContent).toMatch(/^Search instead/);
     expect(searchInstead.title).toMatch(/Ctrl\+\/|Cmd\+\//);
     expect(surface.getAttribute('aria-label')).toBe('Draw a symbol');

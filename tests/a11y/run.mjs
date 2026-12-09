@@ -1224,7 +1224,7 @@ try {
   await liveRegionPage.keyboard.type('vareps');
   await liveRegionPage.keyboard.press('Tab');
   await liveRegionPage.keyboard.type('\\varepsilon');
-  await liveRegionPage.keyboard.press('Tab'); // Blank out selection
+  await liveRegionPage.keyboard.press('Tab'); // Make empty slot
   await liveRegionPage.keyboard.press('Tab');
   await expectShortcutFocus('tab-to-name', 'Name (optional)');
   await liveRegionPage.keyboard.type('Epsilon');

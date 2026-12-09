@@ -71,14 +71,14 @@ describe('voice and speaking rate settings', () => {
     document.body.innerHTML = '';
     view = createSettingsView();
     document.body.appendChild(view);
-    const hint = view.querySelector<HTMLElement>('#set-voice-hint')!;
-    await vi.waitFor(() => expect(hint.hidden).toBe(false));
-    expect(hint.textContent).toBe("Add one in your system’s speech settings");
-    expect(optionTexts()).toEqual(['No voice installed']);
-    expect(voiceSelect().getAttribute('aria-describedby')).toBe('set-voice-hint');
+    // Nothing to choose: a line in the select's place, not a one-option select.
+    const line = view.querySelector<HTMLElement>('#set-voice-none')!;
+    await vi.waitFor(() => expect(line.hidden).toBe(false));
+    expect(line.textContent).toBe('No voice installed. Add one in your system’s speech settings.');
+    expect(voiceSelect().hidden).toBe(true);
     announceVoices([voice('Daniel', 'en-GB')]);
-    expect(hint.hidden).toBe(true);
-    expect(voiceSelect().hasAttribute('aria-describedby')).toBe(false);
+    expect(line.hidden).toBe(true);
+    expect(voiceSelect().hidden).toBe(false);
   });
 
   it('sets the speaking rate from the slider or a typed number', () => {

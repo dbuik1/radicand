@@ -329,6 +329,9 @@ describe('custom shortcuts view', () => {
       shortcuts.addShortcut({ trigger: 'ooo', latex: '\\infty' });
       await chooseFile(root, fileWith(incoming));
       const replace = root.querySelector<HTMLInputElement>('input[value="replace"]')!;
+      // The choice says what it deletes before anything is pressed.
+      const warning = document.getElementById(replace.getAttribute('aria-describedby')!)!;
+      expect(warning.textContent).toBe('Deletes your 2 shortcuts first');
       replace.checked = true;
       replace.dispatchEvent(new Event('change', { bubbles: true }));
       expect(buttonNamed('Export my shortcuts first')).toBeDefined();

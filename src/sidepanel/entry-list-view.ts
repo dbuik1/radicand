@@ -271,7 +271,11 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   toolsSummary.textContent = 'Import and export';
   const toolsActions = document.createElement('div');
   toolsActions.className = 'library-panel__tools-actions';
-  const exportBtn = button(`Export ${noun.many}`, 'btn btn--secondary btn--slim');
+  // Beside a second format the backup names its own, so the two read apart.
+  const exportBtn = button(
+    config.documentExport ? 'Export as JSON' : `Export ${noun.many}`,
+    'btn btn--secondary btn--slim',
+  );
   const documentBtn = config.documentExport
     ? button(config.documentExport.label, 'btn btn--secondary btn--slim')
     : null;
@@ -674,13 +678,18 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     heading.textContent = `Import ${noun.many}`;
     form.setAttribute('aria-labelledby', heading.id);
 
+    const held = store.get().length;
     const radios = radioGroup<ImportStrategy>({
       name: `${id}-import-strategy`,
       legend: 'Duplicates of what you have',
       choices: [
         { value: 'skip', label: 'Skip them' },
         { value: 'keep-both', label: 'Keep both copies' },
-        { value: 'replace', label: `Replace all my ${noun.many}` },
+        {
+          value: 'replace',
+          label: `Replace all my ${noun.many}`,
+          ...(held > 0 ? { warning: `Deletes your ${count(held)} first` } : {}),
+        },
       ],
     });
 

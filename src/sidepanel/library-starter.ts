@@ -10,7 +10,7 @@
  * then on); none ships a trigger, since triggers are a namespace the
  * user owns; and having weighed placeholders per entry, these are all
  * reference identities whose literals carry the meaning – blanks are one
- * "Blank out selection" away for anyone turning one into a template.
+ * "Make empty slot" away for anyone turning one into a template.
  */
 import type { NewLibraryEntry } from './library';
 

@@ -90,6 +90,55 @@ function labelledSelect<T extends string>(
   return wrap;
 }
 
+/**
+ * A short choice shown whole as one row of segments: native radios in a
+ * labelled radiogroup (arrow keys move and choose, as for any radio
+ * group), each drawn as a cell around its words. The id names the group;
+ * each radio is `${id}-${value}`.
+ */
+function segmentedChoice<T extends string>(
+  id: string,
+  labelText: string,
+  options: SelectOption<T>[],
+  selected: T,
+  onChange: (value: T) => void,
+): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'field';
+
+  const label = document.createElement('span');
+  label.id = `${id}-label`;
+  label.className = 'field__label';
+  label.textContent = labelText;
+
+  const group = document.createElement('div');
+  group.id = id;
+  group.className = 'segmented';
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-labelledby', label.id);
+  for (const option of options) {
+    const cell = document.createElement('label');
+    cell.className = 'segmented__option';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.className = 'segmented__input';
+    input.name = id;
+    input.id = `${id}-${option.value}`;
+    input.value = option.value;
+    input.checked = option.value === selected;
+    input.addEventListener('change', () => {
+      if (input.checked) onChange(option.value);
+    });
+    const text = document.createElement('span');
+    text.textContent = option.label;
+    cell.append(input, text);
+    group.appendChild(cell);
+  }
+
+  wrap.append(label, group);
+  return wrap;
+}
+
 /** The Settings groups, in form order. */
 type SettingsGroup = 'copy' | 'appearance' | 'speech' | 'typing' | 'window' | 'interface';
 
@@ -255,7 +304,8 @@ function createEquationSizeControl(): HTMLElement {
  * The Voice select: Automatic, then each voice that runs on this computer.
  * Remote voices are never listed. The browser fills its voice list after
  * the panel opens, so the options are rebuilt when it changes; with no
- * local voice at all a hint says what to install.
+ * local voice at all there is nothing to choose, so a line saying what to
+ * install stands in the select's place.
  */
 function buildVoiceField(): HTMLElement {
   const wrap = document.createElement('div');
@@ -271,11 +321,11 @@ function buildVoiceField(): HTMLElement {
   select.className = 'field__control';
   select.addEventListener('change', () => void updateSettings({ speechVoice: select.value }));
 
-  const hint = document.createElement('span');
-  hint.id = 'set-voice-hint';
-  hint.className = 'field__hint';
-  hint.textContent = "Add one in your system’s speech settings";
-  hint.hidden = true;
+  const none = document.createElement('p');
+  none.id = 'set-voice-none';
+  none.className = 'settings__voice-none';
+  none.textContent = 'No voice installed. Add one in your system’s speech settings.';
+  none.hidden = true;
 
   let listLoaded = false;
   let optionsKey = '';
@@ -283,10 +333,9 @@ function buildVoiceField(): HTMLElement {
     const all = currentVoices();
     const offered = offeredVoices(all);
     const auto = automaticVoice(all, browserLanguage());
-    const none = listLoaded && offered.length === 0;
-    const automatic = auto ? `Automatic (${auto.name})` : none ? 'No voice installed' : 'Automatic';
+    const missing = listLoaded && offered.length === 0;
     const options: [string, string][] = [
-      ['', automatic],
+      ['', auto ? `Automatic (${auto.name})` : 'Automatic'],
       ...offered.map((voice): [string, string] => [voice.voiceURI, voice.name]),
     ];
     // Rebuilding the options while the list is open would close it.
@@ -306,9 +355,8 @@ function buildVoiceField(): HTMLElement {
     const chosen = getSettings().speechVoice;
     select.value = offered.some((voice) => voice.voiceURI === chosen) ? chosen : '';
 
-    hint.hidden = !none;
-    if (none) select.setAttribute('aria-describedby', hint.id);
-    else select.removeAttribute('aria-describedby');
+    select.hidden = missing;
+    none.hidden = !missing;
   };
 
   onVoicesChange(render);
@@ -319,7 +367,7 @@ function buildVoiceField(): HTMLElement {
   });
   render();
 
-  wrap.append(label, select, hint);
+  wrap.append(label, select, none);
   return wrap;
 }
 
@@ -546,46 +594,20 @@ function buildWindowGroup(settings: Settings): HTMLElement {
 
 /**
  * The Copy group: which format the main Copy button and its shortcut use,
- * as radios because there are two options and both should be on screen,
+ * as segments because there are two options and both should be on screen,
  * then how copied LaTeX is tidied and wrapped.
  */
 function buildCopyGroup(settings: Settings): HTMLElement {
-  const wrap = document.createElement('div');
-  wrap.className = 'field field--radios';
-  wrap.setAttribute('role', 'radiogroup');
-  wrap.setAttribute('aria-labelledby', 'set-copy-format-label');
-
-  const label = document.createElement('span');
-  label.id = 'set-copy-format-label';
-  label.className = 'field__label';
-  label.textContent = 'Main copy format';
-  wrap.appendChild(label);
-
-  for (const [value, text] of [
-    ['latex', 'LaTeX'],
-    ['mathml', 'MathML'],
-  ] as const) {
-    const id = `set-copy-format-${value}`;
-    const input = document.createElement('input');
-    input.type = 'radio';
-    input.name = 'set-copy-format';
-    input.id = id;
-    input.value = value;
-    input.className = 'field__checkbox';
-    input.checked = settings.copyFormat === value;
-    input.addEventListener('change', () => {
-      if (!input.checked) return;
-      void updateSettings({ copyFormat: value });
-    });
-    const optionLabel = document.createElement('label');
-    optionLabel.htmlFor = id;
-    optionLabel.className = 'field__label field__label--checkbox';
-    optionLabel.textContent = text;
-    const row = document.createElement('div');
-    row.className = 'field__row';
-    row.append(input, optionLabel);
-    wrap.appendChild(row);
-  }
+  const wrap = segmentedChoice<Settings['copyFormat']>(
+    'set-copy-format',
+    'Main copy format',
+    [
+      { label: 'LaTeX', value: 'latex' },
+      { label: 'MathML', value: 'mathml' },
+    ],
+    settings.copyFormat,
+    (copyFormat) => void updateSettings({ copyFormat }),
+  );
   const latexWrap = labelledSelect<LatexWrap>(
     'set-latex-wrap',
     'Wrap copied LaTeX in',
@@ -618,7 +640,7 @@ export function createSettingsView(): HTMLElement {
     group(
       'appearance',
       'Appearance',
-      labelledSelect<Theme>(
+      segmentedChoice<Theme>(
         'set-theme',
         'Theme',
         [
@@ -630,7 +652,7 @@ export function createSettingsView(): HTMLElement {
         settings.theme,
         (theme) => void updateSettings({ theme }),
       ),
-      labelledSelect<string>(
+      segmentedChoice<string>(
         'set-fontsize',
         'Text size',
         FONT_SCALES.map((s) => ({ label: s.label, value: String(s.value) })),
@@ -847,8 +869,15 @@ function syncControls(root: HTMLElement, settings: Settings): void {
     }
     if (el.value !== value) el.value = value;
   };
-  set('set-theme', settings.theme);
-  set('set-fontsize', String(settings.fontScale));
+  // Radio groups: a value with no radio (a font scale this build no longer
+  // offers) leaves the group as it is.
+  const choose = (name: string, value: string): void => {
+    const radios = Array.from(root.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`));
+    const match = radios.find((radio) => radio.value === value);
+    if (match && !match.checked) match.checked = true;
+  };
+  choose('set-theme', settings.theme);
+  choose('set-fontsize', String(settings.fontScale));
   set('set-surface', settings.defaultSurface);
   set('set-command-delay', String(settings.commandDelay));
   set('set-ruleset', settings.speechRuleSet);
