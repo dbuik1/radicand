@@ -272,7 +272,7 @@ export function createImageCopyControl(editor: EditorController): HTMLElement {
   row.className = 'source__image';
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'btn btn--quiet btn--slim';
+  button.className = 'btn btn--secondary btn--slim';
   button.id = 'copy-image-button';
   button.textContent = 'Copy as image';
   button.addEventListener('click', () => void copyEquationImage(editor, button));

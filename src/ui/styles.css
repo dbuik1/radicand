@@ -290,6 +290,9 @@
   --color-text-muted: #414e66;
   --color-border: #6b7890;
   --color-divider: #c3cddd;
+  /* The edge of a quiet button at rest: the divider is too faint on the
+     light page, where the button would read as switched off. */
+  --color-quiet-edge: color-mix(in srgb, var(--color-text) 34%, transparent);
   --color-accent: #144ea8;
   --color-accent-hover: #103f89;
   --color-accent-active: #0c316b;
@@ -336,6 +339,7 @@
   --color-text-muted: #c3cde0;
   --color-border: #7f93b8;
   --color-divider: #3d4f73;
+  --color-quiet-edge: var(--color-divider);
   --color-accent: #5aabff;
   --color-accent-hover: #7dbdff;
   --color-accent-active: #a3d0ff;
@@ -375,6 +379,7 @@
   --color-text-muted: #ffffff;
   --color-border: #ffffff;
   --color-divider: #ffffff;
+  --color-quiet-edge: var(--color-divider);
   --color-accent: #ffd60a;
   --color-accent-hover: #ffe14d;
   --color-accent-active: #ffeb85;
@@ -418,6 +423,7 @@
     --color-text-muted: #c3cde0;
     --color-border: #7f93b8;
     --color-divider: #3d4f73;
+    --color-quiet-edge: var(--color-divider);
     --color-accent: #5aabff;
     --color-accent-hover: #7dbdff;
     --color-accent-active: #a3d0ff;
@@ -2033,7 +2039,7 @@ details[open] > .disclosure__summary::before {
 .btn--quiet {
   color: var(--color-text);
   background: transparent;
-  border-color: var(--color-divider);
+  border-color: var(--color-quiet-edge);
 }
 .btn--quiet:hover {
   background: var(--color-hover);
@@ -2247,11 +2253,13 @@ input[type='number']::-webkit-outer-spin-button {
   border-color: transparent;
 }
 
-/* Generated code keeps its lines (MathML one element each) and scrolls
-   sideways. */
-.source__input--readonly[wrap='off'] {
-  white-space: pre;
-  overflow-x: auto;
+/* Generated text is shown whole: the block grows with it rather than
+   scrolling inside the scrolling panel, so no line is ever cut in half at
+   an edge. A line longer than the block wraps (the copy keeps it whole). */
+.source__input--readonly {
+  max-height: none;
+  overflow: hidden;
+  overflow-wrap: break-word;
 }
 
 :root[data-theme='high-contrast'] .source__input--readonly {

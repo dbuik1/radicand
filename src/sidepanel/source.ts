@@ -226,10 +226,6 @@ export function createSourceView(editor: EditorController): HTMLElement {
     textarea.classList.toggle('source__input--readonly', !editable);
     textarea.classList.toggle('source__input--prose', format === 'speech');
     textarea.classList.toggle('source__input--braille', format === 'braille');
-    // Generated code keeps its lines and scrolls sideways, so an expression
-    // never breaks inside a bracket; LaTeX being typed, prose and braille
-    // wrap.
-    textarea.wrap = format === 'mathml' || format === 'asciimath' || format === 'typst' ? 'off' : 'soft';
     textarea.setAttribute('aria-label', meta.boxName);
     copyBtn.setAttribute('aria-label', `Copy as ${meta.name}`);
     readOnlyHint.hidden = editable;
