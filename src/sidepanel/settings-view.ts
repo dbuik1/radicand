@@ -131,6 +131,29 @@ function group(id: SettingsGroup, title: string, ...children: HTMLElement[]): HT
 }
 
 /**
+ * A number box with its unit inside its right edge, so the unit reads as
+ * part of the value and every box in the form keeps one right edge. The
+ * unit is drawn for the eye; screen readers hear it from the box's
+ * description, spelled out where the symbol would be read as letters.
+ */
+function withUnit(input: HTMLInputElement, unitText: string, spoken = unitText): HTMLElement {
+  const box = document.createElement('span');
+  box.className = 'unit-box';
+  const unit = document.createElement('span');
+  unit.className = 'unit-box__unit';
+  unit.setAttribute('aria-hidden', 'true');
+  unit.textContent = unitText;
+  const said = document.createElement('span');
+  said.className = 'visually-hidden';
+  said.id = `${input.id}-unit`;
+  said.textContent = spoken;
+  const describedBy = input.getAttribute('aria-describedby');
+  input.setAttribute('aria-describedby', describedBy ? `${said.id} ${describedBy}` : said.id);
+  box.append(input, unit, said);
+  return box;
+}
+
+/**
  * "Equation size" control: a slider AND a typeable number input (as a
  * percentage), kept in sync – the number input is the required non-drag path
  * (SC 2.5.7). It resizes ONLY the equation text (via --equation-scale), not
@@ -177,10 +200,6 @@ function createEquationSizeControl(): HTMLElement {
   // Named by the visible "Equation size" label via htmlFor – no aria-label,
   // which would override that association with a near-duplicate.
 
-  const unit = document.createElement('span');
-  unit.className = 'eq-size__unit';
-  unit.setAttribute('aria-hidden', 'true');
-  unit.textContent = '%';
 
   const error = document.createElement('span');
   error.className = 'field__error';
@@ -228,7 +247,7 @@ function createEquationSizeControl(): HTMLElement {
   onSettingsChange((settings) => render(toPct(settings.equationScale)));
   render(toPct(getSettings().equationScale));
 
-  wrap.append(label, range, number, unit, error);
+  wrap.append(label, range, withUnit(number, '%'), error);
   return wrap;
 }
 
@@ -343,10 +362,6 @@ function createSpeakingRateControl(): HTMLElement {
   number.step = '0.1';
   number.setAttribute('aria-describedby', 'speech-rate-error');
 
-  const unit = document.createElement('span');
-  unit.className = 'eq-size__unit';
-  unit.setAttribute('aria-hidden', 'true');
-  unit.textContent = '×';
 
   const error = document.createElement('span');
   error.className = 'field__error';
@@ -363,7 +378,9 @@ function createSpeakingRateControl(): HTMLElement {
   const render = (rate: number): void => {
     const v = String(rate);
     if (Number(range.value) !== rate) range.value = v;
-    if (Number(number.value) !== rate || number.value === '') number.value = v;
+    // One decimal always, so normal speed reads 1.0 and the box does not
+    // change width as the rate moves.
+    if (Number(number.value) !== rate || number.value === '') number.value = rate.toFixed(1);
     range.style.setProperty('--slider-fill', `${((rate - MIN) / (MAX - MIN)) * 100}%`);
   };
 
@@ -391,7 +408,7 @@ function createSpeakingRateControl(): HTMLElement {
   onSettingsChange((settings) => render(settings.speechRate));
   render(getSettings().speechRate);
 
-  wrap.append(label, range, number, unit, error);
+  wrap.append(label, range, withUnit(number, '×'), error);
   return wrap;
 }
 
@@ -687,9 +704,6 @@ function buildCommandDelayField(value: number): HTMLElement {
   label.className = 'field__label';
   label.textContent = 'Autocomplete delay';
 
-  const row = document.createElement('div');
-  row.className = 'field__row';
-
   const input = document.createElement('input');
   input.type = 'number';
   input.id = 'set-command-delay';
@@ -698,25 +712,13 @@ function buildCommandDelayField(value: number): HTMLElement {
   input.max = '1000';
   input.step = '50';
   input.value = String(value);
-  input.setAttribute('aria-describedby', 'set-command-delay-hint');
   input.addEventListener('change', () => {
     const next = Math.max(0, Math.min(1000, Number(input.value) || 0));
     input.value = String(next);
     void updateSettings({ commandDelay: next });
   });
 
-  const unit = document.createElement('span');
-  unit.className = 'field__unit';
-  unit.textContent = 'ms';
-
-  row.append(input, unit);
-
-  const hint = document.createElement('span');
-  hint.id = 'set-command-delay-hint';
-  hint.className = 'field__hint';
-  hint.textContent = '0 completes at once';
-
-  wrap.append(label, row, hint);
+  wrap.append(label, withUnit(input, 'ms', 'milliseconds'));
   return wrap;
 }
 

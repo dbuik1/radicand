@@ -1,11 +1,11 @@
 /**
  * Draw-to-find: sketch a symbol with a pointer and insert one of the
  * closest matches – for when you know what a symbol looks like but not its
- * name. The Draw tab of the workspace
- * shows a drawing surface with Undo/Clear controls and a row of ranked
- * candidate tiles; the text search remains the keyboard-equivalent route to every
- * symbol, and a "Search instead" control beside Undo and Clear hands over
- * to it at any time, ink or no ink.
+ * name. The Draw tab of the workspace shows a drawing surface, Undo stroke
+ * and Clear drawing buttons and a row of ranked candidate tiles; the text
+ * search remains the keyboard-equivalent route to every symbol, and a
+ * "Search instead" control at the end of the region hands over to it at
+ * any time, ink or no ink.
  *
  * The recogniser and its prototype drawings (src/sidepanel/draw/, distilled
  * from the Detexify dataset) live in a module worker that starts on first
@@ -111,7 +111,7 @@ export function createDrawToFind(
   const clearBtn = document.createElement('button');
   clearBtn.type = 'button';
   clearBtn.className = 'btn btn--secondary btn--slim';
-  clearBtn.textContent = 'Clear';
+  clearBtn.textContent = 'Clear drawing';
   clearBtn.disabled = true;
   // Always offered, never disabled: it is the keyboard route out of a mode
   // whose surface only a pointer can use.
@@ -120,7 +120,7 @@ export function createDrawToFind(
   searchInsteadBtn.className = 'btn btn--secondary btn--slim draw-find__search-instead';
   searchInsteadBtn.title = `Search symbols by name (${SEARCH_SHORTCUT_LABEL})`;
   // The key is in the tooltip and the keyboard shortcuts list; drawn on
-  // the button it would push the row onto a second line in a side panel.
+  // the button it would make the label too long for a slim button.
   const searchInsteadKey = document.createElement('kbd');
   searchInsteadKey.className = 'visually-hidden';
   searchInsteadKey.setAttribute('aria-hidden', 'true');
@@ -130,7 +130,7 @@ export function createDrawToFind(
   // ends with the way to search by name instead.
   searchInsteadBtn.id = 'draw-search-instead';
   surface.setAttribute('aria-describedby', searchInsteadBtn.id);
-  controls.append(undoBtn, clearBtn, searchInsteadBtn);
+  controls.append(undoBtn, clearBtn);
 
   // The visible status line doubles as the live region: what sighted users
   // read is what screen readers hear, once per completed stroke. A
@@ -176,7 +176,10 @@ export function createDrawToFind(
   captionCmd.className = 'draw-find__cmd';
   caption.append(captionName, captionCmd);
 
-  region.append(surface, controls, status, listbox, caption);
+  // Search instead closes the region: under the ink controls while the
+  // surface is blank, under the matches once there are some, where it is
+  // the way on when none of them is the symbol.
+  region.append(surface, controls, status, listbox, caption, searchInsteadBtn);
 
   // ------------------------------------------------------------- ink state
   const strokes: Stroke[] = [];

@@ -617,7 +617,10 @@ body {
   z-index: 2;
 }
 
-.editor-mount:has(> .panel-body[data-scrolled]:not(:has(.tabs:not([hidden])))) > .actions {
+.editor-mount:has(> .panel-body[data-scrolled]):not(:has(.tabs:not([hidden]))):not(
+    :has(.mode:not([hidden]) > .settings__form)
+  )
+  > .actions {
   box-shadow:
     0 1px 0 var(--color-divider),
     0 10px 12px -10px var(--color-scroll-shadow);
@@ -1366,12 +1369,23 @@ details[open] > .disclosure__summary::before {
 
 /* A calm, solid sheet in the field's own colour: a hairline in the divider
    colour frames it, quieter than the equation field's accent outline, and
-   the caption inside says what it is for. */
+   the caption inside says what it is for. A dashed baseline two thirds of
+   the way down, inset from the edges, gives a symbol somewhere to sit, so
+   a sketch lands at a size and place the recogniser reads well; it is
+   dashed so it is never mistaken for ink. */
 .draw-find__surface {
   --draw-ink-width: 3.5px;
   position: relative;
   height: 172px;
-  background: var(--color-field);
+  background-color: var(--color-field);
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--draw-guide, var(--color-divider)) 0 6px,
+    transparent 6px 12px
+  );
+  background-size: calc(100% - 48px) 1px;
+  background-position: center 68%;
+  background-repeat: no-repeat;
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-field);
   color: var(--color-text); /* read by the canvas as the ink colour */
@@ -1381,6 +1395,9 @@ details[open] > .disclosure__summary::before {
 
 :root[data-theme='high-contrast'] .draw-find__surface {
   --draw-ink-width: 4px;
+  /* Every line here is white; the guide steps back to grey so the ink
+     stays the brightest thing on the sheet. */
+  --draw-guide: color-mix(in srgb, var(--color-text) 45%, var(--color-bg));
   border: 2px solid var(--color-border);
 }
 
@@ -1416,9 +1433,9 @@ details[open] > .disclosure__summary::before {
   gap: var(--space-2);
 }
 
-/* The route to the text search sits at the right of the ink controls. */
+/* The route to the text search ends the region, at its natural width. */
 .draw-find__search-instead {
-  margin-left: auto;
+  align-self: flex-start;
 }
 
 /* The status line sits under the controls. With nothing to say, or while
@@ -1797,7 +1814,7 @@ details[open] > .disclosure__summary::before {
    their units' widths. */
 .eq-size {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 1.25rem;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 10px;
   row-gap: var(--space-1);
@@ -1823,9 +1840,28 @@ details[open] > .disclosure__summary::before {
   border-radius: var(--radius-control);
 }
 
-.eq-size__unit {
+/* A number box with its unit inside the right edge ("100 %", "1.0 ×",
+   "100 ms"): every box is one width, so their edges line up down the form,
+   and the unit sits clear of the browser's spin buttons. */
+.unit-box {
+  position: relative;
+  display: inline-flex;
+  align-self: flex-start;
+}
+
+.unit-box > input {
+  width: 6.5rem;
+  padding-inline-end: 2.25rem;
+}
+
+.unit-box__unit {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
   font-size: var(--font-small);
   color: var(--color-text-muted);
+  pointer-events: none;
 }
 
 /* Slider: 4px track with an accent fill up to the thumb (--slider-fill is set
@@ -1942,6 +1978,26 @@ details[open] > .disclosure__summary::before {
 }
 .btn--quiet:active {
   background: var(--color-active);
+}
+
+/* The lowest rank: no fill and no edge until hovered, in the accent
+   colour and a heavier weight, for a list row's second action, so the
+   row's own content leads and a long list is not a column of outlines. */
+.btn--ghost {
+  font-weight: 600;
+  color: var(--color-accent);
+  background: transparent;
+  border-color: transparent;
+}
+.btn--ghost:hover {
+  background: var(--color-hover);
+}
+.btn--ghost:active {
+  background: var(--color-active);
+}
+.btn--ghost:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
 }
 
 /* Inert but still focusable, so focus is not dropped when it turns inert. */
@@ -2197,6 +2253,55 @@ input[type='number']::-webkit-outer-spin-button {
   margin-top: calc(var(--space-2) - var(--space-4));
 }
 
+/* A select is as wide as its longest choice needs, not the whole panel:
+   a word like "None" in a 368px box reads as an empty field. The sliders
+   share that column, so the form keeps one right edge. */
+.settings__fields select.field__control,
+.settings__fields .eq-size {
+  width: 100%;
+  max-width: 17.5rem;
+}
+
+/* The Settings heading and Close stay at the top of the body while the
+   form scrolls under them, with the same edge the tab bar draws, so the
+   way out is always in view. The heading spans the row under Close. */
+.mode:has(> .settings__form) > .mode__title,
+.mode:has(> .settings__form) > .mode__close {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.mode:has(> .settings__form) > .mode__title {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  margin-inline: calc(-1 * var(--space-4));
+  padding: 0 var(--space-4);
+  background: var(--color-bg);
+  transition: box-shadow var(--motion-fast);
+}
+
+.mode:has(> .settings__form) > .mode__close {
+  grid-row: 1;
+  grid-column: 2;
+  top: 8px;
+  z-index: 3;
+}
+
+.panel-body[data-scrolled] .mode:has(> .settings__form) > .mode__title {
+  box-shadow:
+    0 1px 0 var(--color-divider),
+    0 10px 12px -10px var(--color-scroll-shadow);
+}
+
+/* What scrolls into view for focus stops below that heading. */
+.panel-body:has(.mode:not([hidden]) > .settings__form) {
+  scroll-padding-top: 64px;
+}
+
 /* A lone action button keeps its natural width, like every other. */
 .settings__fields > .field > .btn {
   align-self: flex-start;
@@ -2224,7 +2329,6 @@ input[type='number']::-webkit-outer-spin-button {
   border-radius: var(--radius-control);
 }
 
-/* A number input with its unit alongside (e.g. "500 ms"). */
 .field__row {
   display: flex;
   align-items: center;
@@ -2232,13 +2336,7 @@ input[type='number']::-webkit-outer-spin-button {
 }
 
 .field__control--number {
-  width: 90px;
   text-align: right;
-}
-
-.field__unit {
-  font-size: var(--font-small);
-  color: var(--color-text-muted);
 }
 
 /* Checkbox fields lay out as control-then-label, with the hint below the
@@ -2554,16 +2652,58 @@ input:user-invalid,
 }
 
 /* A group heading in the list: the common set's or a category's name, in
-   the field-label style, set off by more room above than below. */
+   the field-label style, set off by more room above than below. It stays
+   under the tab bar while its rows scroll beneath it, so the group in view
+   is always named; the next heading slides over it. */
 .library-panel__group {
-  margin: var(--space-3) var(--space-2) var(--space-1);
+  position: sticky;
+  top: var(--tabs-height, 0px);
+  z-index: 1;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) var(--space-2);
   font-size: var(--font-small);
   font-weight: 700;
   color: var(--color-text-muted);
+  background: var(--color-bg);
 }
 
 .library-panel__group:first-child {
-  margin-top: var(--space-1);
+  margin-top: 0;
+}
+
+/* A row brought into view by the keyboard clears the stuck heading. */
+.library-row > button {
+  scroll-margin-top: 2.25rem;
+}
+
+/* The Shortcuts list runs to dozens of rows, so its filter and Add stay
+   under the tab bar too, with the group headings under them: the way to
+   narrow the list is never a scroll away. The filter carries the scroll
+   edge in place of the tab bar while it is stuck. */
+.shortcuts-panel .library-panel__controls {
+  position: sticky;
+  top: var(--tabs-height, 0px);
+  z-index: 2;
+  margin-block: calc(-1 * var(--space-2));
+  padding-block: var(--space-2);
+  background: var(--color-bg);
+  transition: box-shadow var(--motion-fast);
+}
+
+.panel-body[data-scrolled] .shortcuts-panel .library-panel__controls {
+  box-shadow: 0 10px 12px -10px var(--color-scroll-shadow);
+}
+
+.panel-body[data-scrolled]:has(.mode:not([hidden]) .shortcuts-panel > .library-panel__view:not([hidden]) > .library-panel__controls:not([hidden])) .tabs {
+  box-shadow: none;
+}
+
+.shortcuts-panel .library-panel__group {
+  top: calc(var(--tabs-height, 0px) + var(--list-controls-height, 0px) - var(--space-2));
+}
+
+.shortcuts-panel .library-row > button {
+  scroll-margin-top: calc(var(--list-controls-height, 0px) + 2.25rem);
 }
 
 /* An empty list's state: the status line ("No formulae yet") reads as
@@ -2591,8 +2731,7 @@ input:user-invalid,
 .library-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding-inline-end: var(--space-2);
+  gap: var(--space-1);
   /* Rows scrolled out of the list skip layout and paint; the reserved
      height keeps the scrollbar honest before they are laid out. A skipped
      row has no content-based minimum, so it must not shrink in the column. */
@@ -2656,6 +2795,9 @@ input:user-invalid,
 .library-row__edit {
   flex-shrink: 0;
   align-self: center;
+  /* The row reaches into the gutter by this much, so the label's end
+     lines up with the filter's edge above. */
+  padding-inline: var(--space-2);
 }
 
 /* The Library row's "Insert formula": drawn as a slim secondary button,

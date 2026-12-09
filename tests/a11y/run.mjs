@@ -820,7 +820,7 @@ try {
   }
   await targetPage.evaluate(() => document.activeElement?.blur());
   // Open the Draw tab, draw a ∀ so the candidate rows (and the now-enabled
-  // Undo/Clear) are measured; Search instead is measured with them.
+  // Undo stroke and Clear drawing) are measured; Search instead is measured with them.
   await openMode(targetPage, 'drawing');
   await drawForAll(targetPage);
   await targetPage.waitForSelector('.draw-find__option', { timeout: 10000 });
@@ -1319,13 +1319,22 @@ try {
       const input = document.querySelector('.mode--customShortcuts input[aria-invalid="true"]');
       const field = input?.closest('.library-form__field');
       const error = field?.querySelector('.field__error');
-      const hint = field?.querySelector('.field__hint');
-      if (!input || !error || !hint || error.textContent === '') return null;
+      if (!input || !field || !error || error.textContent === '') return null;
+      // The Trigger field carries no hint of its own; a hint in the same
+      // field stands in for the comparison and is taken away after.
+      const own = field.querySelector('.field__hint');
+      const hint = own ?? document.createElement('p');
+      if (!own) {
+        hint.className = 'field__hint';
+        hint.textContent = 'Hint';
+        field.append(hint);
+      }
       const e = getComputedStyle(error);
-      const h = getComputedStyle(hint);
+      const fontWeight = getComputedStyle(hint).fontWeight;
+      if (!own) hint.remove();
       return {
         bar: parseFloat(e.borderInlineStartWidth) >= 2 && e.borderInlineStartStyle === 'solid',
-        weight: Number(e.fontWeight) > Number(h.fontWeight),
+        weight: Number(e.fontWeight) > Number(fontWeight),
         border: parseFloat(getComputedStyle(input).borderTopWidth) >= 2,
       };
     });

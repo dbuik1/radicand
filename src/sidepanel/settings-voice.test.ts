@@ -86,7 +86,7 @@ describe('voice and speaking rate settings', () => {
     const range = view.querySelector<HTMLInputElement>('#speech-rate-range')!;
     expect(view.querySelector('label[for="speech-rate-number"]')?.textContent).toBe('Speaking rate');
     expect(number.closest('details')?.querySelector('summary')?.textContent).toBe('Speech');
-    expect(number.value).toBe('1');
+    expect(number.value).toBe('1.0');
 
     range.value = '1.5';
     range.dispatchEvent(new Event('input', { bubbles: true }));

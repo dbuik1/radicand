@@ -26,7 +26,6 @@ import {
   formField,
   radioGroup,
   textInput,
-  triggerHint,
 } from './library-form';
 import type { FormProblem, RadioGroup } from './library-form';
 import {
@@ -171,7 +170,7 @@ function createShortcutForm(options: ShortcutFormOptions): HTMLFormElement {
 
   latex.field.appendChild(latex.preview);
   form.append(
-    formField('Trigger', triggerInput, triggerHint(), triggerError.line),
+    formField('Trigger', triggerInput, triggerError.line),
     latex.field,
     formField('Name (optional)', nameInput),
     formField('Keywords (optional)', keywordsInput),
@@ -302,7 +301,7 @@ export function buildCustomShortcutsPanel(
       onSubmit: (fields) => {
         updateShortcut(shortcut.id, fields);
         hooks.close();
-        report(`Saved \\${fields.trigger}`);
+        report(`Saved \\${fields.trigger}. Type it in the equation, then Space.`);
       },
       onClose: () => hooks.close(),
       extraControls: [hooks.deleteButton],
@@ -378,9 +377,12 @@ export function buildCustomShortcutsPanel(
       add: addCommon,
       alreadyAdded: 'The common shortcuts are already in your list',
     },
+    nextStep: 'Try one in the equation.',
     planImport: (imported, fileName) => planImport(imported, fileName),
     onEscape: options.onEscape,
   });
+  // The long list: its filter and group headings stay in view (styles.css).
+  view.element.classList.add('shortcuts-panel');
 
   const openAdd = (opener: HTMLElement): void => {
     view.showForm(
