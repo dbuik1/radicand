@@ -590,6 +590,19 @@ body {
   box-shadow: 0 10px 12px -10px var(--color-scroll-shadow);
 }
 
+/* With no tab bar (Settings, or the tabs switched off) the actions are the
+   edge the body scrolls under, so they carry the line and the shadow. */
+.actions {
+  position: relative;
+  z-index: 2;
+}
+
+.editor-mount:has(> .panel-body[data-scrolled]:not(:has(.tabs:not([hidden])))) > .actions {
+  box-shadow:
+    0 1px 0 var(--color-divider),
+    0 10px 12px -10px var(--color-scroll-shadow);
+}
+
 .tabs__tab {
   position: relative;
   min-height: 36px;
@@ -2823,6 +2836,22 @@ a:not(.skip-link):hover {
     flex: none;
     padding-left: var(--space-4);
     padding-right: var(--space-4);
+  }
+
+  /* The buttons stop at their natural size, so the result line takes the
+     room beside them instead of a row of its own: height is what a
+     detached window is short of. */
+  .actions {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(44px, auto);
+    align-items: center;
+    column-gap: var(--space-4);
+    padding-bottom: var(--space-3);
+  }
+
+  .actions > .actions-bar__status {
+    grid-row: 1;
+    grid-column: 2;
   }
 
   .actions-bar .copy-pair__main {
