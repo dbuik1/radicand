@@ -43,10 +43,7 @@
   "dependencies": {
     "mathlive": "0.111.4",
     "minisearch": "7.2.0",
-    "speech-rule-engine": "4.1.4"
-  },
-  "overrides": {
-    "@xmldom/xmldom": "0.9.12"
+    "speech-rule-engine": "4.1.5"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "2.7.0",
