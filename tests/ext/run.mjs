@@ -1306,6 +1306,9 @@ try {
     await page.locator('#source-copy').click();
     await page.waitForFunction(() => window.__clipboard.length > 0, undefined, { timeout: 5000 }).catch(() => {});
     check('Copy copies the braille shown', (await page.evaluate(() => window.__clipboard[0])) === '⠹⠂⠌⠆⠼');
+    await page
+      .waitForFunction(() => document.querySelector('#sr-status')?.textContent?.includes('Copied as Nemeth'), undefined, { timeout: 5000 })
+      .catch(() => {});
     const status = await page.locator('#sr-status').textContent();
     check('the copy is announced', status.includes('Copied as Nemeth braille. Paste into your document.'), status);
 
@@ -1318,6 +1321,16 @@ try {
     check('the field still speaks after braille', fieldSpoken === 'the square root of x', fieldSpoken);
     await page.evaluate(() => {
       window.__spoken = [];
+      // Read aloud speaks only through a local voice; headless Chromium has none.
+      const local = { name: 'Daniel', lang: 'en-GB', localService: true, default: true, voiceURI: 'Daniel' };
+      speechSynthesis.getVoices = () => [local];
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) {
+          this.text = text;
+          this.voice = null;
+        }
+        addEventListener() {}
+      };
       speechSynthesis.speak = (utterance) => window.__spoken.push(utterance.text);
       document.querySelector('math-field').setValue('\\frac{1}{2}');
     });
