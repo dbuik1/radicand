@@ -272,6 +272,8 @@ export interface SearchCombobox {
    * box has been refocused and must not close.
    */
   keepFocusFromField: (event: FocusEvent) => boolean;
+  /** Send focus to the equation field on purpose, which the grace above must not undo. */
+  focusField: () => void;
 }
 
 /**
@@ -441,6 +443,8 @@ function createSearchCombobox(
   };
 
   const insertEntry = (entry: SymbolEntry, focusField: boolean): void => {
+    // Focus sent to the field on purpose; the refocus grace must not undo it.
+    if (focusField) focusedAt = -Infinity;
     // A queued result-count announcement must not overwrite this one.
     clearTimeout(announceTimer);
     // The user's own entries never join Recent (a 12-slot glyph
@@ -605,6 +609,10 @@ function createSearchCombobox(
       setTimeout(() => input.focus(), 0);
       return true;
     },
+    focusField: () => {
+      focusedAt = -Infinity;
+      editor.focus();
+    },
   };
 }
 
@@ -662,7 +670,7 @@ export function createSymbolSearch(
     fromShortcut = false;
     close();
     input.value = '';
-    if (toField) editor.focus();
+    if (toField) search.focusField();
   };
   symbolsBox = {
     // checkVisibility is missing outside a browser (the unit tests' DOM).
@@ -692,7 +700,7 @@ export function createSymbolSearch(
         } else if (input.value !== '') {
           input.value = '';
         } else {
-          editor.focus();
+          search.focusField();
         }
         return;
       }
@@ -790,7 +798,7 @@ export function createQuickSearch(
     search.close();
     root.hidden = true;
     input.value = '';
-    if (toField) editor.focus();
+    if (toField) search.focusField();
   }
 
   input.addEventListener('keydown', (event: KeyboardEvent) => {
