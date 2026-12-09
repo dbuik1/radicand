@@ -400,7 +400,7 @@ In the equation
 | Action | Keys |
 | --- | --- |
 | Find a command | `\` then letters |
-| Choose from the command list | ↑ / ↓ |
+| Choose from the command list | ↑ or ↓ |
 | Insert the command | Enter, Tab or Space |
 | Dismiss the command list | Esc |
 | Build a fraction | `/` |

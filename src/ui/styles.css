@@ -3413,9 +3413,28 @@ fieldset.library-form__field > legend + * {
   font-size: var(--font-small);
 }
 
+/* The heading starts its group, so a rule under it would only double the
+   one hairline between rows. */
+.shortcut-list__heading + .shortcut-list__row {
+  border-top: 0;
+}
+
 /* A comma between keys sits against the key before it. */
 .shortcut-list__comma {
   margin-inline-start: -5px;
+}
+
+/* A combination is one key held with others: its keys sit closer together
+   than two alternatives do, joined by a muted plus. */
+.shortcut-list__combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: inherit;
+}
+
+.shortcut-list__plus {
+  color: var(--color-text-muted);
 }
 
 .shortcut-list__keys {

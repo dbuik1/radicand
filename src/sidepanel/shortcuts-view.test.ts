@@ -39,4 +39,16 @@ describe('keyboard shortcuts reference', () => {
     );
     expect(redo?.textContent).toContain('Ctrl+Y or Ctrl+Shift+Z');
   });
+
+  it('draws each key of a combination as its own chip', () => {
+    const list = buildShortcutHints();
+    const redo = Array.from(list.querySelectorAll('.shortcut-list__row')).find(
+      (row) => row.querySelector('.shortcut-list__desc')?.textContent === 'Redo',
+    );
+    const combos = Array.from(redo?.querySelectorAll('kbd.shortcut-list__combo') ?? []);
+    expect(combos.map((combo) => Array.from(combo.querySelectorAll('.keycap'), (key) => key.textContent))).toEqual([
+      ['Ctrl', 'Y'],
+      ['Ctrl', 'Shift', 'Z'],
+    ]);
+  });
 });

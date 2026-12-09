@@ -49,17 +49,37 @@ function buildShortcutsLink(): HTMLAnchorElement {
 }
 
 /** Keys drawn as a symbol, by the name a screen reader says for them. */
-const SPOKEN_KEYS: Record<string, string> = { '↑': 'Up arrow', '↓': 'Down arrow' };
+const SPOKEN_KEYS: Record<string, string> = { '↑': 'Up arrow', '↓': 'Down arrow', ',': 'Comma' };
+
+/** One key as a chip; a key drawn as a symbol is spoken by its name. */
+function keycap(key: string): HTMLElement {
+  const kbd = document.createElement('kbd');
+  kbd.className = 'keycap';
+  const spoken = SPOKEN_KEYS[key];
+  if (spoken === undefined) {
+    kbd.textContent = key;
+  } else {
+    const face = document.createElement('span');
+    face.setAttribute('aria-hidden', 'true');
+    face.textContent = key;
+    const name = document.createElement('span');
+    name.className = 'visually-hidden';
+    name.textContent = spoken;
+    kbd.append(face, name);
+  }
+  return kbd;
+}
 
 /**
- * The keys of one row. ` / ` separates alternatives and `, ` and ` or `
- * separate choices; words that follow the keys, such as "then letters"
- * after the backslash, come after a `|`, so a key never holds a sentence.
+ * The keys of one row. `, ` and ` or ` separate choices, and `+` joins the
+ * keys of one combination, each its own chip ("Ctrl", "+", "Shift");
+ * words that follow the keys, such as "then letters" after the backslash,
+ * come after a `|`, so a key never holds a sentence.
  */
 function keysFor(shortcut: string): (string | HTMLElement)[] {
   const [keys = '', words] = shortcut.split('|');
   const parts: (string | HTMLElement)[] = [];
-  for (const token of keys.split(/( \/ |, | or )/)) {
+  for (const token of keys.split(/(, | or )/)) {
     if (token === '') continue;
     if (token === ', ') {
       const comma = document.createElement('span');
@@ -68,26 +88,29 @@ function keysFor(shortcut: string): (string | HTMLElement)[] {
       parts.push(comma);
       continue;
     }
-    if (/^( \/ | or )$/.test(token)) {
+    if (token === ' or ') {
       parts.push(token);
       continue;
     }
-    const kbd = document.createElement('kbd');
-    kbd.className = 'keycap';
-    const spoken = SPOKEN_KEYS[token];
-    if (spoken === undefined) {
-      kbd.textContent = token;
-    } else {
-      // The arrow is drawn; a screen reader hears the key's name.
-      const face = document.createElement('span');
-      face.setAttribute('aria-hidden', 'true');
-      face.textContent = token;
-      const name = document.createElement('span');
-      name.className = 'visually-hidden';
-      name.textContent = spoken;
-      kbd.append(face, name);
+    // A plus at the end is the key itself ("Ctrl++"), not a join.
+    const combination = token.split(/\+(?!$)/);
+    if (combination.length === 1) {
+      parts.push(keycap(token));
+      continue;
     }
-    parts.push(kbd);
+    // Nested <kbd> is HTML's mark-up for keys pressed together.
+    const combo = document.createElement('kbd');
+    combo.className = 'shortcut-list__combo';
+    combination.forEach((key, index) => {
+      if (index > 0) {
+        const plus = document.createElement('span');
+        plus.className = 'shortcut-list__plus';
+        plus.textContent = '+';
+        combo.append(plus);
+      }
+      combo.append(keycap(key));
+    });
+    parts.push(combo);
   }
   if (words) parts.push(words);
   return parts;
@@ -156,7 +179,7 @@ export function buildShortcutHints(): HTMLElement {
       ]),
       shortcutGroup('In the equation', [
         ['Find a command', '\\| then letters'],
-        ['Choose from the command list', '↑ / ↓'],
+        ['Choose from the command list', '↑ or ↓'],
         ['Insert the command', 'Enter, Tab or Space'],
         ['Dismiss the command list', 'Esc'],
         ['Build a fraction', '/'],
