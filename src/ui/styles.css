@@ -781,17 +781,17 @@ body {
 /* The actions sit directly under the field and outside the scrolling body,
    so they stay beside the equation they act on. A result hangs just under
    the buttons, over the gap below them and the tab bar's empty top edge,
-   so a copy never moves the tabs and no blank row is held for it: it sits
-   twice as close to the buttons as to the tab labels, so it reads as
-   theirs. The zone is out of the layout once the toolbar is switched off
-   and the result line is empty. */
+   so a copy never moves the tabs and no blank row is held for it. It sits
+   2 px under the buttons and 12 px above the tab labels' letters.
+   The zone is out of the layout once the toolbar is switched off and the
+   result line is empty. */
 .actions {
   flex: none;
   display: grid;
   grid-template-rows: auto;
   padding: var(--space-3) var(--space-4) var(--status-gap);
-  --status-row: 20px;
-  --status-gap: 20px;
+  --status-row: 18px;
+  --status-gap: 22px;
 }
 
 /* The result is a small surface of its own hung from the buttons, so its

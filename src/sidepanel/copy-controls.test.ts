@@ -126,6 +126,28 @@ describe('copy result line', () => {
     stop();
   });
 
+  it('clears a done result when the user scrolls or acts, once it has settled', async () => {
+    const editor = fakeEditor();
+    const status = createCopyStatus(editor);
+    const group = createCopyControls(editor);
+    const region = document.createElement('p');
+    region.id = 'sr-status';
+    document.body.append(group, status, region);
+    group.querySelector<HTMLButtonElement>('#copy-button')!.click();
+    await vi.waitFor(() => expect(status.hidden).toBe(false));
+    // The step that reported it may still be scrolling the panel.
+    document.dispatchEvent(new Event('scroll'));
+    expect(status.hidden).toBe(false);
+    vi.advanceTimersByTime(600);
+    // A modifier on its own is not an action.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+    expect(status.hidden).toBe(false);
+    document.body.dispatchEvent(new Event('scroll'));
+    expect(status.hidden).toBe(true);
+    // The live region keeps its words for a screen reader still speaking.
+    expect(region.textContent).toBe('Copied as MathML. Paste into your document.');
+  });
+
   it('shows why nothing was copied when the equation is empty', async () => {
     const editor = fakeEditor();
     editor.isEmpty = () => true;

@@ -186,6 +186,12 @@ export function createCopyControls(editor: EditorController): HTMLElement {
 const COPY_STATUS_TIMEOUT_MS = 3000;
 /** Longer results stay longer: this much reading time for each character. */
 const STATUS_MS_PER_CHARACTER = 70;
+/**
+ * A done result also clears when the user scrolls or acts, but not within
+ * this long of showing: the step that reported it may still be scrolling
+ * the panel or releasing its key.
+ */
+const STATUS_SETTLE_MS = 500;
 
 /** Name a copy format in the user's terms. */
 function formatName(format: OutputFormat): string {
@@ -200,22 +206,40 @@ function formatName(format: OutputFormat): string {
  * so a screen reader would otherwise hear it twice. The line clears after
  * {@link COPY_STATUS_TIMEOUT_MS} or as soon as the equation changes,
  * whichever comes first, so a stale "Copied" never sits under new content.
+ * A done result also clears when the user scrolls, clicks or types, so it
+ * never lingers over what they turned to next; the live region keeps its
+ * words, so clearing the line never cuts a screen reader short.
  */
 export function createCopyStatus(editor: EditorController): HTMLElement {
   const element = document.createElement('p');
   element.className = 'actions-bar__status';
   element.setAttribute('aria-hidden', 'true');
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let settle: ReturnType<typeof setTimeout> | undefined;
+
+  // Scroll does not bubble, so the listener captures it from any scroller.
+  const onMove = (event: Event): void => {
+    if (event instanceof KeyboardEvent && ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+    idle();
+  };
+  const listen = (on: boolean): void => {
+    const method = on ? 'addEventListener' : 'removeEventListener';
+    for (const type of ['scroll', 'pointerdown', 'keydown']) document[method](type, onMove, true);
+  };
 
   const idle = (): void => {
     clearTimeout(timer);
+    clearTimeout(settle);
     timer = undefined;
+    listen(false);
     element.textContent = '';
     element.hidden = true;
     element.classList.remove('actions-bar__status--done', 'actions-bar__status--error');
   };
   const show = (text: string, kind: 'done' | 'error'): void => {
     clearTimeout(timer);
+    clearTimeout(settle);
+    listen(false);
     // A result in two sentences leads with what happened and then names the
     // next step; the first sentence is set in bold so it reads at a glance.
     // The words are one inline run in one box, so the line wraps as a
@@ -254,6 +278,7 @@ export function createCopyStatus(editor: EditorController): HTMLElement {
     // result's surface ends where its words do.
     if (!clipped && next !== null && next.offsetTop > lead.offsetTop) next.hidden = true;
     timer = setTimeout(idle, Math.max(COPY_STATUS_TIMEOUT_MS, text.length * STATUS_MS_PER_CHARACTER));
+    if (kind === 'done') settle = setTimeout(() => listen(true), STATUS_SETTLE_MS);
   };
 
   idle();
