@@ -799,8 +799,9 @@ body {
 /* The actions sit directly under the field and outside the scrolling body,
    so they stay beside the equation they act on. A result hangs just under
    the buttons, over the gap below them and the tab bar's empty top edge,
-   so a copy never moves the tabs and no blank row is held for it. It sits
-   2 px under the buttons and 12 px above the tab labels' letters.
+   so a copy never moves the tabs. The band is fixed: the result sits 6 px
+   under the buttons and about 12 px above the tab labels' letters, rather
+   than pressed against either row.
    The zone is out of the layout once the toolbar is switched off and the
    result line is empty. */
 .actions {
@@ -809,7 +810,8 @@ body {
   grid-template-rows: auto;
   padding: var(--space-3) var(--space-4) var(--status-gap);
   --status-row: 18px;
-  --status-gap: 22px;
+  --status-gap: 26px;
+  --status-drop: 6px;
 }
 
 /* The result is a small surface of its own hung from the buttons, so its
@@ -817,7 +819,7 @@ body {
    tab labels below. */
 .actions > .actions-bar__status {
   position: absolute;
-  top: calc(100% - var(--status-gap) + 2px);
+  top: calc(100% - var(--status-gap) + var(--status-drop));
   left: var(--space-4);
   max-width: calc(100% - 2 * var(--space-4));
   padding: 0 10px 0 6px;
@@ -1315,14 +1317,16 @@ details[open] > .disclosure__summary::before {
   line-height: 1;
 }
 
-/* The name is what tells two rows apart, so it is never cut: it wraps to
-   a second line instead. A command too long to share the row ends in an
-   ellipsis; it is decorative, the name being the option's accessible
-   name. */
+/* Every row is one line, so the list keeps one rhythm: a name too long to
+   share the row with its command ends in an ellipsis (its full text is the
+   row's accessible name and its tooltip). The command, being decorative,
+   gives up room first. */
 .symbol-list__name {
   flex: 1 1 auto;
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A `\` finder row for a command the symbol index does not describe: the
@@ -1334,7 +1338,8 @@ details[open] > .disclosure__summary::before {
 }
 
 .symbol-list__cmd {
-  flex: none;
+  flex: 0 3 auto;
+  min-width: 0;
   max-width: 45%;
   margin-inline-start: auto;
   overflow: hidden;
@@ -1404,6 +1409,16 @@ details[open] > .disclosure__summary::before {
 
 .command-finder__empty {
   padding: var(--space-2);
+}
+
+/* How many of the matches the list shows, as a quiet footer under a
+   hairline, only while some are left out. */
+.command-finder__count {
+  margin: var(--space-1) 0 0;
+  padding: 6px 8px 2px;
+  font-size: var(--font-code);
+  color: var(--color-text-muted);
+  border-top: 1px solid var(--color-divider);
 }
 
 /* The finder never scrolls: focus stays in the equation field while it is
@@ -1715,49 +1730,40 @@ details[open] > .disclosure__summary::before {
   gap: var(--space-2);
 }
 
-/* The categories wrap onto as many rows as the width needs – two at 400px –
-   so every one is in view and a pointer reaches each without a sideways
-   scroll. One Tab stop, roving tabindex; the arrow keys run through them in
-   reading order. Every row's first label starts at the keys' left edge:
-   the strip reaches out by a pill's inner margin, so only the pill's fill
-   overhangs the keys, never a word. */
+/* The categories are a grid of equal cells, so every row is a set and no
+   label hugs one edge: five columns at 400px (five and four), three at
+   320px (three rows of three), nine in a wide window. A cell never gets
+   narrower than its longest label, so larger text drops a column instead
+   of clipping a word. Every pill is a cell's width; the strip reaches out
+   by a pill's inner margin, so only the fills overhang the keys. One Tab
+   stop, roving tabindex; the arrow keys run through them in reading
+   order. */
 .palette__tablist {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(calc(20% - 2px), 4.5rem), 1fr));
+  gap: var(--space-1) 2px;
   margin-inline: -10px;
 }
 
-/* In a narrow panel the nine categories are three rows of three equal
-   columns rather than three ragged rows of different lengths. The first
-   column starts at the keys' left edge and the last ends at their right,
-   so every row has the keys' inset at both ends. */
 @media (max-width: 359px) {
   .palette__tablist {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 0;
+    grid-template-columns: repeat(auto-fill, minmax(max(calc(33.33% - 2px), 4.5rem), 1fr));
   }
+}
 
-  .palette__tablist > .palette__tab {
-    justify-self: start;
-  }
-
-  .palette__tablist > .palette__tab:nth-child(3n + 2) {
-    justify-self: center;
-  }
-
-  .palette__tablist > .palette__tab:nth-child(3n) {
-    justify-self: end;
+@media (min-width: 700px) {
+  .palette__tablist {
+    grid-template-columns: repeat(auto-fill, minmax(max(calc(11.11% - 2px), 4.5rem), 1fr));
   }
 }
 
 /* Quiet text until selected, then a tinted pill in bold: shape and weight
    carry the state, not colour alone (SC 1.4.1). */
 .palette__tab {
-  flex: none;
+  min-width: 0;
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0 4px;
+  text-align: center;
   font: inherit;
   font-size: var(--font-caption);
   color: var(--color-text-muted);
@@ -1827,6 +1833,9 @@ details[open] > .disclosure__summary::before {
 .palette__render {
   display: inline-block;
   font-size: 0.6em;
+  /* At this size the maths face's strokes are hairlines ("=", a brace),
+     lighter than the other keys' glyphs; a touch of stroke matches them. */
+  -webkit-text-stroke: 0.5px currentColor;
   line-height: 1;
   pointer-events: none;
 }
@@ -1876,9 +1885,10 @@ details[open] > .disclosure__summary::before {
 }
 
 /* "2×3" is three characters where a symbol is one: the same face, a step
-   smaller, so it sits inside the key with room either side. */
+   smaller than a symbol, so it sits inside the key with room either side
+   and still outweighs the Custom size… label beside it. */
 .matrix-sizes .palette__btn {
-  font-size: 1rem;
+  font-size: 1.0625rem;
 }
 
 /* Custom size… starts on a key column and is as wide as its label, in
@@ -1892,6 +1902,14 @@ details[open] > .disclosure__summary::before {
   font-size: var(--font-small);
   font-weight: 400;
   white-space: nowrap;
+}
+
+/* While its picker is open, Custom size… holds the selected chip's tint
+   and an accent edge, so the open panel below reads as its own. */
+.btn.matrix-picker__trigger[aria-expanded='true'] {
+  color: var(--color-tint-text);
+  background: var(--color-accent-tint);
+  border-color: var(--color-accent);
 }
 
 .matrix-picker__popover {
@@ -2122,7 +2140,7 @@ details[open] > .disclosure__summary::before {
 }
 
 /* The filled button is reserved for the single primary action per view
-   (the main copy button; Insert in the matrix picker). */
+   (the main copy button; Save in a form). */
 .btn--primary {
   font-weight: 700;
   color: var(--color-primary-text);
@@ -2196,6 +2214,14 @@ details[open] > .disclosure__summary::before {
   min-width: var(--target-min);
   padding: 2px 12px;
   font-size: var(--font-small);
+}
+
+/* "Insert empty slot" acts on the LaTeX box above it: a quiet text button,
+   its label in line with the box's edge, so it reads as the box's tool
+   and not a step of the form. */
+.library-form__slot {
+  align-self: flex-start;
+  margin-inline-start: -12px;
 }
 
 /* ---- Native controls (shared) --------------------------------------------- */
@@ -2652,7 +2678,8 @@ input[type='number']::-webkit-outer-spin-button {
 }
 
 /* At 320px five equal Text size cells would be narrower than "Medium", so
-   the sizes take two full rows: three, then the two largest. */
+   the sizes take two rows of equal cells: three, then the two largest
+   centred under them. */
 @media (max-width: 359px) {
   #set-fontsize {
     grid-auto-flow: row;
@@ -2664,8 +2691,8 @@ input[type='number']::-webkit-outer-spin-button {
     padding-inline: 10px;
   }
 
-  #set-fontsize > .segmented__option:nth-child(n + 4) {
-    grid-column: span 3;
+  #set-fontsize > .segmented__option:nth-child(4) {
+    grid-column: 2 / span 2;
   }
 
   .segmented__option {
@@ -3357,6 +3384,26 @@ fieldset.library-form__field > legend + * {
   font-size: 0.6875rem;
 }
 
+/* A sample's brackets and bars are hairlines in the maths face at this
+   size and read as grey beside "Aa"; a touch of stroke brings them to the
+   text's ink. Only the empty slots stay quiet. */
+.shortcut-row__glyph :is(.ML__small-delim, [class*='ML__delim-size'], .ML__delim-mult) {
+  -webkit-text-stroke: 0.5px currentColor;
+}
+
+/* An empty slot in a drawn preview, quieter than the maths around it. */
+.preview-slot {
+  color: var(--color-text-muted);
+}
+
+/* A trigger named in running text, in the face the list gives triggers. */
+.trigger-code {
+  font-family: var(--font-mono);
+  font-size: var(--font-code);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
 .shortcuts-common {
   display: flex;
   flex-direction: column;
@@ -3702,11 +3749,13 @@ a:not(.skip-link, .shortcut-list__link):hover {
   /* In a short detached window the Library's Save joins the filter's row
      rather than take a row of its own above it, so the list starts a row
      sooner and its first formula is in view. Each select is as wide as
-     its chosen option and the filter takes what is left. */
+     its chosen option and the filter takes what is left, never less than
+     200px: its label stands over it, so the box you type in is not the
+     narrowest control on the row. */
   .library-panel__view:has(> .library-save + .library-panel__controls:not([hidden])) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
+    align-items: end;
     column-gap: var(--space-3);
   }
 
@@ -3716,16 +3765,22 @@ a:not(.skip-link, .shortcut-list__link):hover {
 
   .library-panel__view > .library-save:has(+ .library-panel__controls:not([hidden])) {
     grid-column: 1;
+    align-self: end;
     margin-bottom: 0;
   }
 
   .library-panel__view > .library-save + .library-panel__controls:not([hidden]) {
     grid-column: 2;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: minmax(200px, 1fr) auto auto;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .library-panel__view > .library-save + .library-panel__controls > .library-panel__label {
+    grid-column: 1 / -1;
   }
 
   .library-panel__view > .library-save + .library-panel__controls > select:not([hidden]) {
-    flex: none;
     field-sizing: content;
   }
 }
@@ -3786,7 +3841,8 @@ a:not(.skip-link, .shortcut-list__link):hover {
     border-color: Highlight;
   }
   .palette__tab[aria-selected='true'],
-  .style-keys__key[aria-pressed='true'] {
+  .style-keys__key[aria-pressed='true'],
+  .btn.matrix-picker__trigger[aria-expanded='true'] {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;

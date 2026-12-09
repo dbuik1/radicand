@@ -153,7 +153,7 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   // theirs, so the picker needs no caption.
   const insertBtn = document.createElement('button');
   insertBtn.type = 'button';
-  insertBtn.className = 'btn btn--primary';
+  insertBtn.className = 'btn btn--secondary';
   insertBtn.textContent = 'Insert 2×2 matrix';
 
   // Selection state: which cell is selected (user chose it)
