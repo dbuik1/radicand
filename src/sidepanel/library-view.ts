@@ -153,9 +153,17 @@ export function buildLibraryPanel(
         trigger.textContent = `\\${entry.trigger}`;
         content.push(trigger);
       }
+      // The whole row inserts; the verb says so, as a button-shaped label
+      // inside the one button rather than a second control per row.
+      const verb = document.createElement('span');
+      verb.className = 'library-row__verb';
+      verb.setAttribute('aria-hidden', 'true');
+      verb.textContent = 'Insert formula';
+      content.push(verb);
       return {
         content,
-        label: spokenName(entry.name),
+        // Starts with the visible verb, so speech input can name it.
+        label: `Insert formula, ${spokenName(entry.name)}`,
         // The rendered name speaks for itself; a tooltip would show words.
         ...(hasNameMaths(entry.name) ? {} : { title: entry.name }),
         search: `${entry.name} ${spokenName(entry.name)} ${entry.keywords ?? ''} ${entry.trigger ?? ''}`.toLowerCase(),

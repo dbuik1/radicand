@@ -204,8 +204,8 @@ then comes back as a template you fill in with Tab.
 **Insert.** Three ways:
 
 - The **Library** tab lists everything you have saved. Filter by typing, sort by
-  recently used, name or recently added, and press **Enter** on a formula
-  to insert it. Once any formula has a category (set in the **Category**
+  recently used, name or recently added, and click a formula's row, or
+  press **Enter** on it, to insert it (*Insert formula*). Once any formula has a category (set in the **Category**
   field of the save or edit form, which suggests the ones you already
   use, or carried in by an import), a **Category** menu appears beside the sort menu:
   choose a category to list only its formulae, combined with whatever
