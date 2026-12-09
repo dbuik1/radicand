@@ -135,10 +135,13 @@ symbols: the quadratic formula in one keystroke, say. See
 | Subscript | `_` | Layout › xₙ |
 | Sum, integral, limit | `\sum`, `\int`, `\lim` | Functions |
 | Matrix | the Matrix category, with the arrow keys | Matrix › quick sizes or *Custom size…* up to 20×20 |
+| Cases (piecewise) | search for *cases* | Layout › {⋮ |
+| Aligned equations | search for *aligned* | Layout › ⋮= |
 
-Inside a matrix, **Ctrl+Enter** adds a row below the cursor and
-**Ctrl+Shift+Enter** adds a column to the right. **Tab** moves between
-cells.
+Inside a matrix, cases or aligned equations, **Ctrl+Enter** adds a row
+below the cursor and **Ctrl+Shift+Enter** adds a column to the right.
+**Tab** moves between cells. Each aligned line after the first starts at
+its = sign, so the lines of working line up.
 
 Sums, integrals and limits carry their limits above and below. A new sum
 or integral starts in its bottom limit; **Tab** moves to the top limit,
