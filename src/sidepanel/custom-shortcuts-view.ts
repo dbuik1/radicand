@@ -1,7 +1,8 @@
 /**
  * The Shortcuts tab: the user's own `\`-triggers in the shared list view
  * (entry-list-view.ts), each row the trigger at the left and the name over
- * the rendered result and its LaTeX.
+ * the rendered result. A shortcut with no name shows its LaTeX in the
+ * name's place, whole; a named one keeps its LaTeX for the edit form.
  *
  * With no shortcuts yet the list is replaced by how to use one, the three
  * ways to get some (add one, add the common set, import a file) and the
@@ -319,16 +320,15 @@ export function buildCustomShortcutsPanel(
         name.className = 'library-row__name';
         name.textContent = shortcut.name;
         text.appendChild(name);
+      } else {
+        const code = document.createElement('code');
+        code.className = 'shortcut-row__code';
+        code.textContent = shortcut.latex;
+        text.appendChild(code);
       }
-      const preview = document.createElement('span');
-      preview.className = 'library-row__preview shortcut-row__preview';
       const glyph = document.createElement('span');
-      glyph.className = 'shortcut-row__glyph';
-      const code = document.createElement('code');
-      code.className = 'shortcut-row__code';
-      code.textContent = shortcut.latex;
-      preview.append(glyph, code);
-      text.appendChild(preview);
+      glyph.className = 'library-row__preview shortcut-row__glyph';
+      text.appendChild(glyph);
       return {
         content: [trigger, text],
         label: `${shortcut.trigger}, inserts ${shortcut.latex}${shortcut.name ? `, ${shortcut.name}` : ''}`,

@@ -629,6 +629,24 @@ body {
   padding: var(--space-3) var(--space-4);
 }
 
+/* A track with nothing in it would still take its gap, so a tab panel (no
+   title) and a view with nothing to report (no status) drop those rows. */
+.mode:not(:has(> .mode__title)) {
+  grid-template-areas:
+    'status status'
+    'body  body';
+}
+
+.mode:not(:has(> .mode__status:not(:empty))) {
+  grid-template-areas:
+    'title close'
+    'body  body';
+}
+
+.mode:not(:has(> .mode__title)):not(:has(> .mode__status:not(:empty))) {
+  grid-template-areas: 'body body';
+}
+
 /* Focus is moved onto a view when it opens so a screen reader lands on it;
    a ring around the whole view would only box the content. */
 .mode:focus,
@@ -656,13 +674,6 @@ body {
 
 .mode__status:empty {
   display: none;
-}
-
-/* Draw keeps the line whether or not there is anything to say: the match
-   count arrives mid-drawing, and the surface must not move under the pen. */
-.mode[data-mode='drawing'] .mode__status {
-  display: block;
-  min-height: 1.45em;
 }
 
 .mode__close {
@@ -1147,6 +1158,18 @@ details[open] > .disclosure__summary::before {
   color: var(--color-text-muted);
 }
 
+/* No lone word on a note's last line. */
+.symbol-search__empty,
+.quick-search__empty {
+  text-wrap: pretty;
+}
+
+/* Draw instead follows the no-matches note at its natural width. */
+.symbol-search__draw,
+.quick-search__draw {
+  align-self: flex-start;
+}
+
 /* ---- The `\` finder ------------------------------------------------------- */
 /* Sits directly under the equation field, in flow: nothing is overlaid, so
    nothing can clip in a 320px panel. */
@@ -1170,12 +1193,18 @@ details[open] > .disclosure__summary::before {
 .quick-search {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-  padding: var(--space-2);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-field);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-field);
+  box-shadow: var(--shadow-field);
+}
+
+/* The label belongs to its box: closer to it than the results are. */
+.quick-search > .field__label {
+  margin-bottom: calc(var(--space-1) - var(--space-2));
 }
 
 .quick-search__count,
@@ -1203,14 +1232,16 @@ details[open] > .disclosure__summary::before {
 
 /* ---- Draw-to-find --------------------------------------------------------- */
 .draw-find {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   /* The surface is 180px tall, so its width sets the widest drawing the
      box invites; recognition tolerates roughly double a symbol's natural
-     width, so the region is capped near a 2:1 surface rather than
-     spanning a wide panel or tab. */
-  max-width: 360px;
+     width, so a wide window or tab caps the region near a 2.3:1 surface.
+     A side panel never reaches the cap: the surface runs to the same
+     edges as everything else. */
+  max-width: 420px;
 }
 
 /* The dashed border (a pattern, not a colour) is what tells the drawing
@@ -1269,19 +1300,21 @@ details[open] > .disclosure__summary::before {
   margin-left: auto;
 }
 
-.draw-find__search-instead kbd {
-  margin-left: var(--space-1);
-  font-family: var(--font-mono);
-  font-size: var(--font-code);
-  font-weight: 400;
+/* The status line heads the candidates. With nothing to say it takes no
+   room, yet stays in the tree so its next message is still announced. */
+.draw-find__status {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-small);
   color: var(--color-text-muted);
 }
 
-.draw-find__status {
+.draw-find__status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  min-height: 1.2em;
-  font-size: var(--font-small);
-  color: var(--color-text-muted);
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .draw-find__status--strong {
@@ -1291,6 +1324,9 @@ details[open] > .disclosure__summary::before {
 
 /* The candidates sit between two hairlines, not in a box. */
 .draw-find__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   padding: var(--space-1) 0;
   list-style: none;
@@ -1301,18 +1337,24 @@ details[open] > .disclosure__summary::before {
 .draw-find__option {
   display: flex;
   align-items: center;
+<<<<<<< ours
   gap: var(--space-2);
   min-height: 36px;
+=======
+  gap: var(--space-3);
+  min-height: 40px;
+>>>>>>> theirs
   padding: 2px 8px;
   border-radius: var(--radius-control);
   cursor: pointer;
 }
 
 .draw-find__glyph {
-  min-width: 28px;
+  min-width: 32px;
   text-align: center;
   font-family: var(--font-math);
-  font-size: var(--font-label);
+  font-size: 1.375rem;
+  line-height: 1;
 }
 
 .draw-find__name {
@@ -1572,33 +1614,39 @@ details[open] > .disclosure__summary::before {
 }
 
 /* ---- Equation-size control ------------------------------------------------ */
-/* Label / slider / value on an auto 1fr auto grid; stacks to two intentional
-   lines below 340px (SC 1.4.10) – no accidental mid-row wrap. The number
+/* The label above, like every other field's, then the slider and the value
+   on one line, which fits 320px at every font size (SC 1.4.10). The number
    input is the required non-drag path (SC 2.5.7). */
 .eq-size {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 10px;
-  row-gap: 6px;
+  row-gap: var(--space-1);
 }
 
 .eq-size__label {
+  grid-column: 1 / -1;
   font-size: var(--font-small);
-  font-weight: 600;
-  color: var(--color-text-muted);
+  font-weight: 700;
   white-space: nowrap;
 }
 
 .eq-size__number {
+<<<<<<< ours
   width: 56px;
   min-height: 36px;
   padding: 2px var(--space-2);
+=======
+  width: 72px;
+  min-height: 44px;
+  padding: 2px 12px;
+>>>>>>> theirs
   font: inherit;
-  font-size: var(--font-small);
+  font-size: var(--font-label);
   text-align: right;
   color: var(--color-text);
-  background: var(--color-bg);
+  background: var(--color-field);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
 }
@@ -1668,30 +1716,6 @@ details[open] > .disclosure__summary::before {
 /* The out-of-range message drops to its own full-width line. */
 .eq-size .field__error {
   grid-column: 1 / -1;
-}
-
-/* Below 340px the row stacks: label + value first, the slider on its own
-   full-width line. */
-@media (max-width: 339px) {
-  .eq-size {
-    grid-template-columns: 1fr auto auto;
-  }
-  .eq-size__label {
-    grid-row: 1;
-    grid-column: 1;
-  }
-  .eq-size__number {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  .eq-size__unit {
-    grid-row: 1;
-    grid-column: 3;
-  }
-  .eq-size__range {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
 }
 
 /* ---- Buttons (shared) ----------------------------------------------------- */
@@ -1901,6 +1925,11 @@ input[type='number']::-webkit-outer-spin-button {
   min-width: 0;
 }
 
+/* The panel's own hairline follows the last group. */
+.settings__group:last-child {
+  border-bottom: 0;
+}
+
 /* A group heading outranks the field labels beneath it by size and weight. */
 .settings__summary {
   min-height: 44px;
@@ -1911,9 +1940,20 @@ input[type='number']::-webkit-outer-spin-button {
 .settings__fields {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-1) 0 var(--space-4);
+  gap: var(--space-4);
+  padding: var(--space-1) 0 20px;
   min-width: 0;
+}
+
+/* A run of checkboxes reads as one list: its rows sit closer together
+   than the fields around it. */
+.settings__fields > .field--checkbox + .field--checkbox {
+  margin-top: calc(var(--space-2) - var(--space-4));
+}
+
+/* A lone action button keeps its natural width, like every other. */
+.settings__fields > .field > .btn {
+  align-self: flex-start;
 }
 
 .field {
@@ -2101,7 +2141,8 @@ input:user-invalid,
 
 .library-form__title {
   margin: 0;
-  font-size: var(--font-label);
+  font-size: 1.125rem;
+  font-weight: 700;
 }
 
 .library-form__field {
@@ -2130,12 +2171,28 @@ input:user-invalid,
   align-self: flex-start;
 }
 
+/* What the form saves, drawn at a reading size and centred in its own
+   well; a formula wider than the well scrolls from its start. */
 .library-form__preview {
+<<<<<<< ours
   min-height: 36px;
   padding: var(--space-3);
+=======
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+>>>>>>> theirs
   overflow-x: auto;
+  font-size: 1.25rem;
   background: var(--color-surface);
   border-radius: var(--radius-field);
+}
+
+/* Nothing to draw yet (an empty new form): no empty well. */
+.library-form__preview:empty {
+  display: none;
 }
 
 /* A name with maths in it, shown rendered under the Name field. */
@@ -2158,6 +2215,13 @@ input:user-invalid,
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+/* Delete stands apart from Save and Cancel, at the far end of the row or
+   on a line of its own, so it is never the next press after Cancel. */
+.library-form__buttons .btn--danger {
+  margin-inline-start: auto;
 }
 
 /* LaTeX, trigger and keywords: everything the quick save path (name, then
@@ -2178,7 +2242,9 @@ input:user-invalid,
   gap: var(--space-2);
 }
 
-/* The filter's label sits above it; the sort order shares its line. */
+/* The filter's label sits above it; the sort order or the Add button
+   shares its line. With a category filter as well, the filter takes the
+   whole line and the two selects share the next, half each. */
 .library-panel__controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2186,6 +2252,14 @@ input:user-invalid,
 }
 
 .library-panel__label {
+  grid-column: 1 / -1;
+}
+
+.library-panel__controls:has(> .library-panel__category:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.library-panel__controls:has(> .library-panel__category:not([hidden])) > .library-panel__filter {
   grid-column: 1 / -1;
 }
 
@@ -2203,28 +2277,33 @@ input:user-invalid,
   border-radius: var(--radius-control);
 }
 
-.library-panel__sort,
-.library-panel__category {
+.library-panel__controls:not(:has(> .library-panel__category:not([hidden]))) > .library-panel__sort {
   max-width: 11rem;
 }
 
 /* A plain list between two hairlines: each row is the name over a
    one-line preview, with the trigger at the right – no box per row, so a
-   long name has the whole width and every row is the same height. */
+   long name has the whole width. The list grows with the panel, which
+   already scrolls: a second scroller inside it would trap the wheel and
+   cut rows in half. Rows reach into the gutter by their hover padding, so
+   their text lines up with everything above and below. */
+.library-panel__list-host {
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--color-divider);
+  border-bottom: 1px solid var(--color-divider);
+}
+
 .library-panel__list {
   display: flex;
   flex-direction: column;
-  max-height: 320px;
-  padding: var(--space-1) 0;
-  overflow-y: auto;
-  border-top: 1px solid var(--color-divider);
-  border-bottom: 1px solid var(--color-divider);
+  margin-inline: calc(-1 * var(--space-2));
 }
 
 .library-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  padding-inline-end: var(--space-2);
   /* Rows scrolled out of the list skip layout and paint; the reserved
      height keeps the scrollbar honest before they are laid out. A skipped
      row has no content-based minimum, so it must not shrink in the column. */
@@ -2257,25 +2336,25 @@ input:user-invalid,
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
+/* A long name wraps rather than being cut: it is what the row is found by. */
 .library-row__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-weight: 600;
 }
 
 .library-row__preview {
-  /* One line of maths, as tall as it needs: a fraction or root cut to a
-     text line's height reads as a broken formula. */
+  /* One line of maths, as tall as it needs and in the text colour: a
+     fraction or root cut to a text line's height, or greyed, reads as a
+     broken formula. */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--font-small);
-  color: var(--color-text-muted);
+  font-size: 1.125rem;
+  color: var(--color-text);
 }
 
 .library-row__trigger {
@@ -2326,69 +2405,97 @@ input:user-invalid,
   flex-basis: 100%;
 }
 
+/* A choice in an import: the Settings radio on a line with its words. */
 .library-form__radio {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
+  align-items: flex-start;
+  gap: 10px;
   min-height: var(--target-min);
-  font-size: var(--font-small);
+  font-size: var(--font-label);
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+/* A group of choices drops the fieldset frame: its legend is a field
+   label like any other, and the choices stack under it. */
+fieldset.library-form__field {
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.library-form__field > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
+fieldset.library-form__field > legend + * {
+  clear: both;
 }
 
 /* ---- Shortcuts tab --------------------------------------------------------- */
 /* The library list with the trigger leading each row: a fixed monospace
-   column, so the triggers line up down the list and read as what to type. */
+   column, so the triggers line up down the list and read as what to type,
+   backslash and all. A long trigger wraps rather than being cut. */
 .shortcut-row__trigger {
   flex: none;
-  width: 52px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  align-self: center;
+  width: 4.5rem;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--font-small);
+  font-weight: 600;
+}
+
+.shortcut-row__trigger::before {
+  content: '\\';
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+/* A shortcut with no name shows its LaTeX in the name's place, wrapping
+   rather than trailing off, so a long template is never cut short. */
+.shortcut-row__code {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--font-code);
   font-weight: 600;
 }
 
-.shortcut-row__preview {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
 .shortcut-row__glyph {
-  flex: none;
-  color: var(--color-text);
-}
-
-.shortcut-row__code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: var(--font-mono);
-  font-size: var(--font-code);
+  min-height: 1.5em;
 }
 
 .shortcuts-common {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
 }
 
 .shortcuts-common__group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
 }
 
 .shortcuts-common__name {
   margin: 0;
   font-size: var(--font-small);
-  color: var(--color-text-muted);
+  font-weight: 700;
 }
 
-/* Items take their own width and wrap: a wide result (a matrix, a limit)
-   never spills into its neighbour the way a fixed grid cell would. */
+/* Each group is a grid of equal cells, trigger then result, so the set
+   scans in columns; a wide result (a matrix, a limit) takes two cells
+   rather than spilling into its neighbour. */
 .shortcuts-common__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--space-1) var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2396,20 +2503,30 @@ input:user-invalid,
 
 .shortcuts-common__item {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
-  max-width: 100%;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  min-width: 0;
 }
 
 .shortcuts-common__trigger {
+  flex: none;
+  min-width: 3.25rem;
   font-family: var(--font-mono);
   font-size: var(--font-code);
   font-weight: 600;
 }
 
+.shortcuts-common__trigger::before {
+  content: '\\';
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
 .shortcuts-common__glyph {
   overflow: hidden;
   white-space: nowrap;
+  font-size: 1.0625rem;
 }
 
 .library-panel__summary {
@@ -2417,52 +2534,99 @@ input:user-invalid,
   font-size: var(--font-small);
 }
 
-.shortcut-list__open,
 .library-save {
   align-self: flex-start;
 }
 
+/* The way to the panel's own keys: a row like the disclosures above it,
+   with an arrow, since it opens a view instead of expanding in place. */
+.shortcut-list__open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  margin-top: var(--space-1);
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-label);
+  font-weight: 600;
+  text-align: start;
+  color: var(--color-text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+
+.shortcut-list__open::after {
+  content: '→';
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.shortcut-list__open:hover {
+  background: var(--color-hover);
+}
+
+/* A form in the list's place is the whole task: the way out to the key
+   list waits until it is done. */
+.library-panel:has(> .library-panel__form:not([hidden])) + .shortcut-list__open {
+  display: none;
+}
+
 /* ---- Keyboard shortcuts list ---------------------------------------------- */
+/* Grouped as the user guide groups them; every row is the same two-column
+   grid, the action on the left and its keys right-aligned, and the keys
+   wrap inside their own column instead of dropping under the action. */
 .shortcut-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
   margin: 0;
 }
 
-.shortcut-list__row {
+.shortcut-list__group {
   display: flex;
-  /* The key chip never breaks mid-shortcut, so when the action's name and
-     the chip no longer share 320px at the larger font sizes the chip drops
-     under the name rather than past the panel edge. */
-  flex-wrap: wrap;
-  justify-content: space-between;
+  flex-direction: column;
+}
+
+.shortcut-list__heading {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-small);
+  font-weight: 700;
+}
+
+.shortcut-list__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-1) 0;
+  border-top: 1px solid var(--color-divider);
 }
 
 .shortcut-list__desc {
   font-size: var(--font-small);
 }
 
+/* A comma between keys sits against the key before it. */
+.shortcut-list__comma {
+  margin-inline-start: -5px;
+}
+
 .shortcut-list__keys {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 0 var(--space-1);
-  font-size: var(--font-small);
-}
-
-.shortcut-list kbd {
-  font-family: var(--font-mono);
-  font-size: var(--font-code);
-  font-weight: 600;
-  border: 1px solid var(--color-kbd-border);
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  padding: 1px 6px;
-  background: var(--color-surface);
-  white-space: nowrap;
+  gap: var(--space-1) 6px;
+  max-width: 12rem;
+  font-size: var(--font-caption);
+  color: var(--color-text-muted);
+  text-align: right;
 }
 
 .shortcut-list__link {
@@ -2716,3 +2880,27 @@ a:not(.skip-link):hover {
     color: LinkText;
   }
 }
+
+/* ---- Keycap ---------------------------------------------------------------- */
+/* One key, wherever the panel names one. Set in the interface face – a key
+   is a label, not code – on the field fill with a deeper bottom edge, so
+   it reads as a key without outweighing the text beside it. */
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75em;
+  min-height: 1.6rem;
+  padding: 0 7px;
+  font-family: var(--font-ui);
+  font-size: var(--font-code);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: var(--color-field);
+  border: 1px solid var(--color-divider);
+  border-bottom: 2px solid var(--color-kbd-border);
+  border-radius: 6px;
+}
+

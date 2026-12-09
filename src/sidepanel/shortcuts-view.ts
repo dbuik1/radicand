@@ -46,7 +46,37 @@ function buildShortcutsLink(): HTMLAnchorElement {
   return link;
 }
 
-/** One shortcut row: the action's name on the left, a kbd chip on the right. */
+/**
+ * The keys of one row. ` / ` separates alternatives and `, ` and ` or `
+ * separate choices; words that follow the keys, such as "then letters"
+ * after the backslash, come after a `|`, so a key never holds a sentence.
+ */
+function keysFor(shortcut: string): (string | HTMLElement)[] {
+  const [keys = '', words] = shortcut.split('|');
+  const parts: (string | HTMLElement)[] = [];
+  for (const token of keys.split(/( \/ |, | or )/)) {
+    if (token === '') continue;
+    if (token === ', ') {
+      const comma = document.createElement('span');
+      comma.className = 'shortcut-list__comma';
+      comma.textContent = ',';
+      parts.push(comma);
+      continue;
+    }
+    if (/^( \/ | or )$/.test(token)) {
+      parts.push(token);
+      continue;
+    }
+    const kbd = document.createElement('kbd');
+    kbd.className = 'keycap';
+    kbd.textContent = token;
+    parts.push(kbd);
+  }
+  if (words) parts.push(words);
+  return parts;
+}
+
+/** One shortcut row: the action's name on the left, its keys on the right. */
 function shortcutRow(description: string, shortcut: string): HTMLElement {
   const row = document.createElement('div');
   row.className = 'shortcut-list__row';
@@ -55,22 +85,28 @@ function shortcutRow(description: string, shortcut: string): HTMLElement {
   desc.className = 'shortcut-list__desc';
   desc.textContent = description;
 
-  // Alternatives ("Ctrl+B / Ctrl+I") are one chip each, so a narrow panel
-  // wraps between them rather than through a key.
+  // Each key is its own chip, so a narrow panel wraps between keys rather
+  // than through one.
   const keys = document.createElement('span');
   keys.className = 'shortcut-list__keys';
-  shortcut.split(' / ').forEach((part, index) => {
-    if (index > 0) keys.append(' / ');
-    const kbd = document.createElement('kbd');
-    kbd.textContent = part;
-    keys.append(kbd);
-  });
+  keys.append(...keysFor(shortcut));
 
   row.append(desc, keys);
   return row;
 }
 
-/** Build the read-only keyboard shortcuts block (kbd chips + Chrome link). */
+/** A titled group of rows, as the user guide groups them. */
+function shortcutGroup(title: string, rows: readonly (readonly [string, string])[]): HTMLElement {
+  const section = document.createElement('section');
+  section.className = 'shortcut-list__group';
+  const heading = document.createElement('h3');
+  heading.className = 'shortcut-list__heading';
+  heading.textContent = title;
+  section.append(heading, ...rows.map(([description, shortcut]) => shortcutRow(description, shortcut)));
+  return section;
+}
+
+/** Build the read-only keyboard shortcuts block (key chips and the Chrome link). */
 export function buildShortcutHints(): HTMLElement {
   const list = document.createElement('div');
   list.className = 'shortcut-list';
@@ -88,33 +124,32 @@ export function buildShortcutHints(): HTMLElement {
   ];
   const mod = PRIMARY_MODIFIER_LABEL;
 
-  // The same rows, in the same order and words, as the user guide's
-  // Keyboard shortcuts section. The panel's own keys are never in
+  // The same groups and rows, in the same order and words, as the user
+  // guide's Keyboard shortcuts section. The panel's own keys are never in
   // chrome.commands, so they are always listed.
   const renderList = (items: { description: string; shortcut: string }[]): void => {
-    list.replaceChildren();
-    for (const item of items) {
-      list.appendChild(shortcutRow(item.description, item.shortcut));
-    }
-    for (const [description, shortcut] of [
-      ['Search for a symbol', SEARCH_SHORTCUT_LABEL],
-      ['Quick copy', COPY_SHORTCUT_LABEL],
-      ['Save to library', SAVE_SHORTCUT_LABEL],
-      ['Open Settings', SETTINGS_SHORTCUT_LABEL],
-      ['Return to the equation', 'Escape'],
-      ['Find a command', '\\ then letters'],
-      ['Choose from the command list', 'Arrow Up / Arrow Down'],
-      ['Insert the highlighted command', 'Enter, Tab or space'],
-      ['Dismiss the command list', 'Escape'],
-      ['Build a fraction', '/'],
-      ['Next empty slot', 'Tab'],
-      ['Bold / italic', `${mod}+B / ${mod}+I`],
-      ['Add a matrix row / column', MATRIX_SHORTCUT_LABEL],
-      ['Undo', `${mod}+Z`],
-    ] as const) {
-      list.appendChild(shortcutRow(description, shortcut));
-    }
-    list.appendChild(buildShortcutsLink());
+    list.replaceChildren(
+      shortcutGroup('Panel', [
+        ...items.map((item) => [item.description, item.shortcut] as const),
+        ['Search for a symbol', SEARCH_SHORTCUT_LABEL],
+        ['Quick copy', COPY_SHORTCUT_LABEL],
+        ['Save to library', SAVE_SHORTCUT_LABEL],
+        ['Open Settings', SETTINGS_SHORTCUT_LABEL],
+        ['Return to the equation', 'Escape'],
+      ]),
+      shortcutGroup('In the equation', [
+        ['Find a command', '\\| then letters'],
+        ['Choose from the command list', 'Arrow Up / Arrow Down'],
+        ['Insert the highlighted command', 'Enter, Tab or Space'],
+        ['Dismiss the command list', 'Escape'],
+        ['Build a fraction', '/'],
+        ['Next empty slot', 'Tab'],
+        ['Bold / italic', `${mod}+B / ${mod}+I`],
+        ['Add a matrix row / column', MATRIX_SHORTCUT_LABEL],
+        ['Undo', `${mod}+Z`],
+      ]),
+      buildShortcutsLink(),
+    );
   };
 
   // Users can rebind these at chrome://extensions/shortcuts, so report the

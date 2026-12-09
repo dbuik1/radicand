@@ -545,7 +545,10 @@ export interface PaletteView {
  * piece has exactly one function deciding whether it is on screen, so two
  * rules can never fight over the same element.
  */
-export function createPalette(editor: EditorController): PaletteView {
+export function createPalette(
+  editor: EditorController,
+  { onDraw }: { onDraw?: () => void } = {},
+): PaletteView {
   const root = document.createElement('div');
   root.className = 'palette';
   root.id = 'symbols';
@@ -555,8 +558,8 @@ export function createPalette(editor: EditorController): PaletteView {
   content.id = 'symbols-content';
 
   // Search first – find anything by describing it – then the curated tabs.
-  // The tabs step aside while the search shows results, so the list is the
-  // only thing under the box, and stay away entirely while the categories
+  // The tabs step aside while the search shows results or finds nothing,
+  // so its answer is the only thing under the box, and stay away entirely while the categories
   // are switched off: both answers come from this one function, so neither
   // can overwrite the other.
   const tabs = buildCategoryTabs(editor);
@@ -572,6 +575,7 @@ export function createPalette(editor: EditorController): PaletteView {
         listOpen = open;
         syncTabs();
       },
+      ...(onDraw ? { onDraw } : {}),
     }),
     tabs,
   );

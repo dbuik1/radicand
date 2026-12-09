@@ -174,7 +174,9 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
   symbols.dataset.mode = 'symbols';
   symbols.setAttribute('role', 'tabpanel');
   symbols.setAttribute('aria-labelledby', 'tab-symbols');
-  symbols.appendChild(createPalette(editor).root);
+  // Draw is offered when a symbol search finds nothing; `open` is defined
+  // below and only called once the panel is built.
+  symbols.appendChild(createPalette(editor, { onDraw: () => open('drawing') }).root);
   root.appendChild(symbols);
 
   // ---------------------------------------------------------- mode shell
@@ -228,7 +230,6 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
       });
       return {
         body: draw.region,
-        status: draw.status,
         focus: () => draw.region.querySelector<HTMLElement>('.draw-find__surface')?.focus(),
         onOpen: draw.open,
         onClose: draw.close,
@@ -258,7 +259,7 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
       // and this is where someone looking for shortcuts arrives.
       const keys = document.createElement('button');
       keys.type = 'button';
-      keys.className = 'btn btn--secondary shortcut-list__open';
+      keys.className = 'shortcut-list__open';
       keys.textContent = 'Keyboard shortcuts';
       keys.addEventListener('click', () => open('shortcuts', keys));
       body.append(panel.element, keys);

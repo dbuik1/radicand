@@ -284,6 +284,21 @@ describe('symbol search combobox', () => {
     expect(emptyNote.textContent).toBe('No matching symbols – try a shorter or different word');
     expect(input.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('offers Draw when nothing matches, and makes room for the note', async () => {
+    const { editor } = stubEditor();
+    const onDraw = vi.fn();
+    const toggles: boolean[] = [];
+    document.body.appendChild(createSymbolSearch(editor, { onDraw, onListToggle: (open) => toggles.push(open) }));
+    const input = document.getElementById('symbol-search-input') as HTMLInputElement;
+
+    await type(input, 'zzzyqqx');
+    const draw = document.querySelector<HTMLButtonElement>('.symbol-search__draw')!;
+    expect(draw.hidden).toBe(false);
+    expect(toggles).toEqual([true]);
+    draw.click();
+    expect(onDraw).toHaveBeenCalledOnce();
+  });
 });
 
 describe('the quick search and its Ctrl+/ shortcut', () => {

@@ -62,7 +62,7 @@ describe('library form layout', () => {
     document.body.innerHTML = '';
   });
 
-  it('keeps the quick form\'s LaTeX preview behind More options, beside the LaTeX box', async () => {
+  it('leads the quick form with its preview, the LaTeX box behind More options', async () => {
     const { createLibraryForm } = await freshForm();
     const form = createLibraryForm({
       initial: { name: 'x', body: 'x^2' },
@@ -73,8 +73,9 @@ describe('library form layout', () => {
     });
     document.body.appendChild(form);
     const preview = form.querySelector('.library-form__preview')!;
-    expect(preview.closest('details.library-form__more')).not.toBeNull();
-    expect(preview.previousElementSibling?.querySelector('textarea')).not.toBeNull();
+    expect(preview.closest('details.library-form__more')).toBeNull();
+    expect(form.firstElementChild).toBe(preview);
+    expect(form.querySelector('details.library-form__more textarea')).not.toBeNull();
   });
 
   it('renders maths in the name under the Name field, and only then', async () => {

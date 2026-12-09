@@ -1132,7 +1132,7 @@ try {
     const form = style('.library-form');
     const preview = style('.library-form__preview');
     const row = style('.library-row__insert');
-    const list = style('.library-panel__list');
+    const list = style('.library-panel__list-host');
     const name = document.querySelector('.library-row__name');
     const previewLine = document.querySelector('.library-row__preview');
     return {
