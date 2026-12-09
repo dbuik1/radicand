@@ -103,8 +103,9 @@ if that catches you out.
 
 **The symbol keys.** Below the search box are nine categories: Recent,
 Layout, Operators, Greek, Styles, Sets, Arrows, Functions and Matrix. The
-row of categories scrolls sideways when the panel is narrow. **Arrow Left** and
-**Arrow Right** move between categories, **Tab** moves into the grid, and the
+categories wrap onto more rows in a narrow panel, so all nine stay in view.
+**Arrow Left** and **Arrow Right** move between categories, **Tab** moves into
+the grid, and the
 arrow keys move between symbols. **Enter** or **space** inserts one. The
 Recent category keeps the twelve symbols you inserted most recently.
 
