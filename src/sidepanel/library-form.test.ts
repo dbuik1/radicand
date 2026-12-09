@@ -174,3 +174,36 @@ describe('library form trigger', () => {
     expect(onSubmit.mock.calls[0]![0]).toMatchObject({ trigger: 'pyth' });
   });
 });
+
+describe('library form errors while typing', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  it('holds a new problem until the field is left, and drops it once fixed', async () => {
+    const { createLibraryForm } = await freshForm();
+    const form = createLibraryForm({
+      initial: { name: 'x', body: 'x^2' },
+      submitLabel: 'Save',
+      onSubmit: () => {},
+      onClose: () => {},
+    });
+    document.body.appendChild(form);
+    expect(form.querySelectorAll('.field__error[role], .field__error[aria-live]')).toHaveLength(0);
+    const body = form.querySelector('textarea')!;
+    const error = form.querySelector<HTMLElement>(`#${body.id} ~ .field__error`)!;
+    expect(body.getAttribute('aria-describedby')).toBe(error.id);
+
+    body.value = '\\foo';
+    body.dispatchEvent(new Event('input'));
+    expect(error.textContent).toBe('');
+    expect(body.getAttribute('aria-invalid')).toBe('false');
+    body.dispatchEvent(new Event('change'));
+    expect(error.textContent).toBe('\\foo is not a LaTeX command.');
+    expect(body.getAttribute('aria-invalid')).toBe('true');
+    body.value = 'x';
+    body.dispatchEvent(new Event('input'));
+    expect(error.textContent).toBe('');
+  });
+});

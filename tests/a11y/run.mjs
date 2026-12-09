@@ -1130,6 +1130,112 @@ try {
     console.log(`  The Shortcuts tab keeps keyboard focus through: ${shortcutFocusOk.join(', ')}`);
   }
 
+  // A failed Save is spoken once – by #sr-alert, not again by the field's
+  // error line – and typing in a fresh field speaks nothing.
+  const watchLiveRegions = () =>
+    liveRegionPage.evaluate(() => {
+      window.__spoken = [];
+      const regions = document.querySelectorAll(
+        '#sr-status, #sr-alert, [role="status"], [role="alert"], [aria-live]',
+      );
+      window.__liveObserver?.disconnect();
+      window.__liveObserver = new MutationObserver((records) => {
+        for (const record of records) {
+          const region = record.target.nodeType === Node.ELEMENT_NODE
+            ? record.target
+            : record.target.parentElement;
+          const owner = region.closest('#sr-status, #sr-alert, [role="status"], [role="alert"], [aria-live]');
+          const text = owner?.textContent.trim() ?? '';
+          if (text !== '') window.__spoken.push(`${owner.id || owner.className}: ${text}`);
+        }
+      });
+      regions.forEach((region) =>
+        window.__liveObserver.observe(region, { childList: true, characterData: true, subtree: true }),
+      );
+    });
+  const spoken = () => liveRegionPage.evaluate(() => [...new Set(window.__spoken)]);
+  await openMode(liveRegionPage, 'customShortcuts');
+  await clickButton(liveRegionPage, 'Add shortcut');
+  await liveRegionPage.waitForTimeout(100);
+  await watchLiveRegions();
+  await liveRegionPage.keyboard.press('Enter'); // save the empty form
+  await liveRegionPage.waitForTimeout(300);
+  const failedSave = await spoken();
+  if (failedSave.length !== 1) {
+    findings.push({
+      id: 'announce:form-failed-save',
+      severity: 'violation',
+      detail: `One failed Save in the shortcut form spoke ${failedSave.length} times: ${JSON.stringify(failedSave)}`,
+    });
+  } else {
+    console.log(`  A failed Save is spoken once: "${failedSave[0]}"`);
+  }
+  await liveRegionPage.keyboard.press('Escape');
+  await liveRegionPage.waitForTimeout(100);
+  await clickButton(liveRegionPage, 'Add shortcut');
+  await liveRegionPage.waitForTimeout(100);
+  await watchLiveRegions();
+  await liveRegionPage.keyboard.type('a');
+  await liveRegionPage.waitForTimeout(300);
+  const typing = await spoken();
+  if (typing.length > 0) {
+    findings.push({
+      id: 'announce:form-typing',
+      severity: 'violation',
+      detail: `Typing one letter in a fresh Trigger field spoke: ${JSON.stringify(typing)}`,
+    });
+  } else {
+    console.log('  Typing in a fresh Trigger field speaks nothing');
+  }
+
+  // An error line differs from a hint by more than colour, and the field
+  // it describes is marked, in each theme and in forced colours.
+  await liveRegionPage.keyboard.press('Enter'); // fail on "a"
+  await liveRegionPage.waitForTimeout(100);
+  const errorMarks = () =>
+    liveRegionPage.evaluate(() => {
+      const input = document.querySelector('.mode--customShortcuts input[aria-invalid="true"]');
+      const field = input?.closest('.library-form__field');
+      const error = field?.querySelector('.field__error');
+      const hint = field?.querySelector('.field__hint');
+      if (!input || !error || !hint || error.textContent === '') return null;
+      const e = getComputedStyle(error);
+      const h = getComputedStyle(hint);
+      return {
+        bar: parseFloat(e.borderInlineStartWidth) >= 2 && e.borderInlineStartStyle === 'solid',
+        weight: Number(e.fontWeight) > Number(h.fontWeight),
+        border: parseFloat(getComputedStyle(input).borderTopWidth) >= 2,
+      };
+    });
+  const markSetups = [
+    ['light', async () => {}],
+    ['dark', () => liveRegionPage.evaluate(() => { document.documentElement.dataset.theme = 'dark'; })],
+    ['forced colours', () => liveRegionPage.emulateMedia({ forcedColors: 'active' })],
+  ];
+  const marked = [];
+  for (const [setup, apply] of markSetups) {
+    await apply();
+    const marks = await errorMarks();
+    const missing = marks === null
+      ? ['no error shown']
+      : Object.entries(marks).filter(([, ok]) => !ok).map(([mark]) => mark);
+    if (missing.length > 0) {
+      findings.push({
+        id: `form-error:marks:${setup}`,
+        severity: 'violation',
+        detail: `In ${setup}, a form error lacks its non-colour marks: ${missing.join(', ')}`,
+      });
+    } else {
+      marked.push(setup);
+    }
+  }
+  await liveRegionPage.emulateMedia({ forcedColors: 'none' });
+  await liveRegionPage.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  if (marked.length > 0) {
+    console.log(`  Form errors carry a bar, weight and a marked field in: ${marked.join(', ')}`);
+  }
+  await liveRegionPage.keyboard.press('Escape');
+
   // =========================================================================
   // Check G: names and headings (light theme)
   // =========================================================================

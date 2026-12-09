@@ -18,6 +18,7 @@ import { button, createEntryListView, listed, renderPreview } from './entry-list
 import type { EntryListView, FormHooks } from './entry-list-view';
 import {
   cleanTrigger,
+  createFieldError,
   createFormShell,
   createLatexEditor,
   formField,
@@ -133,63 +134,48 @@ interface ShortcutFormOptions {
 
 /**
  * The add/edit form: Trigger (focused on mount), LaTeX with its preview,
- * Name and Keywords. A field's problem shows once that field has been
- * edited, or on an attempt to save – an empty new form opens clean.
+ * Name and Keywords. A field's problem shows once that field is left
+ * changed, or on an attempt to save – an empty new form opens clean.
  */
 function createShortcutForm(options: ShortcutFormOptions): HTMLFormElement {
   const initial = options.initial;
   const triggerInput = textInput(initial?.trigger ?? '', false);
-  const triggerError = document.createElement('p');
-  triggerError.className = 'field__error';
-  triggerError.setAttribute('role', 'status');
+  const triggerError = createFieldError(triggerInput);
   const nameInput = textInput(initial?.name ?? '');
   const keywordsInput = textInput(initial?.keywords ?? '');
-
-  let attempted = false;
-  let triggerTouched = false;
-  let latexTouched = initial !== undefined;
 
   const latex = createLatexEditor({
     initial: initial?.latex ?? '',
     emptyMessage: 'Enter the LaTeX this shortcut inserts.',
-    onInput: () => {
-      latexTouched = true;
-      refresh();
-    },
+    onInput: () => refresh(),
   });
 
-  const refresh = (): FormProblem | null => {
+  const triggerIssue = (): string | null => {
     const trigger = cleanTrigger(triggerInput.value);
-    const triggerIssue =
-      trigger === ''
-        ? 'Enter a trigger of two or more letters.'
-        : (triggerProblem(trigger, initial?.id)?.message ?? null);
-    const showTrigger = triggerIssue !== null && (attempted || triggerTouched);
-    triggerError.textContent = showTrigger ? (triggerIssue ?? '') : '';
-    triggerInput.setAttribute('aria-invalid', String(showTrigger));
+    return trigger === ''
+      ? 'Enter a trigger of two or more letters.'
+      : (triggerProblem(trigger, initial?.id)?.message ?? null);
+  };
 
-    // The LaTeX box validates (and paints its own problem) only once it is
-    // in play, so a fresh form does not open on an error.
-    const latexValid = attempted || latexTouched ? latex.validate() : latex.value() !== '';
-    return triggerIssue !== null
-      ? { control: triggerInput, message: triggerIssue }
+  /** Re-validate; `reveal` shows every field's problem (see FieldError). */
+  const refresh = (reveal = false): FormProblem | null => {
+    const trigger = triggerIssue();
+    triggerError.update(trigger, reveal);
+    const latexValid = latex.validate(reveal);
+    return trigger !== null
+      ? { control: triggerInput, message: trigger }
       : !latexValid
-        ? { control: latex.input, message: latex.problem() || 'Enter the LaTeX this shortcut inserts.' }
+        ? { control: latex.input, message: latex.problem() }
         : null;
   };
 
-  triggerInput.addEventListener('input', () => {
-    triggerTouched = true;
-    refresh();
-  });
+  triggerInput.addEventListener('input', () => refresh());
+  triggerInput.addEventListener('change', () => triggerError.update(triggerIssue(), true));
 
   const { form, buttons } = createFormShell({
     title: options.heading,
     submitLabel: options.submitLabel,
-    check: () => {
-      attempted = true;
-      return refresh();
-    },
+    check: () => refresh(true),
     submit: () =>
       options.onSubmit({
         trigger: cleanTrigger(triggerInput.value),
@@ -203,14 +189,14 @@ function createShortcutForm(options: ShortcutFormOptions): HTMLFormElement {
 
   latex.field.appendChild(latex.preview);
   form.append(
-    formField('Trigger', triggerInput, triggerHint(), triggerError),
+    formField('Trigger', triggerInput, triggerHint(), triggerError.line),
     latex.field,
     formField('Name (optional)', nameInput),
     formField('Keywords (optional)', keywordsInput),
     buttons,
   );
-  if (initial !== undefined) latex.validate();
-  refresh();
+  // An edited shortcut's problems show at once; a new one opens clean.
+  refresh(initial !== undefined);
   queueMicrotask(() => triggerInput.focus());
   return form;
 }

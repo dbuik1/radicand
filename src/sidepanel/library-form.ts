@@ -10,10 +10,11 @@
  * `\placeholder{}` slot – template authoring without new syntax), Trigger,
  * Keywords, Category, a read-only live preview, and Save/Cancel. `#?` typed in the
  * body is normalised to `\placeholder{}` on save; `validateLatex` errors
- * surface inline as you type, described to their field, and block saving,
- * so a body that would render as an error atom is never stored. Enter in a
- * single-line field saves – or, while a field has a problem, moves focus to
- * that field and announces the problem; Escape anywhere cancels.
+ * show under their field once it is left or on Save, described to the
+ * field, and block saving, so a body that would render as an error atom is
+ * never stored. Enter in a single-line field saves – or, while a field
+ * has a problem, moves focus to that field and announces the problem;
+ * Escape anywhere cancels.
  */
 import { convertLatexToMarkup, validateLatex } from 'mathlive';
 import type { LatexSyntaxError, ParserErrorCode } from 'mathlive';
@@ -133,6 +134,38 @@ export function cleanTrigger(value: string): string {
   return value.trim().replace(/^\\/, '');
 }
 
+export interface FieldError {
+  /** The line under the field; pass it to formField after the field's hint. */
+  line: HTMLElement;
+  /**
+   * Set the field's problem, or null when it has none. A problem shows once
+   * `reveal` is true – the field was left changed, or Save was pressed – and
+   * then follows the value until it is fixed; a problem typed after that
+   * waits for the next reveal.
+   */
+  update: (problem: string | null, reveal?: boolean) => void;
+}
+
+/**
+ * A field's error line. It is plain text described to the field, not a live
+ * region: a failed Save speaks the form's one problem, and focus landing on
+ * the field reads the line, so nothing is spoken while the user types.
+ */
+export function createFieldError(input: HTMLInputElement | HTMLTextAreaElement): FieldError {
+  const line = document.createElement('p');
+  line.className = 'field__error';
+  let shown = false;
+  return {
+    line,
+    update: (problem, reveal = false) => {
+      if (problem === null) shown = false;
+      else if (reveal) shown = true;
+      line.textContent = shown ? (problem ?? '') : '';
+      input.setAttribute('aria-invalid', String(shown));
+    },
+  };
+}
+
 /** How a trigger is used, under every Trigger field. */
 export function triggerHint(): HTMLElement {
   const hint = document.createElement('p');
@@ -220,8 +253,11 @@ export interface LatexEditor {
   input: HTMLTextAreaElement;
   /** The rendered preview; the host places it. */
   preview: HTMLElement;
-  /** Re-validate and re-render when the LaTeX changed; true when it renders. */
-  validate: () => boolean;
+  /**
+   * Re-validate and re-render when the LaTeX changed; true when it renders.
+   * `reveal` shows a problem on the error line (see FieldError).
+   */
+  validate: (reveal?: boolean) => boolean;
   /** The current problem, or '' when there is none. */
   problem: () => string;
   /** The LaTeX as it would be stored. */
@@ -231,8 +267,8 @@ export interface LatexEditor {
 /**
  * The LaTeX box both forms share: a monospace textarea, a "Blank out
  * selection" control that turns the selected text into a Tab-navigable
- * `\placeholder{}` slot, an inline problem line described to the field, and
- * a rendered preview. Validating and rendering is the costly part of a
+ * `\placeholder{}` slot, an error line described to the field, and a
+ * rendered preview. Validating and rendering is the costly part of a
  * form refresh, so it re-runs only when the LaTeX itself changed.
  */
 export function createLatexEditor(options: {
@@ -248,9 +284,7 @@ export function createLatexEditor(options: {
   input.value = options.initial;
   input.spellcheck = false;
 
-  const error = document.createElement('p');
-  error.className = 'field__error';
-  error.setAttribute('role', 'status');
+  const error = createFieldError(input);
 
   const preview = document.createElement('div');
   preview.className = 'library-form__preview';
@@ -258,6 +292,7 @@ export function createLatexEditor(options: {
 
   let lastBody: string | null = null;
   let valid = true;
+  let problemText = '';
 
   const blankOut = document.createElement('button');
   blankOut.type = 'button';
@@ -266,8 +301,8 @@ export function createLatexEditor(options: {
   blankOut.addEventListener('click', () => {
     const { selectionStart, selectionEnd } = input;
     if (selectionStart === null || selectionEnd === null || selectionStart === selectionEnd) {
-      error.textContent = 'Select part of the LaTeX first';
-      lastBody = null; // the next validation must put its own text back
+      // Focus lands on the box, which reads this line as its description.
+      error.line.textContent = 'Select part of the LaTeX first';
       input.focus();
       return;
     }
@@ -280,43 +315,39 @@ export function createLatexEditor(options: {
     options.onInput();
   });
 
-  const validate = (): boolean => {
+  const validate = (reveal = false): boolean => {
     const body = normaliseBody(input.value);
     if (body !== lastBody) {
       lastBody = body;
-      valid = true;
+      problemText = '';
       if (body === '') {
-        error.textContent = options.emptyMessage;
+        problemText = options.emptyMessage;
         preview.replaceChildren();
-        valid = false;
       } else {
         const problems = validateLatex(body);
-        if (problems.length > 0) {
-          error.textContent = latexProblemText(problems);
-          valid = false;
-        } else {
-          error.textContent = '';
-        }
+        if (problems.length > 0) problemText = latexProblemText(problems);
         try {
           preview.innerHTML = convertLatexToMarkup(body);
         } catch {
           preview.replaceChildren();
         }
       }
+      valid = problemText === '';
     }
-    input.setAttribute('aria-invalid', String(!valid));
+    error.update(valid ? null : problemText, reveal);
     return valid;
   };
 
   input.addEventListener('input', options.onInput);
-  const field = formField('LaTeX', input, error);
+  input.addEventListener('change', () => validate(true));
+  const field = formField('LaTeX', input, error.line);
   field.appendChild(blankOut);
   return {
     field,
     input,
     preview,
     validate,
-    problem: () => (valid ? '' : (error.textContent ?? '')),
+    problem: () => problemText,
     value: () => normaliseBody(input.value),
   };
 }
@@ -338,9 +369,9 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   });
 
   const triggerInput = textInput(options.initial.trigger ?? '', false);
-  const triggerError = document.createElement('p');
-  triggerError.className = 'field__error';
-  triggerError.setAttribute('role', 'status');
+  const triggerError = createFieldError(triggerInput);
+  const triggerIssue = (): string | null =>
+    triggerProblem(cleanTrigger(triggerInput.value), options.excludeId)?.message ?? null;
   const keywordsInput = textInput(options.initial.keywords ?? '');
 
   // Existing categories are offered, so a name is reused rather than
@@ -358,16 +389,18 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   const more = options.moreOptions ? document.createElement('details') : null;
   if (more) more.className = 'library-form__more';
 
-  /** Re-validate and re-render the preview; the first problem, if any. */
-  const refresh = (): FormProblem | null => {
-    const bodyValid = latex.validate();
-    const triggerIssue = triggerProblem(cleanTrigger(triggerInput.value), options.excludeId)?.message ?? null;
-    triggerError.textContent = triggerIssue ?? '';
-    triggerInput.setAttribute('aria-invalid', String(triggerIssue !== null));
+  /**
+   * Re-validate and re-render the preview; the first problem, if any.
+   * `reveal` shows every field's problem (see FieldError).
+   */
+  const refresh = (reveal = false): FormProblem | null => {
+    const bodyValid = latex.validate(reveal);
+    const trigger = triggerIssue();
+    triggerError.update(trigger, reveal);
     const problem = !bodyValid
       ? { control: latex.input, message: latex.problem() }
-      : triggerIssue !== null
-        ? { control: triggerInput, message: triggerIssue }
+      : trigger !== null
+        ? { control: triggerInput, message: trigger }
         : null;
     // A problem behind the closed disclosure would be invisible: open it.
     if (problem && more && !more.open) more.open = true;
@@ -384,6 +417,7 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   for (const input of [nameInput, triggerInput]) {
     input.addEventListener('input', () => refresh());
   }
+  triggerInput.addEventListener('change', () => triggerError.update(triggerIssue(), true));
   // Maths between $ signs in the name is shown rendered under the field.
   const renderNamePreview = (): void => {
     const name = nameInput.value.trim();
@@ -396,7 +430,7 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   const { form, buttons } = createFormShell({
     ...(options.title !== undefined ? { title: options.title } : {}),
     submitLabel: options.submitLabel,
-    check: refresh,
+    check: () => refresh(true),
     submit: () => {
       const trigger = cleanTrigger(triggerInput.value);
       const keywords = keywordsInput.value.trim();
@@ -421,7 +455,7 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   const preview = latex.preview;
   const nameWrap = formField('Name', nameInput, nameHint);
   nameWrap.appendChild(namePreview);
-  const triggerWrap = formField('Trigger (optional)', triggerInput, triggerHint(), triggerError);
+  const triggerWrap = formField('Trigger (optional)', triggerInput, triggerHint(), triggerError.line);
   const keywordsWrap = formField('Keywords (optional)', keywordsInput);
   const categoryWrap = formField('Category (optional)', categoryInput);
   categoryWrap.appendChild(categoryList);
@@ -438,7 +472,9 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   } else {
     form.append(nameWrap, bodyWrap, preview, triggerWrap, keywordsWrap, categoryWrap, buttons);
   }
-  refresh();
+  // The starting values are the user's own (an equation or a saved
+  // formula), so a problem in them shows at once.
+  refresh(true);
   renderNamePreview();
   // Focus the name once mounted (the caller appends the form first).
   queueMicrotask(() => {

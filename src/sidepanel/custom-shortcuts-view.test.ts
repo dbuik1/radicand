@@ -156,6 +156,28 @@ describe('custom shortcuts view', () => {
     expect(root.querySelector('form')).not.toBeNull();
   });
 
+  it('shows a trigger problem once the field is left, and drops it once fixed', async () => {
+    const { root, buttonNamed, fieldLabelled, type } = await mount();
+    buttonNamed('Add shortcut').click();
+    await flush();
+    const trigger = fieldLabelled('Trigger');
+    const error = trigger.closest('.library-form__field')!.querySelector('.field__error')!;
+    // Plain text described to the field: a failed Save is the one thing spoken.
+    expect(root.querySelectorAll('.library-form [role], .library-form [aria-live]')).toHaveLength(0);
+    expect(trigger.getAttribute('aria-describedby')!.split(' ')).toContain(error.id);
+
+    type(trigger, 'a');
+    expect(error.textContent).toBe('');
+    expect(trigger.getAttribute('aria-invalid')).toBe('false');
+    trigger.dispatchEvent(new Event('change'));
+    expect(error.textContent).toBe('Use two or more letters.');
+    expect(trigger.getAttribute('aria-invalid')).toBe('true');
+    type(trigger, 'ab');
+    expect(error.textContent).toBe('');
+    type(trigger, 'ab1');
+    expect(error.textContent).toBe('');
+  });
+
   it('inserts on activation and filters by trigger, name and LaTeX', async () => {
     const { root, shortcuts, insert, type, rows } = await mount();
     shortcuts.addShortcut({ trigger: 'eps', latex: '\\varepsilon', name: 'Epsilon' });
