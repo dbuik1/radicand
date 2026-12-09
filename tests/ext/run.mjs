@@ -141,6 +141,12 @@ try {
     await page.locator('#settings-trigger').click();
     await page.locator('.mode--settings').waitFor({ state: 'visible', timeout: 5000 });
   };
+  // Settings groups are disclosures; a control inside a closed one cannot
+  // be reached until its summary opens it.
+  const openGroup = async (group) => {
+    const details = page.locator(`details[data-group="${group}"]`);
+    if (!(await details.evaluate((el) => el.open))) await page.locator(`#set-group-${group}`).click();
+  };
   // A reload is complete once the panel has started up, which ends with
   // focus in the equation field; anything opened before then can have focus
   // taken from it.
@@ -639,6 +645,7 @@ try {
     //     choice survives a reload through real chrome.storage. Settings
     //     itself stays reachable throughout, from its button and from Alt+,.
     await openSettings();
+    await openGroup('interface');
     const boxes = page.locator('input[id^="set-part-"]');
     const partCount = await boxes.count();
     check('Settings offers a checkbox for every piece of interface', partCount >= 8, `${partCount} checkboxes`);
@@ -697,7 +704,18 @@ try {
       .waitFor({ state: 'visible', timeout: 5000 })
       .then(() => true, () => false);
     check('"Show every piece" brings the whole interface back', restored);
-    await closeView();
+    // The button turns inert once nothing is hidden; focus stays on it, so
+    // Escape still closes Settings.
+    await page.waitForTimeout(FIELD_FOCUS_SETTLE);
+    const focusKept = await page.evaluate(() => document.activeElement?.id);
+    check('"Show every piece" keeps focus once it turns inert', focusKept === 'set-parts-restore', `focus on ${focusKept}`);
+    await page.keyboard.press('Escape');
+    const settingsClosed = await page
+      .locator('.mode--settings')
+      .waitFor({ state: 'hidden', timeout: 5000 })
+      .then(() => true, () => false);
+    check('Escape then closes Settings', settingsClosed);
+    if (!settingsClosed) await closeView();
   });
 
   await section('settings persistence', async () => {
@@ -705,6 +723,7 @@ try {
     //    Wait for the debounced write to land before reloading so the test
     //    exercises the normal write path, not the pagehide flush.
     await openSettings();
+    await openGroup('appearance');
     await page.locator('#eq-size-number').fill('150');
     await page.locator('#eq-size-number').dispatchEvent('change');
     await storedSettingsHave({ equationScale: 1.5 });

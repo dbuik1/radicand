@@ -1519,6 +1519,13 @@ details[open] > .disclosure__summary::before {
   background: var(--color-active);
 }
 
+/* Inert but still focusable, so focus is not dropped when it turns inert. */
+.btn--secondary[aria-disabled='true'] {
+  color: var(--color-text-muted);
+  background: var(--color-btn-bg);
+  cursor: default;
+}
+
 /* A shorter button for controls sharing a line with a heading or a list
    row, so the row does not grow to the full 44px. */
 .btn--slim {
@@ -1583,28 +1590,30 @@ details[open] > .disclosure__summary::before {
 .settings__form {
   display: flex;
   flex-direction: column;
-  gap: 24px;
   padding: 0;
 }
 
-/* Grouped fieldsets: chunking the form cuts scan time; labels sit above
-   full-width controls – the position that never truncates at 320px. */
+/* Collapsible groups divided by hairlines, so a closed group is one row and
+   the form fits the panel; labels sit above full-width controls – the
+   position that never truncates at 320px. */
 .settings__group {
-  border: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  border-bottom: 1px solid var(--color-divider);
   min-width: 0;
 }
 
 /* A group heading outranks the field labels beneath it by size and weight. */
-.settings__legend {
-  padding: 0;
-  margin-bottom: var(--space-1);
+.settings__summary {
+  min-height: 44px;
   font-size: 1.0625rem;
   font-weight: 700;
+}
+
+.settings__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-1) 0 var(--space-4);
+  min-width: 0;
 }
 
 .field {

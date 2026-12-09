@@ -51,6 +51,22 @@ async function openMode(page, mode) {
     mode,
   );
   if (!shown) throw new Error(`"${mode}" did not open`);
+  // Settings is built on first open with most groups closed; open them all
+  // so every check covers every control. Opening a group saves the settings,
+  // which repaints the stored theme over the one under test, so that is put
+  // back and its colour transitions are let finish.
+  if (mode === 'settings') {
+    const theme = await page.evaluate(() => {
+      document.querySelectorAll('.mode--settings details').forEach((d) => { d.open = true; });
+      return document.documentElement.dataset.theme ?? null;
+    });
+    await page.waitForTimeout(50);
+    await page.evaluate((theme) => {
+      if (theme === null) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = theme;
+    }, theme);
+    await page.waitForTimeout(300);
+  }
 }
 
 /** Click the visible button with exactly this text in the open mode. */
@@ -1239,6 +1255,65 @@ try {
   }
 
   await namesPage.close();
+
+  // =========================================================================
+  // Check H: Settings as it first opens (light theme)
+  // =========================================================================
+  // Opened by keyboard with its groups as they start: focus lands on the
+  // section rather than on a control one keypress from a change, the form
+  // stays within two screens, and "Show every piece" keeps focus once it
+  // turns inert, so Escape still closes Settings.
+  console.log('\n[H] Settings on first open...');
+  const settingsPage = await openPanel(browser, server.url, 'light');
+  await settingsPage.focus('#settings-trigger');
+  await settingsPage.keyboard.press('Enter');
+  await settingsPage.waitForSelector('.mode--settings:not([hidden])', { timeout: 5000 });
+  const opened = await settingsPage.evaluate(() => {
+    const section = document.querySelector('.mode--settings');
+    return {
+      focus: document.activeElement === section ? 'section' : document.activeElement?.id || document.activeElement?.tagName,
+      height: Math.round(section.getBoundingClientRect().height),
+      viewport: window.innerHeight,
+    };
+  });
+  if (opened.focus !== 'section') {
+    findings.push({
+      id: 'focus:settings-open',
+      severity: 'violation',
+      detail: `Opening Settings puts focus on ${opened.focus}; expected the Settings section`,
+    });
+  }
+  if (opened.height > 2 * opened.viewport) {
+    findings.push({
+      id: 'layout:settings-height',
+      severity: 'violation',
+      detail: `Settings opens ${opened.height}px tall, more than twice the ${opened.viewport}px viewport`,
+    });
+  }
+  console.log(`  Settings opens on ${opened.focus}, ${opened.height}px tall in a ${opened.viewport}px viewport`);
+
+  await settingsPage.evaluate(() => {
+    document.querySelector('details[data-group="interface"]').open = true;
+  });
+  await settingsPage.focus('#set-part-source');
+  await settingsPage.keyboard.press('Space');
+  await settingsPage.focus('#set-parts-restore');
+  await settingsPage.keyboard.press('Enter');
+  await settingsPage.waitForTimeout(300);
+  const afterRestore = await settingsPage.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+  await settingsPage.keyboard.press('Escape');
+  await settingsPage.waitForTimeout(100);
+  const closedByEscape = await settingsPage.evaluate(() => document.querySelector('.mode--settings').hidden);
+  if (afterRestore !== 'set-parts-restore' || !closedByEscape) {
+    findings.push({
+      id: 'focus:settings-show-every-piece',
+      severity: 'violation',
+      detail: `After "Show every piece", focus is on ${afterRestore} and Escape ${closedByEscape ? 'closes' : 'does not close'} Settings`,
+    });
+  } else {
+    console.log('  "Show every piece" keeps focus, and Escape closes Settings');
+  }
+  await settingsPage.close();
 
   // =========================================================================
   // Load known-issues, filter, and report

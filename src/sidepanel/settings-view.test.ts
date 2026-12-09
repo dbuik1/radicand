@@ -61,7 +61,7 @@ describe('settings view', () => {
     expect(number).toBeTruthy();
     expect(range).toBeTruthy();
     expect(view.querySelector('label[for="eq-size-number"]')?.textContent).toBe('Equation size');
-    expect(number!.closest('fieldset')?.querySelector('legend')?.textContent).toBe('Appearance');
+    expect(number!.closest('details')?.querySelector('summary')?.textContent).toBe('Appearance');
 
     number!.value = '150';
     number!.dispatchEvent(new Event('change', { bubbles: true }));
@@ -71,8 +71,57 @@ describe('settings view', () => {
 
   it('is a plain form: the workspace mode supplies the heading and Close', () => {
     expect(view.tagName).toBe('DIV');
-    expect(view.querySelector('summary')).toBeNull();
+    expect(view.querySelector('h1, h2, h3, button.mode__close')).toBeNull();
     expect(view.textContent).not.toContain('Keyboard shortcuts');
+  });
+
+  it('folds the form into groups, Copy and Window open at first', () => {
+    const groups = [...view.querySelectorAll<HTMLDetailsElement>(':scope > details.settings__group')];
+    expect(groups.map((g) => g.querySelector('summary')?.textContent)).toEqual([
+      'Copy',
+      'Appearance',
+      'Speech',
+      'Typing',
+      'Window',
+      'Interface',
+    ]);
+    expect(groups.filter((g) => g.open).map((g) => g.dataset.group)).toEqual(['copy', 'window']);
+    // Each group's controls are a group named by its summary, as a
+    // fieldset's are by its legend.
+    for (const g of groups) {
+      const fields = g.querySelector('.settings__fields')!;
+      expect(fields.getAttribute('role')).toBe('group');
+      expect(fields.getAttribute('aria-labelledby')).toBe(g.querySelector('summary')!.id);
+    }
+  });
+
+  it('remembers which groups are open', async () => {
+    const speech = view.querySelector<HTMLDetailsElement>('details[data-group="speech"]')!;
+    const copy = view.querySelector<HTMLDetailsElement>('details[data-group="copy"]')!;
+    speech.open = true;
+    speech.dispatchEvent(new Event('toggle'));
+    copy.open = false;
+    copy.dispatchEvent(new Event('toggle'));
+    expect(getSettings().settingsGroupsOpen).toEqual({ speech: true, copy: false });
+
+    const again = createSettingsView();
+    const open = [...again.querySelectorAll<HTMLDetailsElement>('details[open]')].map((g) => g.dataset.group);
+    expect(open).toEqual(['speech', 'window']);
+    await updateSettings({ settingsGroupsOpen: {} });
+  });
+
+  it('leaves a native control to speak its own change', async () => {
+    const status = document.createElement('div');
+    status.id = 'sr-status';
+    document.body.appendChild(status);
+    change(selectById(view, 'set-theme'), 'dark');
+    change(selectById(view, 'set-verbosity'), 'terse');
+    const slash = view.querySelector<HTMLInputElement>('#set-slash-fraction')!;
+    slash.checked = false;
+    slash.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(status.textContent).toBe('');
+    await updateSettings({ theme: 'system', speechVerbosity: 'medium', slashFraction: true });
   });
 
   it('persists and live-applies a theme change', () => {
@@ -150,17 +199,24 @@ describe('settings view', () => {
     expect(view.querySelector<HTMLInputElement>('#set-part-copy')!.checked).toBe(true);
   });
 
-  it('offers "Show every piece" only while something is hidden', async () => {
+  it('offers "Show every piece" only while something is hidden, keeping its focus', async () => {
     const restore = view.querySelector<HTMLButtonElement>('#set-parts-restore')!;
-    expect(restore.disabled).toBe(true);
-
-    await setPart('source', false);
+    const inert = (): string | null => restore.getAttribute('aria-disabled');
+    expect(inert()).toBe('true');
     expect(restore.disabled).toBe(false);
 
+    await setPart('source', false);
+    expect(inert()).toBe('false');
+
+    restore.focus();
     restore.click();
     await Promise.resolve();
     expect(hiddenParts()).toEqual([]);
-    expect(restore.disabled).toBe(true);
+    expect(inert()).toBe('true');
+    // A disabled button would drop focus to the page, where Escape no
+    // longer closes Settings.
+    expect(restore.disabled).toBe(false);
+    expect(document.activeElement).toBe(restore);
   });
 
   it('does not offer the equation field: it is always on screen', () => {

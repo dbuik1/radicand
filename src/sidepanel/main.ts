@@ -7,7 +7,6 @@
  * scrolling body: the tabbed workspace, the collapsed source disclosure and
  * a link back to the field.
  */
-import { announce } from './a11y';
 import { createActionsBar } from './actions-bar';
 import { createEditor } from './editor';
 import { installDraft } from './draft';
@@ -173,6 +172,9 @@ async function boot(): Promise<void> {
     openSettings: (from) => {
       workspace?.open('settings', from);
       const control = document.getElementById('set-slash-fraction');
+      // The control is unreachable while its group is closed.
+      const group = control?.closest('details');
+      if (group) group.open = true;
       control?.scrollIntoView({ block: 'nearest' });
       control?.focus();
     },
@@ -180,8 +182,8 @@ async function boot(): Promise<void> {
 
   void installDraft(editor);
 
+  // The field's own focus announcement says where the user is.
   editor.focus();
-  announce('Radicand ready. Equation field focused.');
 
   // The source view sits below the workspace (collapsed unless the user's
   // persisted preference reopens it). Built a frame later so first paint

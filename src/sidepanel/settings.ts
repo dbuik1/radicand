@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   parts: { ...DEFAULT_INTERFACE_PARTS },
   defaultSurface: DEFAULT_SURFACE,
   sourceOpen: false,
+  settingsGroupsOpen: {},
   paletteCategory: 'Recent',
 };
 
@@ -136,6 +137,14 @@ function normaliseEnum<T extends string>(
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
+/** Keep only the boolean entries of a stored group open-state map. */
+function normaliseOpenGroups(value: unknown): Record<string, boolean> {
+  if (value === null || typeof value !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean'),
+  );
+}
+
 /** Coerce stored data back into a valid Settings object, tolerating gaps. */
 function normalise(raw: unknown): Settings {
   // `defaultFormat` is the pre-split legacy key; fall back to it for copy.
@@ -181,6 +190,7 @@ function normalise(raw: unknown): Settings {
     parts: normaliseInterfaceParts(r.parts),
     defaultSurface: normaliseSurface(r.defaultSurface),
     sourceOpen: typeof r.sourceOpen === 'boolean' ? r.sourceOpen : DEFAULT_SETTINGS.sourceOpen,
+    settingsGroupsOpen: normaliseOpenGroups(r.settingsGroupsOpen),
     paletteCategory:
       typeof r.paletteCategory === 'string' && r.paletteCategory.length > 0
         ? r.paletteCategory
