@@ -2203,6 +2203,19 @@ a:not(.skip-link):hover {
 }
 
 /* ---- Reduced motion ------------------------------------------------------- */
+/* Every transition and animation ends at once, the panel's own and any
+   added later, so no rule has to opt in. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ---- Wider surfaces ------------------------------------------------------- */
 /* A detached window or tab keeps the one column: the width goes to more
    keys per row and to buttons at their natural size, so nothing is

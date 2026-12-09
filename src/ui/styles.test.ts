@@ -10,4 +10,11 @@ describe('panel stylesheet', () => {
     const lines = css.split('\n').filter((line) => /font-style:\s*(italic|oblique)/.test(line));
     expect(lines).toEqual([]);
   });
+
+  it('ends every transition and animation at once under prefers-reduced-motion', () => {
+    const block = /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    expect(block).toMatch(/(^|[\s,])\*\s*,\s*\*::before\s*,\s*\*::after\s*\{/);
+    expect(block).toMatch(/transition-duration:\s*0\.001ms\s*!important/);
+    expect(block).toMatch(/animation-duration:\s*0\.001ms\s*!important/);
+  });
 });
