@@ -2,7 +2,7 @@
  * The Cases and Aligned keys of the Layout category: each inserts an editable
  * grid whose cells Tab visits in reading order, and Ctrl+Enter adds a
  * row inside it like it does in a matrix. The LaTeX here must match the keys
- * in src/sidepanel/palette.ts (palette.test.ts checks the pair).
+ * in src/sidepanel/palette-categories.ts (palette.test.ts checks the pair).
  */
 import { insertTemplate, latex, assertMatch, backspace } from '../helpers.mjs';
 

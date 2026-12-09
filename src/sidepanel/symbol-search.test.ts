@@ -41,32 +41,36 @@ describe('symbol search ranking', () => {
   it('finds symbols by colloquial description', async () => {
     const engine = (await loadSearchEngine())!;
     expect(engine).not.toBeNull();
-    expect(engine.search('open face R')[0]?.c).toBe('\\mathbb{R}');
-    expect(engine.search('for all')[0]?.c).toBe('\\forall');
-    expect(engine.search('empty set')[0]?.c).toMatch(/^\\(varnothing|emptyset)$/);
-    expect(engine.search('infinity')[0]?.c).toBe('\\infty');
+    expect(engine.search('open face R').entries[0]?.c).toBe('\\mathbb{R}');
+    expect(engine.search('for all').entries[0]?.c).toBe('\\forall');
+    expect(engine.search('empty set').entries[0]?.c).toMatch(/^\\(varnothing|emptyset)$/);
+    expect(engine.search('infinity').entries[0]?.c).toBe('\\infty');
   });
 
   it('finds structural templates by description', async () => {
     const engine = (await loadSearchEngine())!;
-    expect(engine.search('fraction')[0]?.c).toBe('\\frac{#?}{#?}');
-    const rootResults = engine.search('square root').map((entry) => entry.c);
+    expect(engine.search('fraction').entries[0]?.c).toBe('\\frac{#?}{#?}');
+    const rootResults = engine.search('square root').entries.map((entry) => entry.c);
     expect(rootResults[0]).toBe('\\sqrt{#?}');
-    expect(engine.search('piecewise').some((e) => e.c.includes('cases'))).toBe(true);
-    expect(engine.search('determinant').some((e) => e.c.includes('vmatrix'))).toBe(true);
+    expect(engine.search('piecewise').entries.some((e) => e.c.includes('cases'))).toBe(true);
+    expect(engine.search('determinant').entries.some((e) => e.c.includes('vmatrix'))).toBe(true);
   });
 
   it('finds symbols by entity-style aliases and synonyms', async () => {
     const engine = (await loadSearchEngine())!;
-    expect(engine.search('reals')[0]?.c).toBe('\\mathbb{R}');
-    expect(engine.search('planck').some((e) => e.c === '\\hbar')).toBe(true);
-    expect(engine.search('tensor product')[0]?.c).toBe('\\otimes');
+    expect(engine.search('reals').entries[0]?.c).toBe('\\mathbb{R}');
+    expect(engine.search('planck').entries.some((e) => e.c === '\\hbar')).toBe(true);
+    expect(engine.search('tensor product').entries[0]?.c).toBe('\\otimes');
+    // A symbol a key inserts outranks rarer namesakes with longer names.
+    expect(engine.search('integral').entries[0]?.u).toBe('∫');
+    // The list holds the best eight and says how many matched in all.
+    expect(engine.search('integral').total).toBeGreaterThan(8);
   });
 
   it('returns nothing for gibberish, and caps the result count', async () => {
     const engine = (await loadSearchEngine())!;
-    expect(engine.search('zzzyqqx')).toHaveLength(0);
-    expect(engine.search('a').length).toBeLessThanOrEqual(8);
+    expect(engine.search('zzzyqqx').entries).toHaveLength(0);
+    expect(engine.search('a').entries.length).toBeLessThanOrEqual(8);
   });
 });
 
@@ -80,26 +84,26 @@ describe('library entries in the search', () => {
       keywords: 'spread; dispersion',
     });
 
-    const byName = engine.search('standard deviation');
+    const byName = engine.search('standard deviation').entries;
     expect(byName[0]?.own?.id).toBe(entry.id);
     expect(byName[0]?.c).toBe(entry.body);
 
-    const byKeyword = engine.search('dispersion');
+    const byKeyword = engine.search('dispersion').entries;
     expect(byKeyword.some((hit) => hit.own?.id === entry.id)).toBe(true);
 
     // The built-ins still win the queries they should: "sigma" surfaces
     // the Greek letter above the user's entry.
-    const sigma = engine.search('sigma');
+    const sigma = engine.search('sigma').entries;
     expect(sigma.length).toBeGreaterThan(0);
     expect(sigma[0]?.own?.id).toBeUndefined();
 
     // A rename is searchable within the same synchronous notification…
     library.updateLibraryEntry(entry.id, { name: 'Population spread' });
-    expect(engine.search('population spread')[0]?.own?.id).toBe(entry.id);
+    expect(engine.search('population spread').entries[0]?.own?.id).toBe(entry.id);
 
     // …and a deletion disappears immediately.
     library.deleteLibraryEntry(entry.id);
-    expect(engine.search('population spread').some((hit) => hit.own?.id === entry.id)).toBe(
+    expect(engine.search('population spread').entries.some((hit) => hit.own?.id === entry.id)).toBe(
       false,
     );
   });
@@ -117,18 +121,18 @@ describe('custom shortcuts in the search', () => {
     });
     const bare = shortcuts.addShortcut({ trigger: 'dxq', latex: '\\,dx' });
 
-    const byName = engine.search('real numbers');
+    const byName = engine.search('real numbers').entries;
     expect(byName[0]).toMatchObject({ own: { id: named.id, trigger: 'RR' }, c: '\\mathbb{R}' });
-    expect(engine.search('reals').some((hit) => hit.own?.id === named.id)).toBe(true);
+    expect(engine.search('reals').entries.some((hit) => hit.own?.id === named.id)).toBe(true);
     // The trigger letters themselves find an unnamed shortcut.
-    expect(engine.search('dxq')[0]?.own?.id).toBe(bare.id);
+    expect(engine.search('dxq').entries[0]?.own?.id).toBe(bare.id);
 
     shortcuts.updateShortcut(bare.id, { name: 'Differential' });
-    expect(engine.search('differential')[0]?.own?.id).toBe(bare.id);
+    expect(engine.search('differential').entries[0]?.own?.id).toBe(bare.id);
 
     shortcuts.deleteShortcut(named.id);
     shortcuts.deleteShortcut(bare.id);
-    expect(engine.search('real numbers').some((hit) => hit.own !== undefined)).toBe(false);
+    expect(engine.search('real numbers').entries.some((hit) => hit.own !== undefined)).toBe(false);
   });
 });
 
@@ -281,7 +285,7 @@ describe('symbol search combobox', () => {
     await type(input, 'zzzyqqx');
     const emptyNote = document.querySelector('.symbol-search__empty') as HTMLElement;
     expect(emptyNote.hidden).toBe(false);
-    expect(emptyNote.textContent).toBe('No matching symbols – try a shorter or different word');
+    expect(emptyNote.textContent).toBe('No matching symbols – try a shorter word');
     expect(input.getAttribute('aria-expanded')).toBe('false');
   });
 

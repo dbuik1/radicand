@@ -34,9 +34,10 @@ import { spokenName } from './name-maths';
 import { getShortcuts, onShortcutsChange } from './shortcuts';
 import { fromLibrary, fromShortcut, insertUserEntry } from './triggers';
 import type { Shortcut } from './shortcuts';
+import { CATEGORIES } from './palette-categories';
 
 /** Shown and announced when a search finds nothing. */
-const NO_MATCH = 'No matching symbols – try a shorter or different word';
+const NO_MATCH = 'No matching symbols – try a shorter word';
 
 export interface SymbolEntry extends ListEntry {
   /**
@@ -49,7 +50,8 @@ export interface SymbolEntry extends ListEntry {
 }
 
 interface SearchEngine {
-  search(query: string): SymbolEntry[];
+  /** The best matches, at most MAX_RESULTS, and how many matched in all. */
+  search(query: string): { entries: SymbolEntry[]; total: number };
 }
 
 const MAX_RESULTS = 8;
@@ -90,6 +92,17 @@ const SHORTCUTS: OwnEntries<Shortcut> = {
   doc: (entry) => ({ d: `${entry.name ?? ''}; ${entry.keywords ?? ''}`, a: entry.trigger }),
   hit: (entry) => ownHit(fromShortcut(entry)),
 };
+
+/**
+ * How much a built-in entry's rank is raised: double for a symbol one of the
+ * Symbols keys inserts (the panel's measure of a common one), and a little
+ * less for each word its name runs past one. "integral" then finds ∫ before
+ * the clockwise contour integrals, whose longer names repeat the word.
+ */
+function commonness(entry: SymbolEntry, keyed: ReadonlySet<string>): number {
+  const words = displayName(entry).split(/[\s,]+/).length;
+  return (keyed.has(entry.c) ? 2 : 1) / (1 + 0.15 * (words - 1));
+}
 
 /** Built-in entries indexed per task while the search index builds. */
 const INDEX_SLICE = 64;
@@ -164,27 +177,36 @@ export function loadSearchEngine(): Promise<SearchEngine | null> {
       track(LIBRARY);
       track(SHORTCUTS);
 
+      const keyed = new Set(CATEGORIES.flatMap((category) => category.items.map((item) => item.latex)));
+      const boosts = indexEntries.map((entry) => commonness(entry, keyed));
+
       return {
-        search: (query: string): SymbolEntry[] =>
-          mini
-            .search(query, {
-              prefix: true,
-              fuzzy: 0.15,
-              boost: { d: 3 }, // colloquial names outrank formal aliases
-              // Keep typo tolerance, but never let a fuzzy match on a boosted
-              // field outrank an exact match ("reals" must find ℝ, not \Re).
-              weights: { fuzzy: 0.2, prefix: 0.75 },
-              combineWith: 'AND',
-              // A gentle nudge for the user's own entries.
-              boostDocument: (docId) => (String(docId).startsWith('s:') ? 1 : 1.4),
-            })
+        search: (query: string) => {
+          const found = mini.search(query, {
+            prefix: true,
+            fuzzy: 0.15,
+            boost: { d: 3 }, // colloquial names outrank formal aliases
+            // Keep typo tolerance, but never let a fuzzy match on a boosted
+            // field outrank an exact match ("reals" must find ℝ, not \Re).
+            weights: { fuzzy: 0.2, prefix: 0.75 },
+            combineWith: 'AND',
+            // Common built-ins first; the user's own entries rank as a key's
+            // symbol does.
+            boostDocument: (docId) => {
+              const id = String(docId);
+              return id.startsWith('s:') ? (boosts[Number(id.slice(2))] ?? 1) : 2;
+            },
+          });
+          const entries = found
             .slice(0, MAX_RESULTS)
             .map((result): SymbolEntry | undefined => {
               const id = String(result.id);
               if (id.startsWith('s:')) return indexEntries[Number(id.slice(2))];
               return hits.get(id)?.();
             })
-            .filter((entry): entry is SymbolEntry => entry !== undefined),
+            .filter((entry): entry is SymbolEntry => entry !== undefined);
+          return { entries, total: Math.max(found.length, entries.length) };
+        },
       };
     } catch (error) {
       console.error('Symbol search is unavailable:', error);
@@ -237,6 +259,15 @@ const COMBOBOX_CLASSES = {
     draw: 'quick-search__draw',
   },
 } as const;
+
+/**
+ * "3 results", or "8 of 24 results" when the list shows only the best: the
+ * line says where the list ends and that a longer query narrows it.
+ */
+function resultCount(shown: number, total: number): string {
+  if (total > shown) return `${shown} of ${total} results`;
+  return `${shown} result${shown === 1 ? '' : 's'}`;
+}
 
 /** Longer than MathLive's deferred field focus, shorter than a keypress. */
 const FIELD_REFOCUS_GRACE_MS = 150;
@@ -312,6 +343,8 @@ function createSearchCombobox(
   if (onDraw) drawInstead.addEventListener('click', onDraw);
 
   let results: SymbolEntry[] = [];
+  /** How many matched in all; the list shows the first MAX_RESULTS. */
+  let total = 0;
   let activeIndex = 0;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let announceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -402,7 +435,7 @@ function createSearchCombobox(
       option.addEventListener('mouseenter', () => setActive(index));
       listbox.appendChild(option);
     });
-    count.textContent = `${results.length} result${results.length === 1 ? '' : 's'}`;
+    count.textContent = resultCount(results.length, total);
     setListOpen(true);
     setActive(0);
   };
@@ -412,6 +445,7 @@ function createSearchCombobox(
     const generation = searchGeneration;
     if (query === '') {
       results = [];
+      total = 0;
       render();
       return;
     }
@@ -421,15 +455,13 @@ function createSearchCombobox(
     if (engine === null || generation !== searchGeneration || input.value.trim() !== query) {
       return;
     }
-    results = engine.search(query);
+    ({ entries: results, total } = engine.search(query));
     render();
     clearTimeout(announceTimer);
     announceTimer = setTimeout(() => {
       if (input.value.trim() !== query) return;
       announce(
-        results.length === 0
-          ? NO_MATCH
-          : `${results.length} result${results.length === 1 ? '' : 's'}`,
+        results.length === 0 ? NO_MATCH : resultCount(results.length, total),
       );
     }, 400);
   };

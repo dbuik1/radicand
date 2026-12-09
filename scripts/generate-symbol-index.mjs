@@ -450,8 +450,20 @@ const DISPLAY_NAME_OVERRIDES = new Map([
   ['\\varnothing', 'empty set, slashed zero'],
   ['\\circeq', 'ring equals'],
   ['\\veebar', 'exclusive or'],
-  ['\\varointclockwise', 'contour integral, clockwise'],
-  ['\\ointctrclockwise', 'contour integral, anticlockwise'],
+  ['\\varointclockwise', 'clockwise contour integral'],
+  ['\\ointctrclockwise', 'anticlockwise contour integral'],
+  // The bare large operators: the templates with limits own the plain
+  // names ("integral", "sum"), and "operator" says nothing to a listener.
+  ['\\int', 'integral sign'],
+  ['\\iint', 'double integral sign'],
+  ['\\iiint', 'triple integral sign'],
+  ['\\oint', 'contour integral sign'],
+  ['\\oiint', 'double contour integral'],
+  ['\\oiiint', 'triple contour integral'],
+  ['\\sum', 'summation sign'],
+  ['\\prod', 'product sign'],
+  ['\\coprod', 'coproduct sign'],
+  ['\\hslash', 'planck constant over two pi, slashed'],
   ['\\oint_{#?}^{#?}', 'contour integral with limits'],
   ['\\backsimeq', 'reverse similar or equal'],
   ['\\eqsim', 'equals or similar'],
@@ -519,6 +531,9 @@ const DISPLAY_NAME_OVERRIDES = new Map([
   ['\\ntrianglerighteq', 'does not contain as normal subgroup or equal'],
   ['\\mathbb{\\Sigma}', 'double-struck sum'],
 ]);
+// Names are shown as written, so an apostrophe is the typographic one.
+for (const entry of entries) entry.d = entry.d.replaceAll("'", '’');
+
 let overridden = 0;
 for (const entry of entries) {
   const override = DISPLAY_NAME_OVERRIDES.get(entry.c);

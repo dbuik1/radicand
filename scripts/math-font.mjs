@@ -1,7 +1,7 @@
 /**
  * The maths face the panel bundles is a subset of STIX Two Math holding only
  * the characters the panel draws in it: the symbol keys and Recent row
- * (palette.ts, recent.ts), the symbol search (symbol-index.json) and the
+ * (palette-categories.ts, recent.ts), the symbol search (symbol-index.json) and the
  * Draw tab's candidates (draw-prototypes.json). The equation field and
  * every rendered preview use MathLive's own fonts.
  *
@@ -49,11 +49,12 @@ function glyphChanges() {
  */
 const SOURCES = [
   {
-    // Symbol keys and the Recent row, drawn by the palette grid.
+    // Symbol keys (palette-categories.ts) and the Recent row, drawn by the
+    // palette grid.
     drawnBy: 'src/sidepanel/palette.ts',
     text: () => {
       const text = [];
-      for (const file of ['src/sidepanel/palette.ts', 'src/sidepanel/recent.ts']) {
+      for (const file of ['src/sidepanel/palette-categories.ts', 'src/sidepanel/recent.ts']) {
         for (const match of read(file).matchAll(/glyph: '((?:[^'\\]|\\.)*)'/g)) {
           text.push(match[1].replace(/\\\\/g, '\\'));
         }
