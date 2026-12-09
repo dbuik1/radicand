@@ -252,7 +252,7 @@ function buildVoiceField(): HTMLElement {
   const hint = document.createElement('span');
   hint.id = 'set-voice-hint';
   hint.className = 'field__hint';
-  hint.textContent = "Add one in your system's speech settings";
+  hint.textContent = "Add one in your system’s speech settings";
   hint.hidden = true;
 
   let listLoaded = false;

@@ -73,7 +73,7 @@ describe('voice and speaking rate settings', () => {
     document.body.appendChild(view);
     const hint = view.querySelector<HTMLElement>('#set-voice-hint')!;
     await vi.waitFor(() => expect(hint.hidden).toBe(false));
-    expect(hint.textContent).toBe("Add one in your system's speech settings");
+    expect(hint.textContent).toBe("Add one in your system’s speech settings");
     expect(optionTexts()).toEqual(['No voice installed']);
     expect(voiceSelect().getAttribute('aria-describedby')).toBe('set-voice-hint');
     announceVoices([voice('Daniel', 'en-GB')]);
