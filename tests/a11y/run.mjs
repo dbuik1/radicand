@@ -137,6 +137,14 @@ try {
     const page = await openPanel(browser, server.url, theme);
     const axePath = path.resolve(ROOT, 'node_modules/axe-core/axe.min.js');
     await page.addScriptTag({ path: axePath });
+    // axe-core's role table still gives `math` presentational children, so
+    // it reports the equation field (role math, the panel's only one) as
+    // nesting MathLive's focusable textbox. WAI-ARIA 1.2 says children of
+    // `math` are not presentational (w3c/aria#425), and check G fails if
+    // Chrome stops exposing the textbox inside the field.
+    await page.evaluate(() =>
+      axe.configure({ standards: { ariaRoles: { math: { childrenPresentational: false } } } }),
+    );
 
     // Each scan is labelled with the mode on screen, and the label is part of
     // every finding id: the same rule on the same selector in a different
@@ -245,7 +253,7 @@ try {
       findings.push({
         id: `axe-incomplete:${theme}:${item.id}:${target}`,
         severity: 'warning',
-        detail: `${item.id} needs manual review (${target}): ${item.help}`,
+        detail: `${item.id} needs manual review (${target}): ${item.nodes[0]?.any[0]?.message ?? item.help}`,
       });
     }
     await page.close();
@@ -1253,9 +1261,8 @@ try {
   }
 
   // The field as Chrome exposes it: `math` named "Equation", with MathLive's
-  // focusable textbox exposed inside it. The allow-listed nested-interactive
-  // entries are safe only while Chrome keeps that textbox in the tree, since
-  // axe-core still treats `math` children as presentational.
+  // focusable textbox exposed inside it. Check A's axe override for `math`
+  // children is safe only while Chrome keeps that textbox in the tree.
   const cdp = await namesPage.context().newCDPSession(namesPage);
   const { root } = await cdp.send('DOM.getDocument');
   const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'math-field' });

@@ -149,8 +149,8 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
   mf.setAttribute('aria-label', 'Equation');
   // `math` names the field as a mathematical expression; WAI-ARIA 1.2 keeps
   // its children exposed, so MathLive's focusable textbox stays reachable
-  // inside it. axe-core still reports nested-interactive here (see
-  // tests/a11y/known-issues.json).
+  // inside it. axe-core's role table still says otherwise, so the a11y run
+  // corrects it before scanning.
   mf.setAttribute('role', 'math');
 
   // Keep the in-extension experience focused and accessible: MathLive's

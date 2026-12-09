@@ -1,12 +1,14 @@
-# Accessibility audit – baseline (1 October 2026)
+# Accessibility audit – baseline (9 December 2026)
 
 Produced by `npm run test:a11y` (Playwright driving the real side-panel build in
 headless Chromium; axe-core restricted to WCAG 2.0/2.1/2.2 A+AA tags, plus
 custom keyboard / focus / target-size / reflow / live-region / naming checks).
-Themes audited: **light, dark, high-contrast**.
+Themes audited: **light, dark, high-contrast**, plus emulated forced colours
+(Windows High Contrast) for focus visibility and the equation field's frame.
 
-Latest run (30 November 2026): 30 violations (30 known, 0 new), 0 stale known
-issues, 24 warnings (axe-incomplete). Every check in sections B–G passed.
+Latest run (9 December 2026): 0 violations, 0 known issues, 0 stale known
+issues, 27 warnings (axe-incomplete, 9 per theme). Every check in sections
+B–G passed.
 
 Scan inventory: each theme is axe-scanned in ten states – `symbols`, `finder`
 (the `\` finder open), `drawing`, `my-library`, `settings`,
@@ -30,80 +32,51 @@ escape step) and names and headings.
 
 | Check | Result |
 | --- | --- |
-| axe WCAG A/AA – app-owned DOM | **0 violations** in all three themes |
-| Keyboard tab order | The audited walk covers the default state: Settings, the math field, the actions toolbar (one stop, on the main copy button; arrow keys reach the other copy button and Read aloud), "Skip symbols", the tab bar (one stop; arrow keys choose a tab), the symbol search, the category tabs and the symbol grid; plus the source disclosure's "Show as" select and textarea (open during the walk), "Back to equation" as the last stop, and one headless-walk artefact stop on `<body>`. "Skip symbols" lands on the source and "Back to equation" on the field; the Draw, Library and Shortcuts tabs, Settings and the keyboard shortcut list are opened in turn by the audits; no traps; no positive tabindex |
-| Focus visibility (SC 2.4.7) | Visible indicator on every Tab stop in light, dark and high-contrast |
-| Target size (SC 2.5.8, 24×24) | All interactive targets pass, including palette buttons, matrix-picker cells and every mode's controls measured while that mode is open |
-| Reflow (SC 1.4.10) | No page-level horizontal scroll at 320 px, with the `\` finder open as well as closed |
-| Live regions (SC 4.1.3) | `#sr-status` / `#sr-alert` present at boot; palette insertion announced ("Inserted Fraction"). The `\` finder speaks its own highlight and insertion – focus stays in MathLive's shadow root, so `aria-activedescendant` cannot reach its options |
-| Names & headings | Every interactive element has an accessible name; heading order h1 → h2 |
+| axe WCAG A/AA | **0 violations** in all three themes, MathLive's DOM included |
+| Keyboard tab order | The walk from Settings is Settings, the equation field, the actions toolbar (one stop, on the main copy button; arrow keys reach the other copy button and Read aloud), "Skip symbols", the tab bar (one stop; arrow keys choose a tab), the symbol search and the first category tab; then the source disclosure's "Show as" select and textarea, with "Back to equation" as the last stop – 13 stops in one cycle, one of them the headless walk's stop on `<body>`. "Skip symbols" lands on the source and "Back to equation" on the field. Drawing reaches "Search instead" in one Tab, and the surface's description names Ctrl+/. No traps, no positive tabindex |
+| Focus visibility (SC 2.4.7) | Every Tab stop shows an indicator that differs from its resting style in light, dark, high-contrast and forced colours. In forced colours the equation field is framed by a 1px CanvasText outline at rest, and focus draws a 3px Highlight outline with the radical sign in Highlight |
+| Target size (SC 2.5.8 and PRODUCT.md) | Every target meets its tier: main buttons, symbol keys and text fields 44 px; tabs, slim buttons, summaries and compact selects 36 px; everything else at least 24 px. Measured with each palette tab, the matrix picker and every mode open in turn |
+| Reflow (SC 1.4.10) | No horizontal scroll at 320 px, with the `\` finder open as well as closed, and in seven modes across five font sizes |
+| Live regions (SC 4.1.3) | `#sr-status` and `#sr-alert` present at boot; palette insertion announced ("Inserted Fraction"); the Copy button and Alt+C both show "Copied as MathML" on screen; the Library filter announces its match count ("1 of 20 formulae"); the Library and Shortcuts tabs keep keyboard focus through every step of their flows |
+| Names & headings | Every interactive element has an accessible name; the field is exposed as math "Equation" holding textbox "Equation"; heading order h1 → h2 |
 
-## Open findings (tracked in known-issues.json)
+## The equation field's role
 
-The single remaining violation is an axe false positive on the field's
-`role="math"`. It is reported once per scan, and each theme is scanned once
-per workspace mode plus once with the `\` finder open, so one underlying
-issue accounts for every entry in the run. Each known-issue id names the scan
-it was seen in (`axe-mathlive:<theme>:<scan>:<rule>:<selector>`), so the same
-rule reported in a new mode is a new finding; an entry the run no longer
-reports is listed as stale and fails the run until it is removed.
+The field carries `role="math"`. axe-core 4.12.1 still marks `math` as
+having presentational children, so without correction it reports
+`nested-interactive` on `#equation-editor` in every scan, because the field
+holds MathLive's focusable textbox. WAI-ARIA removed that property from
+`math` (w3c/aria#425); ARIA 1.2 lists "Children Presentational: False".
+Check A therefore calls `axe.configure` once per page to set
+`childrenPresentational: false` for `math`, the panel's only element with
+that role, and `known-issues.json` is empty. Check G fails if Chrome stops
+exposing the textbox inside the field, which is the condition the override
+relies on.
 
-1. **`nested-interactive` on `#equation-editor`** – axe-core (4.12.1) still
-   marks `math` as having presentational children, so it flags the field for
-   holding MathLive's focusable textbox. WAI-ARIA removed that property from
-   `math` (w3c/aria#425); ARIA 1.2 lists "Children Presentational: False".
-   Chrome exposes the textbox inside the field, and check G fails if it stops
-   doing so. The role is the panel's own attribute, not MathLive's: MathLive
-   0.110 also gives the field `math` through ElementInternals, which axe does
-   not read, and 0.111.0 switched that default to `group`. Whether `math` or
-   `group` reads better is for a screen-reader listen to decide, not axe.
+The role is the panel's own attribute, not MathLive's: MathLive 0.110 also
+gives the field `math` through ElementInternals, which axe does not read,
+and 0.111.0 switched that default to `group`. Whether `math` or `group`
+reads better is for a screen-reader listen to decide, not axe.
 
-## Recently fixed
-
-1. **`aria-input-field-name` on `.ML__keyboard-sink`** (FIXED) – MathLive's hidden
-   keyboard-capture element lacked an accessible name. Solution: set an
-   `aria-label` on the sink after mount from `createEditor`, with polling to
-   ensure the label persists through MathLive's initialisation cycle.
+An entry added to `known-issues.json` names the scan it was seen in
+(`axe-mathlive:<theme>:<scan>:<rule>:<selector>`), so the same rule reported
+in a new mode is a new finding; an entry the run no longer reports is listed
+as stale and fails the run until it is removed.
 
 ## Manual-review notes (warnings, not violations)
 
-- The measurements in this note were taken on the Style menu, which has
-  gone: text styles are now keys in the Styles category of the Symbols tab,
-  drawn like every other symbol key. The note is kept as the record of the
-  earlier check and has not been repeated on the keys.
-- Style menu "Blackboard bold" item (ℝ glyph) – manual contrast check, replacing
-  the earlier axe-incomplete note (axe no longer reports this item as
-  incomplete). There is no separate Blackboard theme: the item is the
-  `mathbb` entry of the Style ▾ menu and is checked in each of the three
-  themes. Measured from computed styles in the built panel (headless
-  Chromium; focus reached with the keyboard so `:focus-visible` applies).
-  The glyph and label share one colour. Text needs 4.5:1; the 2px focus ring
-  needs 3:1 against the item fill it sits on.
+The 27 warnings are all axe `color-contrast` results it could not decide,
+9 per theme. axe reports the first node of each, so the targets vary a
+little between runs:
 
-  | Theme | State | Foreground | Background | Text ratio | Focus ring ratio |
-  | --- | --- | --- | --- | --- | --- |
-  | Light | off | #1a1c1e | #ffffff | 17.09 | – |
-  | Light | on (checked) | #1a1c1e | #ffffff | 17.09 | – |
-  | Light | hover | #1a1c1e | #f4f5f7 | 15.67 | – |
-  | Light | focus | #1a1c1e | #f4f5f7 | 15.67 | 6.11 (#0b5cad) |
-  | Dark | off | #f1f3f5 | #15171a | 16.14 | – |
-  | Dark | on (checked) | #f1f3f5 | #15171a | 16.14 | – |
-  | Dark | hover | #f1f3f5 | #262a2f | 12.98 | – |
-  | Dark | focus | #f1f3f5 | #1f2226 | 14.36 | 7.15 (#6fb1ff) |
-  | High contrast | off | #ffffff | #000000 | 21.00 | – |
-  | High contrast | on (checked) | #ffffff | #000000 | 21.00 | – |
-  | High contrast | hover | #ffffff | #000000 | 21.00 | – |
-  | High contrast | focus | #ffffff | #000000 | 21.00 | 14.88 (#ffd60a) |
+| Target | Scans (all themes) | Why axe could not decide |
+| --- | --- | --- |
+| `.source > summary` ("LaTeX source") | 6 | Background partly covered by another element |
+| `label[for="set-command-delay"]` (Settings) | 3 | Background partly covered by another element |
+| `.shortcut-list__desc` (keyboard shortcut list) | 3 | Background partly covered by another element |
+| Atoms in `#equation-editor` | 3 | Background set by a pseudo-element (the radical sign) |
+| Symbol, Draw and finder glyphs (`.symbol-list__glyph`, `.draw-find__glyph`, MathLive `.ML__delim-size1` and `.ML__cmr`) | 12 | Content is only non-text characters; these glyphs are `aria-hidden` beside their names |
 
-  Verdict: every state passes in all three themes; no colour token changed.
-  The checked state is distinguished by the ✓ in the item's check column and
-  `aria-checked`, not by colour; in high contrast the hover state has no fill
-  change by design (it is not a contrast failure).
-- Remaining `axe-incomplete` warnings (20 per theme) are the Style trigger's
-  decorative chevron (`color-contrast`) and `aria-valid-attr-value` on
-  `#style-trigger`, repeated across scans; both need manual review rather than
-  being failures.
-- Real screen-reader behaviour (NVDA/JAWS/VoiceOver reading of the maths
-  content itself) cannot be automated here; the checks above cover the
-  programmatic API surface (names, roles, live regions) that screen readers
-  consume.
+Real screen-reader behaviour (NVDA, JAWS and VoiceOver reading the maths
+itself) cannot be automated here; the checks above cover the programmatic
+surface (names, roles, live regions) that screen readers consume.
