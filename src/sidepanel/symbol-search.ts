@@ -50,11 +50,16 @@ export interface SymbolEntry extends ListEntry {
 }
 
 interface SearchEngine {
-  /** The best matches, at most MAX_RESULTS, and how many matched in all. */
+  /**
+   * The best matches – all of them up to SHOW_ALL_UP_TO, otherwise the
+   * first MAX_RESULTS – and how many matched in all.
+   */
   search(query: string): { entries: SymbolEntry[]; total: number };
 }
 
 const MAX_RESULTS = 8;
+/** Up to this many matches all show: paging away one or two rows saves nothing. */
+const SHOW_ALL_UP_TO = 10;
 const SEARCH_DEBOUNCE_MS = 150;
 
 /** How a MiniSearch document is built from one of the user's own entries. */
@@ -213,14 +218,15 @@ export function loadSearchEngine(): Promise<SearchEngine | null> {
               if (commands.has(looks)) continue;
               commands.add(looks);
               total++;
-              if (entries.length < MAX_RESULTS) entries.push(entry);
+              if (entries.length < SHOW_ALL_UP_TO) entries.push(entry);
             } else {
               total++;
-              if (entries.length >= MAX_RESULTS) continue;
+              if (entries.length >= SHOW_ALL_UP_TO) continue;
               const entry = hits.get(id)?.();
               if (entry !== undefined) entries.push(entry);
             }
           }
+          if (total > SHOW_ALL_UP_TO) entries.length = Math.min(entries.length, MAX_RESULTS);
           return { entries, total: Math.max(total, entries.length) };
         },
       };
@@ -361,7 +367,7 @@ function createSearchCombobox(
   if (onDraw) drawInstead.addEventListener('click', onDraw);
 
   let results: SymbolEntry[] = [];
-  /** How many matched in all; the list shows the first MAX_RESULTS. */
+  /** How many matched in all; the list shows every match up to ten, else the best eight. */
   let total = 0;
   let activeIndex = 0;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -439,7 +445,7 @@ function createSearchCombobox(
     setEmpty(false);
     results.forEach((entry, index) => {
       // The user's own hit has no single glyph: render the saved LaTeX
-      // itself. At most MAX_RESULTS rows, so eager rendering is fine here.
+      // itself. At most SHOW_ALL_UP_TO rows, so eager rendering is fine here.
       const { own } = entry;
       const option = createOption({
         id: optionId(index),

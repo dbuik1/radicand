@@ -1192,7 +1192,7 @@ details[open] > .disclosure__summary::before {
 
 /* The Symbols search's results are part of the page: they flow with it,
    one hairline between rows, rather than a framed box scrolling inside a
-   scrolling page. Eight at most, so the list always ends in view of its
+   scrolling page. Ten at most, so the list always ends in view of its
    count. */
 .symbol-search__list {
   max-height: none;
@@ -1261,22 +1261,24 @@ details[open] > .disclosure__summary::before {
 }
 
 .symbol-list__glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
   min-width: 28px;
-  text-align: center;
+  min-height: 28px;
   font-family: var(--font-math);
-  font-size: 1.125rem;
+  font-size: 1.25rem;
+  line-height: 1;
 }
 
-/* One line per row. The command is shown whole, since a command cut
-   mid-word types as a different one; the name takes the room left and is
-   the part that ends in an ellipsis, its whole text being the option's
-   accessible name. */
+/* The name is what tells two rows apart, so it is never cut: it wraps to
+   a second line instead. A command too long to share the row ends in an
+   ellipsis; it is decorative, the name being the option's accessible
+   name. */
 .symbol-list__name {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 /* A `\` finder row for a command the symbol index does not describe: the
@@ -1289,7 +1291,10 @@ details[open] > .disclosure__summary::before {
 
 .symbol-list__cmd {
   flex: none;
+  max-width: 45%;
   margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: right;
   white-space: nowrap;
   font-family: var(--font-mono);
@@ -1377,14 +1382,14 @@ details[open] > .disclosure__summary::before {
    the results, so nothing under it shows through or peeks past its edge. */
 .quick-search-anchor {
   position: relative;
-  z-index: 4;
+  z-index: 5;
   flex: none;
   height: 0;
 }
 
-/* What the open search covers is set back behind a veil in the page's
-   colour, so a control half under its edge reads as out of play rather
-   than cut. A click on the veil leaves the search, which closes it. */
+/* What the open search covers is hidden behind a veil in the page's own
+   colour, so no control half under its edge pokes out below it. A click
+   on the veil leaves the search, which closes it. */
 .quick-search-anchor:has(> .quick-search:not([hidden]))::before {
   content: '';
   position: absolute;
@@ -1392,7 +1397,7 @@ details[open] > .disclosure__summary::before {
   left: 0;
   right: 0;
   height: 100vh;
-  background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+  background: var(--color-bg);
 }
 
 .quick-search {
@@ -1427,7 +1432,7 @@ details[open] > .disclosure__summary::before {
 .quick-search__list {
   /* The list scrolls inside the surface before the surface outgrows a
      short window. */
-  max-height: min(296px, 40vh);
+  max-height: min(400px, 45vh);
   padding: 0;
   background: transparent;
   border: none;
