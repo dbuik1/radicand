@@ -516,7 +516,10 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
       focusedCol = selectedCol;
       const cellIndex = Math.min(selectedRow - 1, cells.length - 1);
       const colIndex = Math.min(selectedCol - 1, cells[0]!.length - 1);
-      cells[cellIndex]![colIndex]!.focus();
+      cells[cellIndex]![colIndex]!.focus({ preventScroll: true });
+      // The whole picker comes into view, Insert matrix included, by the
+      // least scroll; the field above the scroller never moves.
+      popover.scrollIntoView?.({ block: 'nearest' });
     }
   });
 
