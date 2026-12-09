@@ -820,7 +820,7 @@ try {
   }
   await targetPage.evaluate(() => document.activeElement?.blur());
   // Open the Draw tab, draw a ∀ so the candidate rows (and the now-enabled
-  // Undo/Clear) are measured; Search instead is measured with them.
+  // Undo stroke and Clear drawing) are measured; Search instead is measured with them.
   await openMode(targetPage, 'drawing');
   await drawForAll(targetPage);
   await targetPage.waitForSelector('.draw-find__option', { timeout: 10000 });

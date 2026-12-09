@@ -1315,12 +1315,23 @@ details[open] > .disclosure__summary::before {
 
 /* A calm, solid sheet in the field's own colour: a hairline in the divider
    colour frames it, quieter than the equation field's accent outline, and
-   the caption inside says what it is for. */
+   the caption inside says what it is for. A dashed baseline two thirds of
+   the way down, inset from the edges, gives a symbol somewhere to sit, so
+   a sketch lands at a size and place the recogniser reads well; it is
+   dashed so it is never mistaken for ink. */
 .draw-find__surface {
   --draw-ink-width: 3.5px;
   position: relative;
   height: 172px;
-  background: var(--color-field);
+  background-color: var(--color-field);
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--draw-guide, var(--color-divider)) 0 6px,
+    transparent 6px 12px
+  );
+  background-size: calc(100% - 48px) 1px;
+  background-position: center 68%;
+  background-repeat: no-repeat;
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-field);
   color: var(--color-text); /* read by the canvas as the ink colour */
@@ -1330,6 +1341,9 @@ details[open] > .disclosure__summary::before {
 
 :root[data-theme='high-contrast'] .draw-find__surface {
   --draw-ink-width: 4px;
+  /* Every line here is white; the guide steps back to grey so the ink
+     stays the brightest thing on the sheet. */
+  --draw-guide: color-mix(in srgb, var(--color-text) 45%, var(--color-bg));
   border: 2px solid var(--color-border);
 }
 
@@ -1365,9 +1379,9 @@ details[open] > .disclosure__summary::before {
   gap: var(--space-2);
 }
 
-/* The route to the text search sits at the right of the ink controls. */
+/* The route to the text search ends the region, at its natural width. */
 .draw-find__search-instead {
-  margin-left: auto;
+  align-self: flex-start;
 }
 
 /* The status line sits under the controls. With nothing to say, or while

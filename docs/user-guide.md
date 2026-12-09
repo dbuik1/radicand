@@ -118,7 +118,7 @@ the four tabs, the search box, the categories and the symbol grid.
 finger, using as many strokes as you like. The best matches update after
 every stroke, as a row of tiles under the drawing with the chosen one's
 name beneath; choose one with the arrow keys and **Enter**, or click it. *Undo stroke*
-and *Clear* start again. Recognition compares your strokes with real
+takes back the last stroke and *Clear drawing* starts again. Recognition compares your strokes with real
 handwriting samples and needs no connection. Every symbol you can draw is
 also findable by the search, which is the keyboard route to the same
 symbols.

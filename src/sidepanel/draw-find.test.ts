@@ -234,7 +234,7 @@ describe('draw-to-find', () => {
     const searchInstead = region.querySelector<HTMLButtonElement>('.draw-find__search-instead')!;
     expect(searchInstead.hidden).toBe(false);
     expect(searchInstead.disabled).toBe(false);
-    expect(searchInstead.closest('.draw-find__controls')).not.toBeNull();
+    expect(region.lastElementChild).toBe(searchInstead);
     expect(searchInstead.textContent).toMatch(/^Search instead/);
     expect(searchInstead.title).toMatch(/Ctrl\+\/|Cmd\+\//);
     expect(surface.getAttribute('aria-label')).toBe('Draw a symbol');
@@ -247,7 +247,7 @@ describe('draw-to-find', () => {
     expect(description).toMatch(/Search instead ?(Ctrl\+\/|Cmd\+\/)/);
   });
 
-  it('Undo stroke steps back; Clear returns to the empty state', async () => {
+  it('Undo stroke steps back; Clear drawing returns to the empty state', async () => {
     const { load, recognise } = fakeRecogniser(recognition([FOR_ALL], { confident: true }));
     const { toggle, surface, status, listbox } = mount(load);
     toggle.click();
