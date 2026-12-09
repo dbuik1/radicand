@@ -181,7 +181,7 @@ try {
 
     // Then the Library tab, Settings and the keyboard shortcut list.
     for (const [mode, scanLabel] of [
-      ['library', 'my-library'],
+      ['library', 'library'],
       ['settings', 'settings'],
       ['shortcuts', 'keyboard-shortcuts'],
     ]) {

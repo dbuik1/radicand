@@ -101,7 +101,7 @@ describe('custom shortcuts view', () => {
     expect(document.activeElement).toBe(buttonNamed('Add shortcut'));
   });
 
-  it('adds the common set, leaving out a My library trigger, and takes it back', async () => {
+  it('adds the common set, leaving out triggers that Library formulae use, and takes it back', async () => {
     const { panel, root, buttonNamed, library, common, shortcuts, rows } = await mount();
     library.addLibraryEntry({ name: 'Differential', body: '\\mathrm{d}x', trigger: 'dx' });
     buttonNamed('Add common shortcuts').click();
@@ -312,7 +312,7 @@ describe('custom shortcuts view', () => {
       radio.dispatchEvent(new Event('change', { bubbles: true }));
     };
 
-    it('never renames a kept copy onto a My library trigger', async () => {
+    it('never renames a kept copy onto a trigger a Library formula uses', async () => {
       const { root, shortcuts, library, submit } = await mount();
       library.addLibraryEntry({ name: 'Nine', body: '9', trigger: 'zzb' });
       shortcuts.addShortcut({ trigger: 'zz', latex: '1' });

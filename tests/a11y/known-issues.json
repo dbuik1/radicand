@@ -12,7 +12,7 @@
     "reason": "Same axe false positive as the light-theme symbols entry – the field is on screen in every mode, so it is flagged once per theme and scan."
   },
   {
-    "id": "axe-mathlive:light:my-library:nested-interactive:#equation-editor",
+    "id": "axe-mathlive:light:library:nested-interactive:#equation-editor",
     "reason": "Same axe false positive as the light-theme symbols entry – the field is on screen in every mode, so it is flagged once per theme and scan."
   },
   {
@@ -36,7 +36,7 @@
     "reason": "Same axe false positive as the light-theme symbols entry – the field is on screen in every mode, so it is flagged once per theme and scan."
   },
   {
-    "id": "axe-mathlive:dark:my-library:nested-interactive:#equation-editor",
+    "id": "axe-mathlive:dark:library:nested-interactive:#equation-editor",
     "reason": "Same axe false positive as the light-theme symbols entry – the field is on screen in every mode, so it is flagged once per theme and scan."
   },
   {
@@ -60,7 +60,7 @@
     "reason": "Same axe false positive as the light-theme symbols entry – the field is on screen in every mode, so it is flagged once per theme and scan."
   },
   {
-    "id": "axe-mathlive:high-contrast:my-library:nested-interactive:#equation-editor",
+    "id": "axe-mathlive:high-contrast:library:nested-interactive:#equation-editor",
     "reason": "Same axe false positive as the light-theme symbols entry – the field is on screen in every mode, so it is flagged once per theme and scan."
   },
   {

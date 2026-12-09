@@ -9,7 +9,7 @@ Latest run (30 November 2026): 30 violations (30 known, 0 new), 0 stale known
 issues, 24 warnings (axe-incomplete). Every check in sections B–G passed.
 
 Scan inventory: each theme is axe-scanned in ten states – `symbols`, `finder`
-(the `\` finder open), `drawing`, `my-library`, `settings`,
+(the `\` finder open), `drawing`, `library`, `settings`,
 `keyboard-shortcuts`, and the four custom-shortcuts states
 `custom-shortcuts-empty`, `custom-shortcuts-list`, `custom-shortcuts-form`
 and `custom-shortcuts-import` – so 30 scans in all. The other checks are the
