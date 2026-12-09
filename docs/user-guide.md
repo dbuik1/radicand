@@ -162,8 +162,8 @@ Two buttons sit just under the equation, one for each format:
 - **Copy LaTeX** pastes as source text, for Overleaf, Markdown, Moodle,
   forums and anywhere else that reads LaTeX.
 
-The line under the buttons confirms what was copied. The first, filled
-button is the main format. **Alt+C** (**Option+C** on a Mac) is the quick
+The line under the buttons confirms what was copied – *Copied as LaTeX.
+Paste into your document.* The first, filled button is the main format. **Alt+C** (**Option+C** on a Mac) is the quick
 copy: it copies in that format from anywhere in the panel. Settings › Copy › *Main copy format* chooses
 which of the two that is, and the choice is remembered. *Tidy brackets in
 copied LaTeX*, in the same group, removes the extra braces MathLive

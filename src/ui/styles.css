@@ -555,6 +555,10 @@ body {
     center / contain no-repeat;
 }
 
+.actions-bar__status-lead {
+  font-weight: 700;
+}
+
 .actions-bar__status--error {
   color: var(--color-danger);
   font-weight: 600;
