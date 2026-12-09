@@ -1759,8 +1759,8 @@ details[open] > .disclosure__summary::before {
   }
 }
 
-/* Quiet text until selected, then a tinted pill in bold: shape and weight
-   carry the state, not colour alone (SC 1.4.1). */
+/* Quiet text until selected, then ink in bold over a 2px rule: weight and
+   the rule carry the state, not colour alone (SC 1.4.1). No tinted fill. */
 .palette__tab {
   min-width: 0;
   min-height: 36px;
@@ -1795,8 +1795,10 @@ details[open] > .disclosure__summary::before {
 
 .palette__tab[aria-selected='true'] {
   font-weight: 600;
-  color: var(--color-tint-text);
-  background: var(--color-accent-tint);
+  color: var(--color-text);
+  background: none;
+  text-decoration: underline 2px;
+  text-underline-offset: 6px;
 }
 
 
@@ -3878,7 +3880,6 @@ a:not(.skip-link, .shortcut-list__link):hover {
   .radical:focus-within::after {
     border-color: Highlight;
   }
-  .palette__tab[aria-selected='true'],
   .style-keys__key[aria-pressed='true'],
   .btn.matrix-picker__trigger[aria-expanded='true'] {
     background: Highlight;
