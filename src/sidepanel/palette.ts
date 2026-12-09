@@ -115,8 +115,9 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   popover.setAttribute('aria-labelledby', 'matrix-picker-heading');
   popover.hidden = true;
 
-  // The group's name for assistive tech; on screen the live size caption
-  // heads the picker, and a visible heading would say the same thing.
+  // The group's name for assistive tech; on screen the Rows and Columns
+  // fields and the Insert button's label say the size, so a visible heading
+  // would only repeat them.
   const heading = document.createElement('div');
   heading.className = 'visually-hidden';
   heading.id = 'matrix-picker-heading';
@@ -148,10 +149,12 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
     cells.push(row);
   }
 
-  const status = document.createElement('div');
-  status.className = 'matrix-picker__status';
-  status.setAttribute('aria-hidden', 'true');
-  status.textContent = '2 rows × 2 columns';
+  // Insert names the size it will insert, written as the preset keys write
+  // theirs, so the picker needs no caption.
+  const insertBtn = document.createElement('button');
+  insertBtn.type = 'button';
+  insertBtn.className = 'btn btn--primary';
+  insertBtn.textContent = 'Insert 2×2 matrix';
 
   // Selection state: which cell is selected (user chose it)
   let selectedRow = 2;
@@ -160,11 +163,8 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   let focusedRow = 1;
   let focusedCol = 1;
 
-  const plural = (n: number, unit: string): string =>
-    `${n} ${unit}${n === 1 ? '' : 's'}`;
-
   const updateDisplay = (): void => {
-    status.textContent = `${plural(selectedRow, 'row')} × ${plural(selectedCol, 'column')}`;
+    insertBtn.textContent = `Insert ${selectedRow}×${selectedCol} matrix`;
     cells.forEach((row, ri) => {
       row.forEach((cell, ci) => {
         const r = ri + 1;
@@ -288,8 +288,8 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
 
   wireGridNavigation(cells);
 
-  // Manual entry path, beside the grid: the size caption, the two inputs
-  // with labels above them, and Insert under them.
+  // Manual entry path, beside the grid: the two inputs with labels above
+  // them, and Insert under them.
   const manual = document.createElement('div');
   manual.className = 'matrix-picker__manual';
   const inputs = document.createElement('div');
@@ -346,10 +346,6 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   rowsInput.addEventListener('change', () => updateFromInputs(true));
   colsInput.addEventListener('change', () => updateFromInputs(true));
 
-  const insertBtn = document.createElement('button');
-  insertBtn.type = 'button';
-  insertBtn.className = 'btn btn--primary';
-  insertBtn.textContent = 'Insert matrix';
   insertBtn.addEventListener('click', () => {
     editor.insert(matrixLatex(selectedRow, selectedCol));
     announce(`Inserted ${selectedRow} by ${selectedCol} matrix`);
@@ -358,7 +354,7 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   });
 
   inputs.append(rowsField, colsField);
-  manual.append(status, inputs, insertBtn);
+  manual.append(inputs, insertBtn);
 
   popover.append(heading, grid, manual);
 
@@ -371,7 +367,7 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
       const cellIndex = Math.min(selectedRow - 1, cells.length - 1);
       const colIndex = Math.min(selectedCol - 1, cells[0]!.length - 1);
       cells[cellIndex]![colIndex]!.focus({ preventScroll: true });
-      // The whole picker comes into view, Insert matrix included, by the
+      // The whole picker comes into view, its Insert button included, by the
       // least scroll; the field above the scroller never moves.
       popover.scrollIntoView?.({ block: 'nearest' });
     }

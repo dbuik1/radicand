@@ -1881,11 +1881,17 @@ details[open] > .disclosure__summary::before {
   font-size: 1rem;
 }
 
-/* Custom size… starts on a key column and is as wide as its label: the
-   three columns it may use are room, not a width to fill. */
-.matrix-picker__trigger {
+/* Custom size… starts on a key column and is as wide as its label, in
+   regular weight, so it reads as one more size beside the presets rather
+   than a main button: the three columns it may use are room, not a width
+   to fill. */
+.btn.matrix-picker__trigger {
   grid-column: span 3;
   justify-self: start;
+  padding-inline: var(--space-3);
+  font-size: var(--font-small);
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .matrix-picker__popover {
@@ -1945,12 +1951,6 @@ details[open] > .disclosure__summary::before {
   min-width: 0;
 }
 
-.matrix-picker__status {
-  font-size: var(--font-label);
-  font-weight: 600;
-  line-height: 1.3;
-}
-
 .matrix-picker__inputs {
   display: flex;
   gap: var(--space-2);
@@ -1981,6 +1981,8 @@ details[open] > .disclosure__summary::before {
 
 .matrix-picker__manual .btn {
   align-self: flex-start;
+  /* "Insert 2×2 matrix" fits the 167px beside the grid at 400px. */
+  padding-inline: var(--space-3);
 }
 
 /* ---- Slider-and-number controls (Equation size, Speaking rate) ---------- */
@@ -2558,18 +2560,18 @@ input[type='number']::-webkit-outer-spin-button {
   scroll-padding-top: calc(var(--tabs-height, 0px) + 64px);
 }
 
-/* A short choice as one row of segments inside one 44px track like a
-   field: cells of one width, unless a label needs more than its share,
-   when that cell takes its label's width and the rest split what is left.
-   The chosen cell takes the selected category chip's tint and weight,
-   inset from the track's edge, so no second outline runs beside it. The
-   radios stay native: each is laid over its whole cell, transparent, so a
-   click anywhere in the cell chooses it. */
+/* A short choice as segments inside one track like a field, every cell
+   the same width so no option looks weightier than another. The chosen
+   cell takes the selected category chip's tint and weight, inset from the
+   track's edge, so no second outline runs beside it. The radios stay
+   native: each is laid over its whole cell, transparent, so a click
+   anywhere in the cell chooses it. */
 .segmented {
-  display: flex;
-  /* At the larger text sizes in a 320px panel the labels outgrow one line:
-     the cells then wrap onto a second line rather than run off the edge. */
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-flow: column;
+  /* A label longer than its share still widens its own cell rather than
+     wrap or spill; the other cells stay equal. */
+  grid-auto-columns: 1fr;
   gap: 2px;
   max-width: 100%;
   padding: 3px;
@@ -2578,22 +2580,35 @@ input[type='number']::-webkit-outer-spin-button {
   background: var(--color-field);
 }
 
+/* "High contrast" needs about 120px with its padding, so four equal cells
+   cannot share one row in a 400px panel: Theme is two rows of two at
+   every width. */
+#set-theme {
+  grid-auto-flow: row;
+  grid-template-columns: 1fr 1fr;
+}
+
 .segmented__option {
   position: relative;
   display: flex;
-  flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  min-width: max-content;
   min-height: 36px;
   padding: 2px 10px;
   font-size: var(--font-small);
   line-height: 1.2;
+  white-space: nowrap;
   text-align: center;
   color: var(--color-text);
   border-radius: calc(var(--radius-control) - 3px);
   cursor: pointer;
   transition: background-color var(--motion-fast);
+}
+
+/* Five equal Text size cells take 70px each at 400px, which "Medium" in
+   bold fills but for 6px a side. */
+#set-fontsize > .segmented__option {
+  padding-inline: 4px;
 }
 
 .segmented__option:hover {
@@ -2636,10 +2651,24 @@ input[type='number']::-webkit-outer-spin-button {
   outline-offset: 2px;
 }
 
-/* At 320px five sizes share 286px: the cells give up their padding first. */
+/* At 320px five equal Text size cells would be narrower than "Medium", so
+   the sizes take two full rows: three, then the two largest. */
 @media (max-width: 359px) {
+  #set-fontsize {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  #set-fontsize > .segmented__option {
+    grid-column: span 2;
+    padding-inline: 10px;
+  }
+
+  #set-fontsize > .segmented__option:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+
   .segmented__option {
-    padding-inline: 4px;
     font-size: 0.875rem;
   }
 }
@@ -2838,8 +2867,11 @@ input:user-invalid,
   margin-top: var(--space-2);
 }
 
+/* Scrolled to the top of the view when its form opens, the heading clears
+   the sticky tab bar. */
 .library-form__title {
   margin: 0;
+  scroll-margin-top: calc(var(--tabs-height, 0px) + var(--space-3));
   font-size: 1.125rem;
   font-weight: 700;
 }
@@ -3074,8 +3106,10 @@ input:user-invalid,
   box-shadow: none;
 }
 
+/* A stuck heading starts at the filter block's lower edge: any higher and
+   the block's background cuts it in half. */
 .shortcuts-panel .library-panel__group {
-  top: calc(var(--tabs-height, 0px) + var(--list-controls-height, 0px) - var(--space-2));
+  top: calc(var(--tabs-height, 0px) + var(--list-controls-height, 0px));
 }
 
 .shortcuts-panel .library-row > button {
@@ -3265,11 +3299,13 @@ fieldset.library-form__field > legend + * {
 /* One line per shortcut: the trigger in a fixed monospace column, so the
    triggers line up down the list and read as what to type, backslash and
    all; then the name; then the result at the right. A long name wraps
-   rather than being cut. */
+   rather than being cut, in even lines. The column fits a backslash and
+   five letters, the longest common trigger, so the names keep the room
+   to stay on one line at 400px. */
 .shortcut-row__trigger {
   flex: none;
   align-self: center;
-  width: 4.25rem;
+  width: 7ch;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--font-small);
@@ -3286,6 +3322,7 @@ fieldset.library-form__field > legend + * {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 /* A shortcut with no name shows its LaTeX in the name's place, wrapping

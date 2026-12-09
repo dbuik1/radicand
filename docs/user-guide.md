@@ -236,6 +236,7 @@ type a better one if you like – the name is what you will search for later.
 Maths between dollar signs in the name is shown as maths – *Area of a
 circle $\pi r^2$* – and read out as words; `\$` is a plain dollar sign.
 *More options* opens the LaTeX, with a preview, a trigger, keywords and a category.
+*Save formula* adds it to the list.
 
 **Empty slots in a formula.** Select part of the LaTeX in the form
 and press *Make empty slot* to turn it into an empty slot. The formula
@@ -372,7 +373,7 @@ the copy buttons, the Read aloud button, the tabs below the field, the
 button and the Equation source. Switch off what you do not use and the
 panel becomes as bare as an equation field and a keyboard. Every shortcut
 keeps working with its button gone, its result still shows under the
-equation, and *Show every piece* brings the lot
+equation, and *Show everything* brings the lot
 back. The Settings button and **Alt+,** always reach Settings, whatever
 else is off.
 
