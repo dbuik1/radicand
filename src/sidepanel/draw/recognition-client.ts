@@ -1,8 +1,9 @@
 /**
  * The panel's handle on the recognition worker: a tiny promise-per-request
  * wrapper over postMessage. Requests carry an id so a response always
- * finds its caller; ordering and staleness are the caller's concern
- * (draw-find.ts already orphans superseded recognitions by generation).
+ * finds its caller. Rankings are coalesced here (only the newest drawing
+ * waits behind the one in the worker); draw-find.ts still drops a result
+ * for a drawing that has since changed.
  *
  * A worker that fails – construction aside (the caller catches that) –
  * rejects every outstanding and future request, which draw-find.ts turns
@@ -89,11 +90,43 @@ function createWorkerRecogniser(): DrawRecogniser {
     });
   };
 
+  // The worker ranks one drawing at a time, and each ranking takes 100 ms or
+  // more, so quick strokes would queue rankings of drawings already
+  // superseded. At most one ranking is in the worker; while it runs, only the
+  // newest strokes wait, and every caller they replaced gets that newest
+  // ranking.
+  let busy = false;
+  let waiting: { strokes: Stroke[]; callers: Pending[] } | null = null;
+  const settle = (callers: Pending[], outcome: Promise<DrawRecognition>): void => {
+    outcome.then(
+      (recognition) => callers.forEach((caller) => caller.resolve(recognition)),
+      (error: Error) => callers.forEach((caller) => caller.reject(error)),
+    );
+  };
+  const rankNext = (): void => {
+    const next = waiting;
+    waiting = null;
+    if (!next) {
+      busy = false;
+      return;
+    }
+    busy = true;
+    const outcome = request((id) => ({ type: 'recognise', id, strokes: next.strokes }));
+    settle(next.callers, outcome);
+    outcome.then(rankNext, rankNext);
+  };
   return {
     recognise(strokes) {
-      // Strokes are plain nested number arrays – structured clone, no copy
-      // needed here; the worker replies with the same id.
-      return request((id) => ({ type: 'recognise', id, strokes: strokes as Stroke[] }));
+      if (failure) return Promise.reject(failure);
+      return new Promise<DrawRecognition>((resolve, reject) => {
+        // Strokes are plain nested number arrays – structured clone, no copy
+        // needed here; the worker replies with the same id.
+        waiting = {
+          strokes: [...strokes] as Stroke[],
+          callers: [...(waiting?.callers ?? []), { resolve, reject }],
+        };
+        if (!busy) rankNext();
+      });
     },
     warmUp() {
       if (!failure) post({ type: 'warm-up' });
