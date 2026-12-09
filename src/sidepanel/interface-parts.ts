@@ -97,24 +97,15 @@ export const DEFAULT_INTERFACE_PARTS: Record<InterfacePart, boolean> = Object.fr
 /**
  * Coerce stored data back into a full set of flags: unknown keys are dropped
  * and missing ones default to shown, so a piece added in a later version
- * appears for a user whose synced settings predate it.
- *
- * `legacySymbolsOpen` is the pre-`parts` key that held the same state as
- * `parts.symbols`; it is honoured when the newer key is absent so a user who
- * had hidden the symbols does not find them back on screen after an update.
+ * appears for a user whose synced settings predate it. Records from before
+ * 1.2.0 are brought into this shape first (see migrateSettingsRecord).
  */
-export function normaliseInterfaceParts(
-  raw: unknown,
-  legacySymbolsOpen?: unknown,
-): Record<InterfacePart, boolean> {
+export function normaliseInterfaceParts(raw: unknown): Record<InterfacePart, boolean> {
   const stored = (raw ?? {}) as Record<string, unknown>;
   const parts = { ...DEFAULT_INTERFACE_PARTS };
   for (const spec of INTERFACE_PARTS) {
     const value = stored[spec.part];
     if (typeof value === 'boolean') parts[spec.part] = value;
-  }
-  if (typeof stored.symbols !== 'boolean' && typeof legacySymbolsOpen === 'boolean') {
-    parts.symbols = legacySymbolsOpen;
   }
   return parts;
 }

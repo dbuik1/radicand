@@ -8,7 +8,7 @@
  * shows or hides the symbols workspace. The panel itself hosts all editor
  * logic; the worker never touches a host page.
  */
-import { SETTINGS_STORAGE_KEY, getSettingsStorageArea } from './settings-storage';
+import { SETTINGS_STORAGE_KEY, getSettingsStorageArea, migrateSettingsRecord } from './settings-storage';
 import { createEditorTab, createPopoutWindow, readDefaultSurface } from './surface';
 import type { Surface } from './types';
 
@@ -119,12 +119,11 @@ function toggleSymbols(): void {
   storage
     .get(SETTINGS_STORAGE_KEY)
     .then((stored) => {
-      const settings = (stored[SETTINGS_STORAGE_KEY] ?? {}) as Record<string, unknown>;
+      // Read in the current shape first, so an older record's flag is
+      // flipped with its current meaning.
+      const settings = (migrateSettingsRecord(stored[SETTINGS_STORAGE_KEY]) ?? {}) as Record<string, unknown>;
       const parts = (settings.parts ?? {}) as Record<string, unknown>;
-      const shown =
-        typeof parts.symbols === 'boolean'
-          ? parts.symbols
-          : settings.symbolsOpen !== false;
+      const shown = parts.symbols !== false;
       return storage.set({
         [SETTINGS_STORAGE_KEY]: { ...settings, parts: { ...parts, symbols: !shown } },
       });

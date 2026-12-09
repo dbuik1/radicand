@@ -278,6 +278,9 @@ The **Settings** button beside the Equation heading, or **Alt+,**
 window and tab the editor is open in, and follow you to other computers
 signed into the same Chrome profile.
 
+Each group below opens and closes from its heading. Copy and Window start
+open, and Settings remembers which groups you leave open.
+
 **Copy.** The main copy format and *Tidy brackets in copied LaTeX*, both
 described in [section 6](#6-copy-the-equation-into-another-program).
 
@@ -285,13 +288,13 @@ described in [section 6](#6-copy-the-equation-into-another-program).
 the panel's text, and the size of the equation itself, as a slider or a
 typed percentage.
 
+**Speech.** The reading style and level from
+[section 7](#7-hear-the-equation).
+
 **Typing.** *Typing / inserts a fraction* can be switched off if you would
 rather `/` stay a plain slash. *Shrink large equations to fit* keeps a long
 equation on screen. *Autocomplete delay* sets how long a command that no
 longer command starts with waits before completing.
-
-**Speech.** The reading style and level from
-[section 7](#7-hear-the-equation).
 
 **Window.** *Open in window* and *Open in tab* move the editor out of the
 side panel, and *Toolbar icon opens* chooses what the icon and its shortcut

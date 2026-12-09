@@ -282,8 +282,11 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
       const body = createSettingsView();
       return {
         body,
-        // The first control in the form, whatever the first group is.
-        focus: () => body.querySelector<HTMLElement>('input, select, button')?.focus(),
+        // The section, so its heading is announced and no control is one
+        // keypress from a change; Tab reaches the first group from there.
+        focus: () => {
+          built.get('settings')?.section.focus();
+        },
       };
     },
     shortcuts: () => {

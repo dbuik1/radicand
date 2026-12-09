@@ -7,12 +7,15 @@
  * keyboard shortcut reference is shortcuts-view.ts's – Settings holds
  * preferences only.
  *
- * The form is chunked into labelled fieldsets (Copy, Appearance, Typing,
- * Speech, Window, Interface) with labels above full-width controls, the one
- * position that never truncates at 320px. Every control is a native form element with an
+ * The form is chunked into collapsible groups (Copy, Appearance, Speech,
+ * Typing, Window, Interface), each a native `<details>` whose open state
+ * persists, with labels above full-width controls, the one position that
+ * never truncates at 320px. Every control is a native form element with an
  * associated `<label>`, so it is keyboard-operable and correctly named for
- * assistive tech (WCAG 4.1.2). The form is the body of the workspace's
- * Settings mode; the starter-pack toggle lives with the other library tools.
+ * assistive tech (WCAG 4.1.2). A native control already speaks its new
+ * state, so a change is announced only where its effect lands outside the
+ * control. The form is the body of the workspace's Settings mode; the
+ * starter-pack toggle lives with the other library tools.
  */
 import type { InterfacePartSpec } from './interface-parts';
 import { INTERFACE_PARTS } from './interface-parts';
@@ -80,18 +83,41 @@ function labelledSelect<T extends string>(
   return wrap;
 }
 
-/** A labelled fieldset grouping related settings. */
-function group(legendText: string, ...children: HTMLElement[]): HTMLFieldSetElement {
-  const fieldset = document.createElement('fieldset');
-  fieldset.className = 'settings__group';
+/** The Settings groups, in form order. */
+type SettingsGroup = 'copy' | 'appearance' | 'speech' | 'typing' | 'window' | 'interface';
 
-  const legend = document.createElement('legend');
-  legend.className = 'settings__legend';
-  legend.textContent = legendText;
-  fieldset.appendChild(legend);
+/** Open until the user closes them: the two a visit most often comes for. */
+const OPEN_BY_DEFAULT: ReadonlySet<SettingsGroup> = new Set(['copy', 'window']);
 
-  fieldset.append(...children);
-  return fieldset;
+/**
+ * A collapsible group of related settings. Its controls form a group named
+ * by the summary, as a fieldset's are by its legend, and its open state
+ * persists per user.
+ */
+function group(id: SettingsGroup, title: string, ...children: HTMLElement[]): HTMLDetailsElement {
+  const details = document.createElement('details');
+  details.className = 'settings__group';
+  details.dataset.group = id;
+  details.open = getSettings().settingsGroupsOpen[id] ?? OPEN_BY_DEFAULT.has(id);
+
+  const summary = document.createElement('summary');
+  summary.id = `set-group-${id}`;
+  summary.className = 'disclosure__summary settings__summary';
+  summary.textContent = title;
+
+  const fields = document.createElement('div');
+  fields.className = 'settings__fields';
+  fields.setAttribute('role', 'group');
+  fields.setAttribute('aria-labelledby', summary.id);
+  fields.append(...children);
+
+  details.append(summary, fields);
+  details.addEventListener('toggle', () => {
+    const open = getSettings().settingsGroupsOpen;
+    if ((open[id] ?? OPEN_BY_DEFAULT.has(id)) === details.open) return;
+    void updateSettings({ settingsGroupsOpen: { ...open, [id]: details.open } });
+  });
+  return details;
 }
 
 /**
@@ -254,7 +280,9 @@ function buildPartField(spec: InterfacePartSpec, shown: boolean): HTMLElement {
  *
  * "Show every piece" is the way back from that state in one action, and is
  * inert while nothing is hidden rather than absent, so the group reads the
- * same whichever state it is in.
+ * same whichever state it is in. It is marked `aria-disabled` rather than
+ * `disabled`: a disabled button drops the focus it holds to `<body>`, where
+ * Escape no longer closes Settings.
  */
 function buildInterfaceGroup(settings: Settings): HTMLElement {
   const restore = document.createElement('button');
@@ -262,8 +290,9 @@ function buildInterfaceGroup(settings: Settings): HTMLElement {
   restore.id = 'set-parts-restore';
   restore.className = 'btn btn--secondary';
   restore.textContent = 'Show every piece';
-  restore.disabled = hiddenParts(settings).length === 0;
+  setInert(restore, hiddenParts(settings).length === 0);
   restore.addEventListener('click', () => {
+    if (restore.getAttribute('aria-disabled') === 'true') return;
     void showEveryPart();
   });
 
@@ -272,6 +301,7 @@ function buildInterfaceGroup(settings: Settings): HTMLElement {
   actions.appendChild(restore);
 
   return group(
+    'interface',
     'Interface',
     ...INTERFACE_PARTS.map((spec) => buildPartField(spec, settings.parts[spec.part])),
     actions,
@@ -323,7 +353,7 @@ function buildWindowGroup(settings: Settings): HTMLElement {
     },
   );
 
-  return group('Window', actions, surface);
+  return group('window', 'Window', actions, surface);
 }
 
 /**
@@ -357,7 +387,6 @@ function buildCopyGroup(settings: Settings): HTMLElement {
     input.addEventListener('change', () => {
       if (!input.checked) return;
       void updateSettings({ copyFormat: value });
-      announce(`Main copy format set to ${text}`);
     });
     const optionLabel = document.createElement('label');
     optionLabel.htmlFor = id;
@@ -368,7 +397,7 @@ function buildCopyGroup(settings: Settings): HTMLElement {
     row.append(input, optionLabel);
     wrap.appendChild(row);
   }
-  return group('Copy', wrap, buildTidyBracketsField(settings.tidyBrackets));
+  return group('copy', 'Copy', wrap, buildTidyBracketsField(settings.tidyBrackets));
 }
 
 /** Render the settings form (the body of the Settings mode). */
@@ -385,6 +414,7 @@ export function createSettingsView(): HTMLElement {
     FONT_SCALES.find((s) => s.value === settings.fontScale)?.value ?? 1;
   form.appendChild(
     group(
+      'appearance',
       'Appearance',
       labelledSelect<Theme>(
         'set-theme',
@@ -396,40 +426,23 @@ export function createSettingsView(): HTMLElement {
           { label: 'High contrast', value: 'high-contrast' },
         ],
         settings.theme,
-        (theme) => {
-          void updateSettings({ theme });
-          announce(`Theme set to ${theme.replace('-', ' ')}`);
-        },
+        (theme) => void updateSettings({ theme }),
       ),
       labelledSelect<string>(
         'set-fontsize',
         'Font size',
         FONT_SCALES.map((s) => ({ label: s.label, value: String(s.value) })),
         String(currentScale),
-        (value) => {
-          const fontScale = Number(value);
-          void updateSettings({ fontScale });
-          const name = FONT_SCALES.find((s) => s.value === fontScale)?.label ?? value;
-          announce(`Font size set to ${name.toLowerCase()}`);
-        },
+        (value) => void updateSettings({ fontScale: Number(value) }),
       ),
       createEquationSizeControl(),
-    ),
-  );
-
-  // --- Editing ---
-  form.appendChild(
-    group(
-      'Typing',
-      buildSlashFractionField(settings.slashFraction),
-      buildAutoFitField(settings.autoFit),
-      buildCommandDelayField(settings.commandDelay),
     ),
   );
 
   // --- Speech ---
   form.appendChild(
     group(
+      'speech',
       'Speech',
       labelledSelect<SpeechRuleSet>(
         'set-ruleset',
@@ -439,12 +452,7 @@ export function createSettingsView(): HTMLElement {
           { label: 'MathSpeak', value: 'mathspeak' },
         ],
         settings.speechRuleSet,
-        (speechRuleSet) => {
-          void updateSettings({ speechRuleSet });
-          announce(
-            `Speech style changed to ${speechRuleSet === 'mathspeak' ? 'MathSpeak' : 'ClearSpeak'}`,
-          );
-        },
+        (speechRuleSet) => void updateSettings({ speechRuleSet }),
       ),
       labelledSelect<SpeechVerbosity>(
         'set-verbosity',
@@ -455,11 +463,19 @@ export function createSettingsView(): HTMLElement {
           { label: 'Verbose', value: 'verbose' },
         ],
         settings.speechVerbosity,
-        (speechVerbosity) => {
-          void updateSettings({ speechVerbosity });
-          announce(`Speech verbosity set to ${speechVerbosity}`);
-        },
+        (speechVerbosity) => void updateSettings({ speechVerbosity }),
       ),
+    ),
+  );
+
+  // --- Typing ---
+  form.appendChild(
+    group(
+      'typing',
+      'Typing',
+      buildSlashFractionField(settings.slashFraction),
+      buildAutoFitField(settings.autoFit),
+      buildCommandDelayField(settings.commandDelay),
     ),
   );
 
@@ -500,7 +516,6 @@ function buildCommandDelayField(value: number): HTMLElement {
     const next = Math.max(0, Math.min(1000, Number(input.value) || 0));
     input.value = String(next);
     void updateSettings({ commandDelay: next });
-    announce(`Autocomplete delay set to ${next} milliseconds`);
   });
 
   const unit = document.createElement('span');
@@ -540,7 +555,6 @@ function buildSlashFractionField(value: boolean): HTMLElement {
   input.checked = value;
   input.addEventListener('change', () => {
     void updateSettings({ slashFraction: input.checked });
-    announce(input.checked ? 'Slash inserts a fraction' : 'Slash types a plain slash');
   });
 
   // Label follows the checkbox (the common native-control convention); it is
@@ -577,7 +591,6 @@ function buildAutoFitField(value: boolean): HTMLElement {
   input.checked = value;
   input.addEventListener('change', () => {
     void updateSettings({ autoFit: input.checked });
-    announce(input.checked ? 'Large equations will shrink to fit' : 'Large equations will no longer shrink to fit');
   });
 
   const labelWrap = document.createElement('div');
@@ -612,11 +625,6 @@ function buildTidyBracketsField(value: boolean): HTMLElement {
   input.setAttribute('aria-describedby', 'set-tidy-brackets-hint');
   input.addEventListener('change', () => {
     void updateSettings({ tidyBrackets: input.checked });
-    announce(
-      input.checked
-        ? 'Copied LaTeX will use plain brackets where possible'
-        : 'Copied LaTeX will keep growing brackets',
-    );
   });
 
   const labelWrap = document.createElement('div');
@@ -676,5 +684,10 @@ function syncControls(root: HTMLElement, settings: Settings): void {
     if (box && box.checked !== shown) box.checked = shown;
   }
   const restore = root.querySelector<HTMLButtonElement>('#set-parts-restore');
-  if (restore) restore.disabled = hiddenParts(settings).length === 0;
+  if (restore) setInert(restore, hiddenParts(settings).length === 0);
+}
+
+/** Mark a button inert or live without taking it out of the focus order. */
+function setInert(button: HTMLButtonElement, inert: boolean): void {
+  button.setAttribute('aria-disabled', String(inert));
 }

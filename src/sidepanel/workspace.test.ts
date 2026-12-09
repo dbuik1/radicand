@@ -80,6 +80,13 @@ describe('workspace: the symbols flag', () => {
     expect(palette().hidden).toBe(true);
   });
 
+  it('opens Settings on its section, not on a control one key from a change', () => {
+    workspace.open('settings');
+    expect(document.activeElement).toBe(settingsSection());
+    expect(settingsSection()?.getAttribute('aria-labelledby')).toBe('mode-settings-title');
+    workspace.close('field');
+  });
+
   it('shows the change as soon as the mode closes', async () => {
     workspace.open('settings');
     await setPart('symbols', false);

@@ -94,6 +94,11 @@ export interface Settings {
   /** Open state of the source disclosure. Closed by default. */
   sourceOpen: boolean;
   /**
+   * Open state of each Settings group, by group id. A group not listed
+   * takes its own default.
+   */
+  settingsGroupsOpen: Record<string, boolean>;
+  /**
    * The symbol category last selected in the palette (by its visible name,
    * e.g. "Recent" or "Greek"), restored on the next session.
    */
