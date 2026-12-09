@@ -1228,13 +1228,27 @@ try {
     try {
       await probe.goto(`chrome-extension://${extensionId}/${panelPath}`);
       await probe.locator('math-field').waitFor({ timeout: 15000 });
-      const rendered = await probe.evaluate((port) => {
+      const outcome = await probe.evaluate(async (port) => {
+        const url = `http://127.0.0.1:${port}/beacon.png`;
+        // The policy's refusal is the proof that the page tried: without it,
+        // an empty hit list could mean the request had not been made yet.
+        const refused = new Promise((resolve) => {
+          document.addEventListener('securitypolicyviolation', (event) => {
+            if (event.blockedURI.includes('/beacon.png')) resolve(true);
+          });
+          setTimeout(() => resolve(false), 5000);
+        });
         const field = document.querySelector('math-field');
-        field.setValue(`\\htmlStyle{background-image:url(http://127.0.0.1:${port}/beacon.png)}{x}`);
-        return field.getValue().includes('beacon.png');
+        field.setValue(`\\htmlStyle{background-image:url(${url})}{x}`);
+        // MathLive may drop the URL itself, so a box styled outside it makes
+        // sure the page has something to fetch in the same frame.
+        const control = document.createElement('div');
+        control.style.cssText = `width:8px;height:8px;background-image:url(${url}?control)`;
+        document.body.append(control);
+        return { kept: field.getValue().includes('beacon.png'), refused: await refused };
       }, server.address().port);
-      await probe.waitForTimeout(1000);
-      check('the field keeps the LaTeX that names a URL', rendered, 'the field dropped the URL, so the next check proves nothing');
+      check('the field keeps the LaTeX that names a URL', outcome.kept, 'the field dropped the URL, so the next check proves nothing');
+      check('the policy refuses a URL the page tries to load', outcome.refused, 'no refusal seen, so the next check proves nothing');
       check('LaTeX with a URL makes no request', hits.length === 0, hits.join(', '));
     } finally {
       await probe.close();

@@ -12,6 +12,18 @@ async function typeCommand(page, letters) {
   }
 }
 
+/**
+ * Resolve once any auto-accept timer the last keystroke started has run.
+ * The field's timer waits `commandDelay`; a timer with the same delay set
+ * after it fires after it, so a mode read then proves the command was left
+ * alone rather than not yet reached.
+ */
+async function pastTheAutoAcceptDelay(page) {
+  await page.evaluate(
+    () => new Promise((resolve) => setTimeout(() => setTimeout(resolve, 0), window.__getSettings().commandDelay)),
+  );
+}
+
 /** Type a command, then wait for the auto-accept and boxing to produce `expected`. */
 async function typedAndBoxed(page, letters, expected, label) {
   await typeCommand(page, letters);
@@ -26,8 +38,12 @@ export async function typedSumGetsPlaceholdersAtDefaultDelay(page) {
 
 /** \int is a prefix of \intercal, so it boxes once a confirm key is pressed. */
 export async function typedIntBoxesOnConfirm(page) {
+  // The same wait is long enough for a command that does complete by itself.
+  await typeCommand(page, 'sqrt');
+  await pastTheAutoAcceptDelay(page);
+  assertEqual(await page.evaluate(() => window.__mf.mode), 'math', '\\sqrt completed within the wait');
   await typeCommand(page, 'int');
-  await page.waitForTimeout(400);
+  await pastTheAutoAcceptDelay(page);
   assertEqual(await page.evaluate(() => window.__mf.mode), 'latex', '\\int waits for a confirm key');
   await page.keyboard.press('Space');
   const boxed = /\\int_\{\\placeholder\{\}\}\^\{\\placeholder\{\}\}/;
@@ -281,10 +297,10 @@ export async function slowlyTypedSinhIsNotHijackedBySin(page) {
 
 export async function slowlyTypedLeftParenthesisKeepsRawEditing(page) {
   await typeSlowly(page, 'left');
-  await page.waitForTimeout(400);
+  await pastTheAutoAcceptDelay(page);
   assertEqual(await page.evaluate(() => window.__mf.mode), 'latex', '\\left is still being typed after the delay');
   await page.keyboard.type('(');
-  await page.waitForTimeout(400);
+  await pastTheAutoAcceptDelay(page);
   assertEqual(await page.evaluate(() => window.__mf.mode), 'latex', '\\left( keeps raw editing');
   await page.keyboard.press('Enter');
   const value = await settled(page, /left/);

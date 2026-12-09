@@ -927,7 +927,12 @@ try {
   ];
   for (const [pathName, activate] of copyPaths) {
     await liveRegionPage.evaluate(() => document.querySelector('math-field')?.setValue('x+1'));
-    await liveRegionPage.waitForTimeout(3200); // any earlier confirmation has idled
+    // Any earlier confirmation has idled, so the one seen below is new.
+    await liveRegionPage.waitForFunction(
+      () => document.querySelector('.actions-bar__status')?.textContent === '',
+      undefined,
+      { timeout: 15000 },
+    );
     await liveRegionPage.evaluate(() => document.querySelector('math-field')?.focus());
     await activate();
     let seen = [];
