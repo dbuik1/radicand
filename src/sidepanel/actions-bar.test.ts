@@ -13,6 +13,7 @@ vi.mock('./speech', () => ({
   },
   speakAloud: () => Promise.resolve(''),
   stopSpeaking: () => {},
+  warmUpSpeech: () => {},
 }));
 
 const { createActionsBar } = await import('./actions-bar');

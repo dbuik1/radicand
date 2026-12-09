@@ -7,7 +7,9 @@ const css = readFileSync(join(__dirname, 'styles.css'), 'utf8').replace(/\/\*[\s
 
 describe('panel stylesheet', () => {
   it('sets no interface text in italic; maths variables take theirs from MathLive', () => {
-    const lines = css.split('\n').filter((line) => /font-style:\s*(italic|oblique)/.test(line));
+    // An @font-face block declares a face's own style; it sets no text.
+    const rules = css.replace(/@font-face\s*\{[^}]*\}/g, '');
+    const lines = rules.split('\n').filter((line) => /font-style:\s*(italic|oblique)/.test(line));
     expect(lines).toEqual([]);
   });
 
