@@ -879,6 +879,13 @@ try {
     check('the actions bar is a toolbar outside the scrolling workspace', place.toolbar && place.outside);
     check('the actions bar sits between the field and the workspace', place.between);
 
+    // The walk below passes the source summary straight to "Back to
+    // equation", so the source starts closed; an earlier section opened it
+    // and the panel keeps it open across reloads.
+    if (await page.locator('details.source').evaluate((el) => el.open)) {
+      await page.locator('details.source > summary').click();
+      await storedSettingsHave({ sourceOpen: false });
+    }
     await focusField();
     await page.keyboard.press('Tab');
     const onCopy = await page.evaluate(() => document.activeElement?.id === 'copy-button');
@@ -1211,6 +1218,7 @@ try {
     const fieldSpoken = () => page.evaluate(() => document.querySelector('math-field').getValue('spoken'));
     check('the field speaks in ClearSpeak like Read aloud', await fieldSpeaks('the square root of x'), await fieldSpoken());
     await openSettings();
+    await openGroup('speech');
     await page.locator('#set-ruleset').selectOption('mathspeak');
     check('the field switches to MathSpeak with the setting', await fieldSpeaks('StartRoot x EndRoot'), await fieldSpoken());
     await page.locator('#set-ruleset').selectOption('clearspeak');
