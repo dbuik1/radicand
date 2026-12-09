@@ -224,11 +224,12 @@ export function createCopyStatus(editor: EditorController): HTMLElement {
     const words = document.createElement('span');
     words.className = 'actions-bar__status-words';
     let lead: HTMLElement = words;
+    let next: HTMLElement | null = null;
     if (first && rest) {
       lead = document.createElement('strong');
       lead.className = 'actions-bar__status-lead';
       lead.textContent = first;
-      const next = document.createElement('span');
+      next = document.createElement('span');
       next.className = 'actions-bar__status-next';
       next.textContent = rest;
       words.append(lead, ' ', next);
@@ -249,6 +250,9 @@ export function createCopyStatus(editor: EditorController): HTMLElement {
     const cutShort = words.scrollHeight > words.clientHeight + 1;
     const clipped = leadOverflows || (cutShort && (kind === 'error' || lead === words));
     element.classList.toggle('actions-bar__status--wrap', clipped);
+    // A next step that dropped below the line leaves the line, so the
+    // result's surface ends where its words do.
+    if (!clipped && next !== null && next.offsetTop > lead.offsetTop) next.hidden = true;
     timer = setTimeout(idle, Math.max(COPY_STATUS_TIMEOUT_MS, text.length * STATUS_MS_PER_CHARACTER));
   };
 
@@ -257,7 +261,7 @@ export function createCopyStatus(editor: EditorController): HTMLElement {
     if (timer !== undefined) idle();
   });
 
-  setResultDisplay(show);
+  setResultDisplay(show, idle);
   return element;
 }
 

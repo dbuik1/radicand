@@ -52,13 +52,27 @@ function speak(message: string, politeness: Politeness): void {
 export type ResultKind = 'done' | 'error';
 
 let showResult: ((message: string, kind: ResultKind) => void) | null = null;
+let hideResult: (() => void) | null = null;
 
 /**
  * Register the on-screen place where results appear (the result line under
- * the actions). Absent where that line is not mounted.
+ * the actions), and how to empty it. Absent where that line is not mounted.
  */
-export function setResultDisplay(show: (message: string, kind: ResultKind) => void): void {
+export function setResultDisplay(
+  show: (message: string, kind: ResultKind) => void,
+  hide?: () => void,
+): void {
   showResult = show;
+  hideResult = hide ?? null;
+}
+
+/**
+ * Empty the on-screen result line. Called when the user moves to another
+ * view or form, where a result about the last one would read as news about
+ * the new one. What the live region said is not taken back.
+ */
+export function clearResult(): void {
+  hideResult?.();
 }
 
 /**

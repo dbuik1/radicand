@@ -21,7 +21,7 @@
  * names what comes next.
  */
 import { convertLatexToMarkup } from 'mathlive';
-import { announce, report } from './a11y';
+import { announce, clearResult, report } from './a11y';
 import { wireRovingTabindex } from './roving';
 import { previewLatex, radioGroup } from './library-form';
 import { renderName } from './name-maths';
@@ -344,6 +344,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   };
 
   const showForm = (form: HTMLElement, opener: HTMLElement | null): void => {
+    clearResult();
     formOpener = opener;
     formHost.replaceChildren(form);
     formHost.hidden = false;

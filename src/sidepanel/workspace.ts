@@ -28,6 +28,7 @@ import { createSettingsView } from './settings-view';
 import { buildShortcutHints } from './shortcuts-view';
 import { buildCustomShortcutsPanel } from './custom-shortcuts-view';
 import { bindPart, bindToSettings } from './part-visibility';
+import { clearResult } from './a11y';
 
 export type WorkspaceMode =
   | 'symbols'
@@ -350,6 +351,9 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
     // a view exists even when the view was opened first.
     if (tab !== 'symbols') ensure(tab);
     const entry = ensure(mode);
+    // A result belongs to the view it came from; one opened after it starts
+    // clean. Closing a view keeps it, since a save reports as its form closes.
+    if (previous !== mode) clearResult();
     show(mode);
     if (previous !== mode) entry.view.onOpen?.();
     // A mode always opens at its top: the scroller is the panel body, which
@@ -360,7 +364,10 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
   };
 
   const showSymbols = (): void => {
-    if (current !== 'symbols') built.get(current as OpenableMode)?.view.onClose?.();
+    if (current !== 'symbols') {
+      built.get(current as OpenableMode)?.view.onClose?.();
+      clearResult();
+    }
     opener = null;
     tab = 'symbols';
     show('symbols');
