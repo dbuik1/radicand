@@ -215,7 +215,10 @@ const DRAWINGS: { accept: string[]; within: number; stretchTo?: number; strokes:
 const stretched = (strokes: Stroke[], factor: number): Stroke[] =>
   strokes.map((stroke) => stroke.map(([x, y]) => [x * factor, y] as const));
 
-describe('draw-to-find recogniser', () => {
+// Several cases match dozens of drawings against the full prototype set:
+// about 2 s of CPU alone, and past the 5 s default when other test files
+// share the machine. The held-out benchmark, not these limits, guards speed.
+describe('draw-to-find recogniser', { timeout: 60_000 }, () => {
   it('ranks the drawn symbol prominently for canonical drawings', () => {
     for (const { accept, within, strokes } of DRAWINGS) {
       const { candidates } = recogniseStrokes(strokes);
