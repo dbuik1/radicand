@@ -516,6 +516,14 @@ body {
   margin-left: auto;
 }
 
+/* While Settings is open its own title row holds the one way out (Close
+   settings), so the header's Settings button steps aside rather than offer
+   a second toggle for the same view. It keeps its room, so the field does
+   not move. */
+.app:has(.workspace[data-mode='settings']) .editor-header__settings {
+  visibility: hidden;
+}
+
 .editor-title {
   font-size: 1.25rem;
   font-weight: 700;
