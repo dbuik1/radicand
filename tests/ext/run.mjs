@@ -1219,8 +1219,52 @@ try {
     check('the equation is back after a reload', kept, await page.evaluate(() => document.querySelector('math-field').getValue('latex')));
   });
 
+  await section('typing straight after opening', async () => {
+    // 7b. Start-up work must not block keys typed the moment the panel
+    //     opens. A fresh panel at 4× CPU throttle types straight after
+    //     focus; the speech engine and the symbol index must wait for a
+    //     pause, and no task may hold the main thread for long. Typing
+    //     tasks here run near 60 ms, and the speech engine's set-up over
+    //     400 ms, so the limit leaves room for slower machines.
+    const LONGEST_TASK_LIMIT_MS = 200;
+    const probe = await context.newPage();
+    try {
+      await probe.setViewportSize({ width: 400, height: 900 });
+      await probe.addInitScript(() => {
+        window.__longTasks = [];
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) window.__longTasks.push({ start: entry.startTime, duration: entry.duration });
+        }).observe({ type: 'longtask', buffered: true });
+      });
+      const cdp = await context.newCDPSession(probe);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      const requests = [];
+      probe.on('request', (request) => requests.push({ file: request.url().split('/').pop(), typing: Boolean(probe.__typing) }));
+      await probe.goto(`chrome-extension://${extensionId}/${panelPath}`);
+      await probe.waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD', undefined, { timeout: 30000 });
+      const fontsBeforeFocus = requests.filter((r) => /^KaTeX_.*\.woff2$/.test(r.file)).length;
+      const typingFrom = await probe.evaluate(() => performance.now());
+      probe.__typing = true;
+      for (const key of 'x+y=2ab-c+d=e+f-g=h+i') {
+        await probe.keyboard.type(key);
+        await probe.waitForTimeout(100);
+      }
+      probe.__typing = false;
+      const longest = await probe.evaluate(
+        (from) => Math.round(Math.max(0, ...window.__longTasks.filter((t) => t.start >= from).map((t) => t.duration))),
+        typingFrom,
+      );
+      const lazy = requests.filter((r) => r.typing && /^(sre-|symbol-index-|minisearch|base\.json|en\.json)/.test(r.file));
+      check('the speech engine and symbol index wait for a pause in typing', lazy.length === 0, lazy.map((r) => r.file).join(', '));
+      check(`no task over ${LONGEST_TASK_LIMIT_MS} ms while typing straight after opening`, longest <= LONGEST_TASK_LIMIT_MS, `longest ${longest} ms`);
+      check('only the maths fonts in use load before the field takes focus', fontsBeforeFocus <= 4, `${fontsBeforeFocus} KaTeX files`);
+    } finally {
+      await probe.close();
+    }
+  });
+
   await section('LaTeX cannot fetch a remote address', async () => {
-    // 7b. LaTeX that names a URL must not reach it. A local server stands in
+    // 7c. LaTeX that names a URL must not reach it. A local server stands in
     //     for the remote host, and a second page keeps the refusal Chrome
     //     logs out of the main page's error count.
     const hits = [];
