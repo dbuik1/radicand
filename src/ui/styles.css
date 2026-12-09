@@ -3661,6 +3661,38 @@ a:not(.skip-link, .shortcut-list__link):hover {
   }
 }
 
+@media (min-width: 700px) and (max-height: 559px) {
+  /* In a short detached window the Library's Save joins the filter's row
+     rather than take a row of its own above it, so the list starts a row
+     sooner and its first formula is in view. Each select is as wide as
+     its chosen option and the filter takes what is left. */
+  .library-panel__view:has(> .library-save + .library-panel__controls:not([hidden])) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+
+  .library-panel__view:has(> .library-save + .library-panel__controls:not([hidden])) > * {
+    grid-column: 1 / -1;
+  }
+
+  .library-panel__view > .library-save:has(+ .library-panel__controls:not([hidden])) {
+    grid-column: 1;
+    margin-bottom: 0;
+  }
+
+  .library-panel__view > .library-save + .library-panel__controls:not([hidden]) {
+    grid-column: 2;
+    flex-wrap: nowrap;
+  }
+
+  .library-panel__view > .library-save + .library-panel__controls > select:not([hidden]) {
+    flex: none;
+    field-sizing: content;
+  }
+}
+
 /* ---- Increased contrast preference ---------------------------------------- */
 @media (prefers-contrast: more) {
   :root {
