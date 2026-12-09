@@ -113,9 +113,17 @@ async function withExecutableFallback(launch) {
   }
 }
 
+/**
+ * Launch the full Chromium binary, as users run, not Playwright's default
+ * headless shell: the shell draws canvas text without the page's web
+ * fonts, so the Copy as image specs measured a fallback serif there.
+ */
 export function launchBrowser() {
   return withExecutableFallback((executablePath) =>
-    chromium.launch({ executablePath, args: ['--no-sandbox'] }),
+    chromium.launch({
+      args: ['--no-sandbox'],
+      ...(executablePath ? { executablePath } : { channel: 'chromium' }),
+    }),
   );
 }
 
