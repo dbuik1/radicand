@@ -10,25 +10,70 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 
 /**
- * The newest full Chromium already in Playwright's default cache. A machine
- * that upgraded Playwright without re-downloading still holds an older
+ * Where Playwright keeps its browsers: PLAYWRIGHT_BROWSERS_PATH when set
+ * (`0` means inside node_modules, where Playwright's own resolution looks),
+ * else the platform's cache folder.
+ */
+function playwrightCacheRoots() {
+  const roots = [];
+  const custom = process.env.PLAYWRIGHT_BROWSERS_PATH;
+  if (custom && custom !== '0') roots.push(custom);
+  if (process.platform === 'win32') {
+    roots.push(path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'ms-playwright'));
+  } else if (process.platform === 'darwin') {
+    roots.push(path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright'));
+  } else {
+    roots.push(path.join(process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), '.cache'), 'ms-playwright'));
+  }
+  return roots;
+}
+
+/**
+ * The full Chromium binary inside one cached revision, per platform: newer
+ * revisions ship Chrome for Testing in `chrome-<os><arch>`, older ones
+ * Chromium in `chrome-<os>`.
+ */
+const REVISION_BINARIES = {
+  win32: [
+    ['chrome-win64', 'chrome.exe'],
+    ['chrome-win', 'chrome.exe'],
+  ],
+  darwin: [
+    ['chrome-mac-arm64', 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing'],
+    ['chrome-mac-x64', 'Google Chrome for Testing.app', 'Contents', 'MacOS', 'Google Chrome for Testing'],
+    ['chrome-mac-arm64', 'Chromium.app', 'Contents', 'MacOS', 'Chromium'],
+    ['chrome-mac', 'Chromium.app', 'Contents', 'MacOS', 'Chromium'],
+  ],
+  linux: [
+    ['chrome-linux64', 'chrome'],
+    ['chrome-linux', 'chrome'],
+  ],
+};
+
+/**
+ * The newest full Chromium already in Playwright's cache. A machine that
+ * upgraded Playwright without re-downloading still holds an older
  * revision, which runs these suites fine.
  */
 function newestCachedChromium() {
-  const cache = path.join(os.homedir(), '.cache', 'ms-playwright');
-  let revisions;
-  try {
-    revisions = fs
-      .readdirSync(cache)
-      .filter((name) => /^chromium-\d+$/.test(name))
-      .sort((a, b) => Number(b.slice(9)) - Number(a.slice(9)));
-  } catch {
-    return undefined;
-  }
-  for (const revision of revisions) {
-    for (const dir of ['chrome-linux64', 'chrome-linux']) {
-      const binary = path.join(cache, revision, dir, 'chrome');
-      if (fs.existsSync(binary)) return binary;
+  const binaries = REVISION_BINARIES[process.platform] ?? REVISION_BINARIES.linux;
+  for (const cache of playwrightCacheRoots()) {
+    let revisions;
+    try {
+      revisions = fs
+        .readdirSync(cache)
+        .map((name) => /^chromium-(\d+)$/.exec(name))
+        .filter(Boolean)
+        .sort((a, b) => Number(b[1]) - Number(a[1]))
+        .map((match) => match[0]);
+    } catch {
+      continue;
+    }
+    for (const revision of revisions) {
+      for (const parts of binaries) {
+        const binary = path.join(cache, revision, ...parts);
+        if (fs.existsSync(binary)) return binary;
+      }
     }
   }
   return undefined;
