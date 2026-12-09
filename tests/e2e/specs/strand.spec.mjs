@@ -8,10 +8,10 @@ export async function integralClearsFullyFromIntegrand(page) {
   await page.evaluate(() => { window.__mf.position = window.__mf.lastOffset; });
   const expected = [
     `\\int_{${PH}}^{${PH}}`, // bs1: caret steps into the limits, no deletion
-    `\\int_{}^{${PH}}`,      // bs2: lower placeholder deleted
-    `\\int^{${PH}}`,          // bs3: empty lower script removed
-    `\\int^{}`,               // bs4: upper placeholder deleted
-    '\\int',                  // bs5: empty upper script removed (caret repaired to the operator's right)
+    `\\int_{${PH}}^{}`,      // bs2: upper placeholder deleted
+    `\\int_{${PH}}`,          // bs3: empty upper script removed
+    `\\int_{}`,               // bs4: lower placeholder deleted
+    '\\int',                  // bs5: empty lower script removed (caret repaired to the operator's right)
     '',                       // bs6: bare operator deleted
   ];
   for (let i = 0; i < expected.length; i++) {

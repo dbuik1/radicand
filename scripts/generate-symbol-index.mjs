@@ -310,7 +310,7 @@ for (const line of uni.split('\n')) {
   // supports many of them). Skip anything the user can simply type – plain
   // ASCII letters, digits and punctuation (escaped or not) would bury real
   // results, and `~` is an invisible non-breaking space. Calligraphic
-  // letters insert as \mathscr, not \mathcal: MathLive 0.110 loses
+  // letters insert as \mathscr, not \mathcal: MathLive 0.111 loses
   // \mathcal's style in the MathML export while \mathscr survives (see
   // src/sidepanel/editor/styling.ts).
   const command = (latexField.trim() || unicodeMathField.trim()).replace(

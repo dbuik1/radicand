@@ -189,9 +189,9 @@ export async function typedIntInsideCellGetsLimits(page) {
     /\\int_\{\\placeholder\{\}\}\^\{\\placeholder\{\}\}/,
     'typed \\int inside a cell is boxed with its limit placeholders',
   );
-  // And the limits must be usable: type into the selected top limit.
+  // And the limits must be usable: type into the selected bottom limit.
   await page.keyboard.type('1');
   await page.waitForTimeout(40);
   // MathLive serialises single-token arguments without braces (`^1`).
-  assertMatch(await latex(page), /\\int_\{\\placeholder\{\}\}\^\{?1\}?/, 'top limit accepts typing');
+  assertMatch(await latex(page), /\\int_\{?1\}?\^\{\\placeholder\{\}\}/, 'bottom limit accepts typing');
 }

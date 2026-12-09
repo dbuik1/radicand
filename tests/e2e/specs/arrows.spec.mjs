@@ -2,10 +2,10 @@ import { insertTemplate, latex, position, assertEqual, assertMatch } from '../he
 
 export async function arrowsJumpToLimitsFromIntegrand(page) {
   await insertTemplate(page, '\\int_{#?}^{#?}');
-  // Fill both limits: top is focused first, Tab reaches the bottom.
-  await page.keyboard.type('9');
-  await page.keyboard.press('Tab');
+  // Fill both limits: bottom is focused first, Tab reaches the top.
   await page.keyboard.type('0');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('9');
   await page.keyboard.press('Tab'); // caret now at the integrand position
   await page.waitForTimeout(30);
   assertEqual(await latex(page), '\\int_0^9', 'filled integral');
@@ -34,9 +34,9 @@ export async function fractionKeepsNativeUpDown(page) {
 /** ArrowDown from the integrand reaches the bottom limit that already exists. */
 export async function arrowDownFromIntegrandReachesTheBottomLimit(page) {
   await insertTemplate(page, '\\int_{#?}^{#?}');
-  await page.keyboard.type('9');
-  await page.keyboard.press('Tab');
   await page.keyboard.type('0');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('9');
   await page.keyboard.press('Tab'); // caret now at the integrand position
   await page.waitForTimeout(30);
   assertEqual(await latex(page), '\\int_0^9', 'filled integral');

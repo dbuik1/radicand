@@ -41,7 +41,7 @@
     "test:all": "npm run typecheck && npm test && npm run build && npm run test:e2e && npm run test:a11y && npm run test:ext"
   },
   "dependencies": {
-    "mathlive": "0.110.0",
+    "mathlive": "0.111.4",
     "minisearch": "7.2.0",
     "speech-rule-engine": "4.1.4"
   },

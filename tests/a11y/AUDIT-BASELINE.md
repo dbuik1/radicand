@@ -54,9 +54,9 @@ reports is listed as stale and fails the run until it is removed.
    `math` (w3c/aria#425); ARIA 1.2 lists "Children Presentational: False".
    Chrome exposes the textbox inside the field, and check G fails if it stops
    doing so. The role is the panel's own attribute, not MathLive's: MathLive
-   0.110 also gives the field `math` through ElementInternals, which axe does
-   not read, and 0.111.0 switched that default to `group`. Whether `math` or
-   `group` reads better is for a screen-reader listen to decide, not axe.
+   0.111 gives the field `group` through ElementInternals, and the attribute
+   overrides it. Whether `math` or `group` reads better is for a
+   screen-reader listen to decide, not axe.
 
 ## Recently fixed
 

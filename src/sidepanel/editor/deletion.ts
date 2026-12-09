@@ -25,21 +25,22 @@ function countPlaceholders(latex: string): number {
 /**
  * Remove the *focused* empty script from an empty operator's LaTeX, so Backspace
  * deletes whichever limit currently has focus. `rank` is the focused
- * placeholder's position in MathLive's offset order (0 = first). For an operator
- * with both limits (`\op_{▢}^{▢}`) MathLive's offset order is
- * superscript-then-subscript, so rank 0 is the top limit – the one focused right
- * after the operator is created. Returns null when there is no removable script
- * (so the whole structure is deleted): `\frac{▢}{▢}`, `\sqrt{▢}`, matrices, and
- * a bare `\int` all take that path. Examples:
- *   `\int_{▢}^{▢}` rank 0 → `\int_{▢}`  (top limit removed first)
- *   `\int_{▢}^{▢}` rank 1 → `\int^{▢}`  (bottom limit removed first)
- *   `\int_{▢}`     rank 0 → `\int`       (then the bare operator is deleted)
+ * placeholder's position in MathLive's offset order (0 = first). MathLive
+ * orders a base's scripts subscript-then-superscript, so the superscript is
+ * always the last placeholder and the bottom limit is the one focused right
+ * after the operator is created. Returns null when there is no removable
+ * script (so the whole structure is deleted): `\frac{▢}{▢}`, `\sqrt{▢}`,
+ * matrices, and a bare `\int` all take that path. Examples:
+ *   `\int_{▢}^{▢}` rank 0 → `\int^{▢}`  (bottom limit removed first)
+ *   `\int_{▢}^{▢}` rank 1 → `\int_{▢}`  (top limit removed first)
+ *   `\int^{▢}`     rank 0 → `\int`       (then the bare operator is deleted)
  */
 export function removeFocusedScript(latex: string, rank: number): string | null {
   const hasSub = EMPTY_SUBSCRIPT.test(latex);
   const hasSup = EMPTY_SUPERSCRIPT.test(latex);
   if (hasSub && hasSup) {
-    return rank === 0 ? latex.replace(EMPTY_SUPERSCRIPT, '') : latex.replace(EMPTY_SUBSCRIPT, '');
+    const supFocused = rank === countPlaceholders(latex) - 1;
+    return latex.replace(supFocused ? EMPTY_SUPERSCRIPT : EMPTY_SUBSCRIPT, '');
   }
   if (hasSup) return latex.replace(EMPTY_SUPERSCRIPT, '');
   if (hasSub) return latex.replace(EMPTY_SUBSCRIPT, '');
@@ -146,8 +147,8 @@ function enclosingAtomSpan(
  * 1. A lone empty placeholder is *selected* (the state right after insert / Tab /
  *    arrow):
  *    - Operators with limits peel the focused limit, so deletion follows focus.
- *      A just-created integral focuses its top limit, giving
- *      `\int_{▢}^{▢}` → `\int_{▢}` → `\int` → (gone); Tab to the lower limit
+ *      A just-created integral focuses its bottom limit, giving
+ *      `\int_{▢}^{▢}` → `\int^{▢}` → `\int` → (gone); Tab to the upper limit
  *      first and it goes first instead.
  *    - Arrays (matrices, cases) are left to MathLive, so Backspace clears just
  *      that cell rather than deleting the whole grid.

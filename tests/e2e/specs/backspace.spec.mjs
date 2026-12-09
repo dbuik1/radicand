@@ -6,17 +6,28 @@ export async function integralPeelsOneLimitPerPress(page) {
   await insertTemplate(page, '\\int_{#?}^{#?}');
   assertEqual(await latex(page), `\\int_{${PH}}^{${PH}}`, 'after insert');
   await backspace(page);
-  assertEqual(await latex(page), `\\int_{${PH}}`, 'bs1 peels focused (top) limit');
+  assertEqual(await latex(page), `\\int^{${PH}}`, 'bs1 peels focused (bottom) limit');
   await backspace(page);
-  assertEqual(await latex(page), '\\int', 'bs2 peels bottom limit');
+  assertEqual(await latex(page), '\\int', 'bs2 peels top limit');
   await backspace(page);
   assertEqual(await latex(page), '', 'bs3 removes bare operator');
+}
+
+/** Backspace peels whichever limit has focus: Tab to the top limit and it goes first. */
+export async function integralPeelsTheTabbedToTopLimitFirst(page) {
+  await insertTemplate(page, '\\int_{#?}^{#?}');
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(30);
+  await backspace(page);
+  assertEqual(await latex(page), `\\int_{${PH}}`, 'bs1 peels the focused top limit');
+  await backspace(page);
+  assertEqual(await latex(page), '\\int', 'bs2 peels the bottom limit');
 }
 
 export async function sumPeelsLikeIntegral(page) {
   await insertTemplate(page, '\\sum_{#?}^{#?}');
   await backspace(page);
-  assertEqual(await latex(page), `\\sum_{${PH}}`, 'sum bs1');
+  assertEqual(await latex(page), `\\sum^{${PH}}`, 'sum bs1');
   await backspace(page);
   assertEqual(await latex(page), '\\sum', 'sum bs2');
   await backspace(page);
@@ -42,7 +53,7 @@ export async function integralWithSurroundingContentDeletesInOrder(page) {
   });
   await page.waitForTimeout(40);
   await backspace(page);
-  assertEqual(await latex(page), `x+\\int_{${PH}}`, 'x+int bs1');
+  assertEqual(await latex(page), `x+\\int^{${PH}}`, 'x+int bs1');
   await backspace(page);
   assertEqual(await latex(page), 'x+\\int', 'x+int bs2');
   await backspace(page);

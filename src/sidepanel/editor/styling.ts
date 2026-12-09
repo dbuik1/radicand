@@ -38,7 +38,7 @@ export interface StyleCommand {
 
 /**
  * Typed `\`-commands that are styles, keyed by command name. Calligraphic
- * commands map to the `script` variant: MathLive 0.110 loses `\mathcal`'s
+ * commands map to the `script` variant: MathLive 0.111 loses `\mathcal`'s
  * style in the MathML export while `\mathscr` survives correctly (see
  * mathml-export.test.ts). `\bm` is deliberately absent: auto-accept fires on
  * an exact unique match, and `bm` is a strict prefix of `\bmod` – listing it

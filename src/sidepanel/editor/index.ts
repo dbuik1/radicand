@@ -188,8 +188,19 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
   frame.addEventListener('pointerdown', (event) => {
     if (event.target !== frame) return;
     event.preventDefault();
-    mf.focus();
+    focusField();
   });
+
+  // MathLive's focus() moves DOM focus into the field only after 60 ms, and
+  // drops the request if focus has gone anywhere else by then – including
+  // the browser moving it off a control the same handler just hid (Escape
+  // in the quick search). Until then it also ignores further focus() calls.
+  // Focusing its keyboard sink directly moves focus at once, and MathLive
+  // takes that as the field being focused.
+  const focusField = (): void => {
+    mf.shadowRoot?.querySelector<HTMLElement>('.ML__keyboard-sink')?.focus();
+    mf.focus();
+  };
 
   // MathLive's internal keyboard sink (its hidden key-capture surface) ships
   // without an accessible name, which fails axe's aria-input-field-name.
@@ -486,14 +497,14 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
     setLatex: (latex: string) => mf.setValue(latex),
     insert: (latex: string, options?: { focus?: boolean }) => {
       const focus = options?.focus ?? true;
-      if (focus) mf.focus();
+      if (focus) focusField();
       mf.insert(latex, { focus, selectionMode: 'placeholder' });
       // Keep the caret/inserted structure visible when the field has scrolled
       // (e.g. inserting near the right edge of a long equation).
       mf.executeCommand('scrollIntoView');
     },
     isEmpty: () => mf.getValue('latex').trim().length === 0,
-    focus: () => mf.focus(),
+    focus: focusField,
     onChange: (listener: () => void) => {
       mf.addEventListener('input', listener);
       return () => mf.removeEventListener('input', listener);
