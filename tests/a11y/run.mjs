@@ -137,6 +137,14 @@ try {
     const page = await openPanel(browser, server.url, theme);
     const axePath = path.resolve(ROOT, 'node_modules/axe-core/axe.min.js');
     await page.addScriptTag({ path: axePath });
+    // axe-core's role table still gives `math` presentational children, so
+    // it reports the equation field (role math, the panel's only one) as
+    // nesting MathLive's focusable textbox. WAI-ARIA 1.2 says children of
+    // `math` are not presentational (w3c/aria#425), and check G fails if
+    // Chrome stops exposing the textbox inside the field.
+    await page.evaluate(() =>
+      axe.configure({ standards: { ariaRoles: { math: { childrenPresentational: false } } } }),
+    );
 
     // Each scan is labelled with the mode on screen, and the label is part of
     // every finding id: the same rule on the same selector in a different
@@ -245,7 +253,7 @@ try {
       findings.push({
         id: `axe-incomplete:${theme}:${item.id}:${target}`,
         severity: 'warning',
-        detail: `${item.id} needs manual review (${target}): ${item.help}`,
+        detail: `${item.id} needs manual review (${target}): ${item.nodes[0]?.any[0]?.message ?? item.help}`,
       });
     }
     await page.close();
@@ -545,8 +553,12 @@ try {
   // counts as visible only where the focused outline or box-shadow differs
   // from that element's own resting one – a decorative shadow that is there
   // all along is not a focus indicator.
-  for (const theme of themes) {
-    const focusPage = await openPanel(browser, server.url, theme);
+  // Forced colours (Windows High Contrast) drops every box-shadow, so the
+  // walk runs once more with it on; the emulation must start after the page
+  // has loaded, or the page renders unforced.
+  for (const theme of [...themes, 'forced-colors']) {
+    const focusPage = await openPanel(browser, server.url, theme === 'forced-colors' ? 'light' : theme);
+    if (theme === 'forced-colors') await focusPage.emulateMedia({ forcedColors: 'active' });
     const resting = await focusPage.evaluate((selectors) => {
       document.activeElement?.blur?.();
       const styles = {};
@@ -632,11 +644,89 @@ try {
     await focusPage.close();
   }
 
+  // The equation field in forced colours: its frame is drawn at rest, focus
+  // adds a Highlight ring on it, and the radical sign stays visible in both
+  // states – a fill in a non-system colour is forced to Canvas and vanishes.
+  const forcedPage = await openPanel(browser, server.url, 'light');
+  await forcedPage.emulateMedia({ forcedColors: 'active' });
+  const readField = () =>
+    forcedPage.evaluate(() => {
+      const probe = document.createElement('span');
+      document.body.append(probe);
+      const system = (keyword) => {
+        probe.style.color = keyword;
+        return getComputedStyle(probe).color;
+      };
+      const canvas = system('Canvas');
+      const highlight = system('Highlight');
+      probe.remove();
+      const radical = document.querySelector('.radical');
+      const style = getComputedStyle(radical);
+      const outlined = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+      const bordered = ['Top', 'Right', 'Bottom', 'Left'].every(
+        (side) => style[`border${side}Style`] !== 'none' && parseFloat(style[`border${side}Width`]) > 0,
+      );
+      return {
+        canvas,
+        highlight,
+        focused: radical.matches(':focus-within'),
+        frame: outlined
+          ? `outline ${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
+          : bordered
+            ? `border ${style.borderTopStyle} ${style.borderTopWidth} ${style.borderTopColor}`
+            : 'none',
+        ringColour: outlined ? style.outlineColor : style.borderTopColor,
+        stroke: getComputedStyle(radical, '::before').backgroundColor,
+        bar: getComputedStyle(radical, '::after').borderTopColor,
+      };
+    });
+  await forcedPage.evaluate(() => document.activeElement?.blur?.());
+  const forcedRest = await readField();
+  for (let i = 0; i < 20; i++) {
+    await forcedPage.keyboard.press('Tab');
+    if (await forcedPage.evaluate(() => document.activeElement?.id === 'equation-editor')) break;
+  }
+  const forcedFocus = await readField();
+  const unseen = (colour, canvas) => colour === canvas || colour === 'rgba(0, 0, 0, 0)';
+  const forcedProblems = [
+    forcedRest.frame === 'none' && 'the field has no frame at rest',
+    unseen(forcedRest.stroke, forcedRest.canvas) && `the radical stroke is ${forcedRest.stroke} at rest, the Canvas colour`,
+    !forcedFocus.focused && 'Tab never reached the field',
+    forcedFocus.frame === 'none' && 'the focused field has no frame',
+    forcedFocus.frame === forcedRest.frame && `focus leaves the frame unchanged (${forcedRest.frame})`,
+    forcedFocus.ringColour !== forcedFocus.highlight &&
+      `the focus ring is ${forcedFocus.ringColour}, not Highlight (${forcedFocus.highlight})`,
+    forcedFocus.stroke !== forcedFocus.highlight &&
+      `the focused radical stroke is ${forcedFocus.stroke}, not Highlight (${forcedFocus.highlight})`,
+    forcedFocus.bar !== forcedFocus.highlight &&
+      `the focused radical bar is ${forcedFocus.bar}, not Highlight (${forcedFocus.highlight})`,
+  ].filter(Boolean);
+  if (forcedProblems.length > 0) {
+    findings.push({
+      id: 'focus-visible:forced-colors:equation-field',
+      severity: 'violation',
+      detail: `In forced colours ${forcedProblems.join('; ')}`,
+    });
+  } else {
+    console.log(`  Forced colours: the field is framed (${forcedRest.frame}) and focus draws ${forcedFocus.frame}`);
+  }
+  await forcedPage.close();
+
   // =========================================================================
   // Check D: target size, WCAG 2.5.8 (light theme)
   // =========================================================================
-  console.log('\n[D] Target size (WCAG 2.5.8)...');
+  console.log('\n[D] Target size (WCAG 2.5.8 and the panel\'s own tiers)...');
   const targetPage = await openPanel(browser, server.url, 'light');
+
+  // The tiers PRODUCT.md and the stylesheet header state: main buttons,
+  // symbol keys and text fields 44px; tabs, slim buttons, summaries and
+  // compact selects 36px; every other target at least 24px (SC 2.5.8). A
+  // target takes the floor of the first tier its selector matches.
+  const TARGET_TIERS = [
+    [44, '.btn:not(.btn--slim), .palette__btn, .field__control, .library-panel__filter, .library-panel__sort'],
+    [36, '.btn--slim, .palette__tab, .tabs__tab, summary, .format-select__control, .matrix-picker__field input'],
+    [24, '*'],
+  ];
 
   // Measure only elements that are actually rendered (checkVisibility handles
   // display:none ancestors, e.g. hidden tab panels, which children's own
@@ -644,7 +734,7 @@ try {
   // states, we activate each palette tab (and the matrix picker popover) and
   // measure while visible.
   const measureVisibleTargets = () =>
-    targetPage.evaluate(() => {
+    targetPage.evaluate((tiers) => {
       const interactive = Array.from(
         document.querySelectorAll('button, select, input, a, [role="tab"], summary'),
       );
@@ -656,24 +746,26 @@ try {
         if (el.classList.contains('skip-link') && document.activeElement !== el) continue;
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0) continue; // not rendered
-        if (rect.width < 24 || rect.height < 24) {
+        const floor = tiers.find(([, selector]) => el.matches(selector))[0];
+        if (rect.width < floor || rect.height < floor) {
           const shortSelector = `${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).split(' ')[0] : ''}`;
           small.push({
             selector: shortSelector,
+            floor,
             width: Math.round(rect.width),
             height: Math.round(rect.height),
           });
         }
       }
       return small;
-    });
+    }, TARGET_TIERS);
 
   const smallById = new Map();
   const record = (targets) => {
     for (const target of targets) {
       const id = `target-size:${target.selector}`;
       if (!smallById.has(id)) {
-        smallById.set(id, `${target.selector}: ${target.width}x${target.height}px (min 24x24)`);
+        smallById.set(id, `${target.selector}: ${target.width}x${target.height}px (min ${target.floor}x${target.floor})`);
       }
     }
   };
@@ -729,9 +821,9 @@ try {
   }
 
   if (smallById.size > 0) {
-    console.log(`  Found ${smallById.size} distinct targets below 24x24px`);
+    console.log(`  Found ${smallById.size} distinct targets below their tier's floor`);
   } else {
-    console.log(`  All interactive targets meet 24x24px minimum`);
+    console.log('  Every target meets its tier: 44px, 36px or the 24px minimum');
   }
 
   // =========================================================================
@@ -1174,9 +1266,8 @@ try {
   }
 
   // The field as Chrome exposes it: `math` named "Equation", with MathLive's
-  // focusable textbox exposed inside it. The allow-listed nested-interactive
-  // entries are safe only while Chrome keeps that textbox in the tree, since
-  // axe-core still treats `math` children as presentational.
+  // focusable textbox exposed inside it. Check A's axe override for `math`
+  // children is safe only while Chrome keeps that textbox in the tree.
   const cdp = await namesPage.context().newCDPSession(namesPage);
   const { root } = await cdp.send('DOM.getDocument');
   const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'math-field' });
@@ -1322,7 +1413,7 @@ try {
   // Count by theme
   const byTheme = {};
   for (const f of findings) {
-    const match = f.id.match(/:(light|dark|high-contrast):/);
+    const match = f.id.match(/:(light|dark|high-contrast|forced-colors):/);
     if (match) {
       const theme = match[1];
       byTheme[theme] = (byTheme[theme] || 0) + 1;
