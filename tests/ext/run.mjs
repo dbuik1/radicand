@@ -98,6 +98,9 @@ try {
     await page.waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD', undefined, { timeout: 5000 });
     await page.waitForTimeout(FIELD_FOCUS_SETTLE);
   };
+  // What the field holds, read from the field itself: the source view
+  // mirrors it only while open.
+  const fieldLatex = () => page.evaluate(() => document.querySelector('math-field').getValue('latex'));
   const focusField = async () => {
     await page.locator('math-field').click();
     await fieldHasFocus();
@@ -220,7 +223,9 @@ try {
   });
 
   await section('typing reaches the source view', async () => {
-    // 2. Typing renders and round-trips into the LaTeX source view.
+    // 2. Typing renders and round-trips into the LaTeX source view, which
+    //    follows the field while open.
+    await page.locator('details.source > summary').click();
     await focusField();
     await page.keyboard.type('x^2+1');
     await page.waitForFunction(
@@ -267,15 +272,15 @@ try {
     check('the \\ finder suggests commands on the packaged origin', suggestions > 1, `${suggestions} suggestions`);
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      () => (document.querySelector('#source-input')?.value ?? '').includes('\\su'),
+      () => (document.querySelector('math-field')?.getValue('latex') ?? '').includes('\\su'),
       undefined,
       { timeout: 5000 },
     ).catch(() => {});
-    const finderSource = await page.locator('#source-input').inputValue();
+    const finderSource = await fieldLatex();
     check(
       'the \\ finder inserts the highlighted command',
       finderSource.includes('\\su'),
-      `source shows ${JSON.stringify(finderSource)}`,
+      `the field holds ${JSON.stringify(finderSource)}`,
     );
     await page.evaluate(() => {
       document.querySelector('math-field')?.setValue('');
@@ -327,15 +332,15 @@ try {
     await page.locator('[role="option"]').first().waitFor({ timeout: 10000 });
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      () => document.querySelector('#source-input')?.value.includes('\\forall'),
+      () => document.querySelector('math-field')?.getValue('latex').includes('\\forall'),
       undefined,
       { timeout: 5000 },
     ).catch(() => {});
-    const searchedSource = await page.locator('#source-input').inputValue();
+    const searchedSource = await fieldLatex();
     check(
       'symbol search inserts on the packaged origin',
       searchedSource.includes('\\forall'),
-      `source shows ${JSON.stringify(searchedSource)}`,
+      `the field holds ${JSON.stringify(searchedSource)}`,
     );
   });
 
@@ -394,12 +399,12 @@ try {
       fromMode.focused === 'quick-search-input' && fromMode.shown && fromMode.drawing,
       `focus ${JSON.stringify(fromMode.focused)}, drawing shown: ${fromMode.drawing}`,
     );
-    const before = await page.locator('#source-input').inputValue();
+    const before = await fieldLatex();
     await page.keyboard.type('empty set');
     await page.locator('#quick-search-listbox [role="option"]').first().waitFor({ timeout: 10000 });
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      (prior) => document.querySelector('#source-input')?.value !== prior,
+      (prior) => document.querySelector('math-field')?.getValue('latex') !== prior,
       before,
       { timeout: 5000 },
     ).catch(() => {});
@@ -409,7 +414,7 @@ try {
       .waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD', undefined, { timeout: 2000 })
       .catch(() => {});
     const afterEnter = await quickState();
-    const inserted = await page.locator('#source-input').inputValue();
+    const inserted = await fieldLatex();
     check(
       'Enter in the quick search inserts, closes it and returns to the field',
       inserted !== before && !afterEnter.shown && afterEnter.tag === 'MATH-FIELD',
@@ -489,11 +494,11 @@ try {
       await page.keyboard.press('ControlOrMeta+a');
       await page.keyboard.press('Backspace');
       await page.waitForTimeout(250); // the source view updates on a debounce
-      if ((await page.locator('#source-input').inputValue()).trim() === '') break;
+      if ((await fieldLatex()).trim() === '') break;
     }
     check(
       'equation cleared before the draw test',
-      (await page.locator('#source-input').inputValue()).trim() === '',
+      (await fieldLatex()).trim() === '',
     );
     await openTab('drawing');
     const surfaceBox = await page.locator('.draw-find__surface').boundingBox();
@@ -533,16 +538,16 @@ try {
     if (recognised) {
       await bestOption.click();
       await page.waitForFunction(
-        () => document.querySelector('#source-input')?.value.includes('\\forall'),
+        () => document.querySelector('math-field')?.getValue('latex').includes('\\forall'),
         undefined,
         { timeout: 5000 },
       ).catch(() => {});
     }
-    const drawnSource = await page.locator('#source-input').inputValue();
+    const drawnSource = await fieldLatex();
     check(
       'draw-to-find recognises and inserts on the packaged origin',
       drawnSource.includes('\\forall'),
-      `source shows ${JSON.stringify(drawnSource)}`,
+      `the field holds ${JSON.stringify(drawnSource)}`,
     );
     await openTab('symbols');
     const symbolsBack = await page
@@ -564,12 +569,12 @@ try {
     await page.getByRole('tab', { name: 'Styles', exact: true }).click();
     await page.getByRole('button', { name: 'Bold', exact: true }).click();
     await page.waitForFunction(
-      () => document.querySelector('#source-input')?.value.includes('\\mathbf'),
+      () => document.querySelector('math-field')?.getValue('latex').includes('\\mathbf'),
       undefined,
       { timeout: 5000 },
     ).catch(() => {});
-    const styledSource = await page.locator('#source-input').inputValue();
-    check('the Bold key applies bold to the selection', styledSource.includes('\\mathbf'), `source shows ${JSON.stringify(styledSource)}`);
+    const styledSource = await fieldLatex();
+    check('the Bold key applies bold to the selection', styledSource.includes('\\mathbf'), `the field holds ${JSON.stringify(styledSource)}`);
     const focusInField = await fieldHasFocus().then(() => true, () => false);
     check('the Bold key returns focus to the field', focusInField);
 
@@ -816,13 +821,13 @@ try {
     await page.evaluate(() => { window.__cleared = document.querySelector('math-field').setValue(''); });
     await row.click();
     await page.waitForFunction(
-      () => document.querySelector('#source-input')?.value.replace(/\s/g, '').includes('a+b'),
+      () => document.querySelector('math-field')?.getValue('latex').replace(/\s/g, '').includes('a+b'),
       undefined,
       { timeout: 5000 },
     ).catch(() => {});
     check(
       'a library entry inserts from the Library tab',
-      (await page.locator('#source-input').inputValue()).replace(/\s/g, '').includes('a+b'),
+      (await fieldLatex()).replace(/\s/g, '').includes('a+b'),
     );
     // The insert bumps the entry's use count; that debounced write landing
     // means the whole entry is in storage.
@@ -976,7 +981,7 @@ try {
     await page.keyboard.press('Space');
     const expanded = await page
       .waitForFunction(
-        () => document.querySelector('#source-input')?.value.includes('\\alpha'),
+        () => document.querySelector('math-field')?.getValue('latex').includes('\\alpha'),
         undefined,
         { timeout: 5000 },
       )
@@ -984,7 +989,7 @@ try {
     check(
       'a common shortcut confirms in the field',
       expanded,
-      `the source reads ${JSON.stringify(await page.locator('#source-input').inputValue())}`,
+      `the field holds ${JSON.stringify(await fieldLatex())}`,
     );
     await page.evaluate(() => document.querySelector('math-field').setValue(''));
   });

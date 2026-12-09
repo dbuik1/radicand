@@ -79,4 +79,24 @@ describe('text style keys', () => {
     fire('input');
     expect(keys(root)[0]!.getAttribute('aria-pressed')).toBe('false');
   });
+
+  it('reads no styles while hidden and catches up once shown', () => {
+    const { editor, element, fire } = stubEditor();
+    const root = buildStyleKeys(editor);
+    document.body.appendChild(root);
+    let shown = false;
+    root.checkVisibility = () => shown;
+    element.getValue.mockClear();
+    element.queryStyle.mockClear();
+    element.queryStyle.mockReturnValue('all');
+    fire('input');
+    fire('selection-change');
+    expect(element.getValue).not.toHaveBeenCalled();
+    expect(element.queryStyle).not.toHaveBeenCalled();
+    expect(keys(root)[0]!.getAttribute('aria-pressed')).toBe('false');
+    shown = true;
+    root.dispatchEvent(new FocusEvent('focusin'));
+    expect(keys(root)[0]!.getAttribute('aria-pressed')).toBe('true');
+    expect(element.getValue).toHaveBeenCalledTimes(1);
+  });
 });

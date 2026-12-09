@@ -76,7 +76,18 @@ describe('format-aware source view', () => {
   });
 
   it('reflects field changes back into the source when not focused', () => {
+    const details = document.querySelector<HTMLDetailsElement>('details.source')!;
+    details.open = true;
     api.setFromField('a+b');
+    expect(textarea.value).toBe('a+b');
+  });
+
+  it('brings a closed source up to date as it opens', () => {
+    const details = document.querySelector<HTMLDetailsElement>('details.source')!;
+    details.open = false;
+    api.setFromField('a+b');
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
     expect(textarea.value).toBe('a+b');
   });
 
