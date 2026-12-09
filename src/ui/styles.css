@@ -327,7 +327,8 @@
 
 /* ---- Dark theme ---------------------------------------------------------- */
 /* Contrast vs #080d17: text 18.1:1, muted 12.2:1, border 6.3:1, accent
-   and focus 8.1:1, danger 8.6:1. The focus ring is the accent, as in the
+   and focus 8.1:1, danger 8.6:1, hairline and quiet button edge (one
+   token) 3.3:1. The focus ring is the accent, as in the
    light theme, so the field's ring and every other ring are one colour;
    its 2px offset sets it apart from an accent-filled control. */
 :root[data-theme='dark'] {
@@ -338,7 +339,7 @@
   --color-text: #f4f7fc;
   --color-text-muted: #c3cde0;
   --color-border: #7f93b8;
-  --color-divider: #3d4f73;
+  --color-divider: #50658e;
   --color-quiet-edge: var(--color-divider);
   --color-accent: #5aabff;
   --color-accent-hover: #7dbdff;
@@ -422,7 +423,7 @@
     --color-text: #f4f7fc;
     --color-text-muted: #c3cde0;
     --color-border: #7f93b8;
-    --color-divider: #3d4f73;
+    --color-divider: #50658e;
     --color-quiet-edge: var(--color-divider);
     --color-accent: #5aabff;
     --color-accent-hover: #7dbdff;
@@ -3496,8 +3497,12 @@ a:not(.skip-link, .shortcut-list__link):hover {
     min-width: 180px;
   }
 
+  /* The bar and its hairline end at the column's edges, as the content
+     under it does. */
   .tabs {
     grid-template-columns: repeat(4, 128px);
+    margin-inline: var(--space-4);
+    padding-inline: 0;
   }
 
   /* The search box holds a phrase, not the column's width; the categories
