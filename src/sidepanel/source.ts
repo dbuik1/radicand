@@ -163,6 +163,13 @@ export function createSourceView(editor: EditorController): HTMLElement {
   // field would desync until blur).
   textarea.addEventListener('focus', () => editor.setAutoBoxEnabled(false));
   textarea.addEventListener('blur', () => editor.setAutoBoxEnabled(true));
+  // A selection copied from the braille box leaves its line-break marks behind.
+  textarea.addEventListener('copy', (event) => {
+    const selected = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd);
+    if (!selected.includes('\u200b') || !event.clipboardData) return;
+    event.clipboardData.setData('text/plain', selected.replaceAll('\u200b', ''));
+    event.preventDefault();
+  });
 
   details.appendChild(body);
 

@@ -2369,12 +2369,17 @@ input[type='number']::-webkit-outer-spin-button {
 
 /* Braille cells come from the panel's own braille face – large round dots
    on one fixed grid, the same on every platform – in full text colour so
-   each cell reads as a shape. */
+   each cell reads as a shape. A line breaks only after a blank cell, the
+   braille word space, never inside a word. The cells are sized so a 400px
+   panel holds 19 to a line, enough for a fraction such as the quadratic
+   formula's; only a word longer than a whole line is split, at the edge. */
 .source__input--braille {
   font-family: 'Radicand Braille', 'Segoe UI Symbol', 'Apple Braille', sans-serif;
-  font-size: 2.25rem;
-  line-height: 1.35;
+  font-size: 1.75rem;
+  line-height: 1.45;
   letter-spacing: 0;
+  overflow-wrap: break-word;
+  word-break: keep-all;
 }
 
 /* ---- Settings ------------------------------------------------------------- */

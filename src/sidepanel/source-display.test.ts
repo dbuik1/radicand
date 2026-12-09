@@ -43,7 +43,7 @@ describe('tidyTypst', () => {
 });
 
 describe('brailleBreaks', () => {
-  it('marks breaks after blank cells and between the parts of a fraction', () => {
-    expect(brailleBreaks('⠭⠀⠨⠅⠀⠹⠜⠃⠻⠌⠆⠼')).toBe('⠭⠀\u200b⠨⠅⠀\u200b⠹⠜⠃⠻\u200b⠌⠆⠼');
+  it('marks a break after each blank cell and nowhere inside a word', () => {
+    expect(brailleBreaks('⠭⠀⠨⠅⠀⠹⠜⠃⠻⠌⠆⠼')).toBe('⠭⠀\u200b⠨⠅⠀\u200b⠹⠜⠃⠻⠌⠆⠼');
   });
 });

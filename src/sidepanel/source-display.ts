@@ -104,13 +104,12 @@ export function tidyTypst(typst: string): string {
 }
 
 /**
- * Nemeth braille with the places a line may break marked by zero-width
- * spaces: after each blank cell, after a radical's termination indicator
- * (⠻) and before a fraction line (⠌), so a long fraction breaks between
- * its parts rather than at whichever cell meets the edge. Braille cells
- * are letters to the line breaker, which otherwise breaks a run of them
- * anywhere. The Copy button copies the text without the marks.
+ * Nemeth braille with a zero-width space after each blank cell, the only
+ * place a line may break: the blank cell is braille's word space, and a
+ * braille word split across lines reads as two words. Braille cells are
+ * letters to the line breaker, which treats U+2800 as one too. The Copy
+ * button and a copied selection both give the text without the marks.
  */
 export function brailleBreaks(braille: string): string {
-  return braille.replace(/\u2800(?!$)|\u283b(?=[^\u2800])|(?<=[^\u2800\u2838\u2820\u283b])(?=\u280c)/gu, (cell) => `${cell}\u200b`);
+  return braille.replace(/\u2800(?!$)/gu, '\u2800\u200b');
 }
