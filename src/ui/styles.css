@@ -1575,7 +1575,6 @@ details[open] > .disclosure__summary::before {
 }
 
 .source__input--readonly {
-  font-style: italic;
   color: var(--color-text-muted);
 }
 
