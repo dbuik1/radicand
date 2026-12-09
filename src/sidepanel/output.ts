@@ -218,15 +218,19 @@ export function createCopyStatus(editor: EditorController): HTMLElement {
     clearTimeout(timer);
     // A result in two sentences leads with what happened and then names the
     // next step; the first sentence is set in bold so it reads at a glance.
+    // The words are one inline run in one box, so the line wraps as a
+    // paragraph beside the mark rather than as two columns.
     const [, first, rest] = /^(.+?\.)\s+(.+)$/s.exec(text) ?? [];
+    const words = document.createElement('span');
     if (first && rest) {
       const lead = document.createElement('strong');
       lead.className = 'actions-bar__status-lead';
       lead.textContent = first;
-      element.replaceChildren(lead, ` ${rest}`);
+      words.append(lead, ` ${rest}`);
     } else {
-      element.textContent = text;
+      words.textContent = text;
     }
+    element.replaceChildren(words);
     element.hidden = false;
     element.classList.toggle('actions-bar__status--done', kind === 'done');
     element.classList.toggle('actions-bar__status--error', kind === 'error');

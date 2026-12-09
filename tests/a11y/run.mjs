@@ -699,7 +699,7 @@ try {
             ? `border ${style.borderTopStyle} ${style.borderTopWidth} ${style.borderTopColor}`
             : 'none',
         ringColour: outlined ? style.outlineColor : style.borderTopColor,
-        stroke: getComputedStyle(radical, '::before').backgroundColor,
+        stroke: getComputedStyle(radical.querySelector('.radical__sign path')).stroke,
         bar: getComputedStyle(radical, '::after').borderTopColor,
       };
     });

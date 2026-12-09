@@ -58,7 +58,7 @@ const OWNED: { part: InterfacePart; find: () => HTMLElement | null }[] = [
   { part: 'symbolCategories', find: () => query('.palette__tabs') },
   { part: 'source', find: () => query('details.source') },
   { part: 'copy', find: () => query('.copy-pair') },
-  { part: 'speak', find: () => query('.actions-bar > button.btn--secondary') },
+  { part: 'speak', find: () => query('.actions-bar > button.btn--quiet') },
   {
     part: 'saveToLibrary',
     find: () => {

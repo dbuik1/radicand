@@ -98,7 +98,12 @@ async function boot(): Promise<void> {
   const body = document.createElement('div');
   body.className = 'panel-body';
   mount.appendChild(body);
-  workspace = createWorkspace(editor, { onSearch: openQuickSearch });
+  // Marks the body while anything has scrolled under the tab bar, which
+  // then shows an edge (styles.css).
+  body.addEventListener('scroll', () => body.toggleAttribute('data-scrolled', body.scrollTop > 0), {
+    passive: true,
+  });
+  workspace =createWorkspace(editor, { onSearch: openQuickSearch });
   body.appendChild(workspace.root);
   // The hairline belongs to the source disclosure below it: with the source
   // switched off there is nothing under the line to separate.

@@ -256,6 +256,7 @@
   --radius-field: 14px;
   --radius-pill: 999px;
   --shadow-field: 0 1px 2px rgb(20 35 60 / 6%), 0 10px 24px -14px rgb(20 35 60 / 28%);
+  --shadow-popover: 0 2px 6px rgb(20 35 60 / 10%), 0 16px 32px -12px rgb(20 35 60 / 32%);
   --target-min: 24px; /* SC 2.5.8 */
 
   /* Motion: background/border 120ms ease-out, chevrons 150ms; all zeroed
@@ -297,6 +298,7 @@
   --color-primary-text: #ffffff;
   --color-done: #0f5132;
   --color-tint-text: #14233c;
+  --color-scroll-shadow: rgb(20 35 60 / 38%);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23414e66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
@@ -322,7 +324,7 @@
   --color-accent: #5aabff;
   --color-accent-hover: #7dbdff;
   --color-accent-active: #a3d0ff;
-  --color-accent-tint: #234a85;
+  --color-accent-tint: #1a3358;
   --color-accent-text: #06101f;
   --color-focus: #5aabff;
   --color-danger: #ff8a90;
@@ -338,6 +340,7 @@
   --color-primary-text: #080d17;
   --color-done: #8fe0b4;
   --color-tint-text: #ffffff;
+  --color-scroll-shadow: rgb(0 0 0 / 90%);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23c3cde0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
@@ -377,6 +380,7 @@
   --color-primary-text: #000000;
   --color-done: #ffffff;
   --color-tint-text: #000000;
+  --color-scroll-shadow: transparent;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
@@ -394,7 +398,7 @@
     --color-accent: #5aabff;
     --color-accent-hover: #7dbdff;
     --color-accent-active: #a3d0ff;
-    --color-accent-tint: #234a85;
+    --color-accent-tint: #1a3358;
     --color-accent-text: #06101f;
     --color-focus: #5aabff;
     --color-danger: #ff8a90;
@@ -410,6 +414,7 @@
     --color-primary-text: #080d17;
     --color-done: #8fe0b4;
     --color-tint-text: #ffffff;
+    --color-scroll-shadow: rgb(0 0 0 / 90%);
     --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23c3cde0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
@@ -523,7 +528,11 @@ body {
   margin: 0;
 }
 
+/* Above the actions and the body, so the `\` finder and the quick search
+   can open over them. */
 .editor-field {
+  position: relative;
+  z-index: 3;
   flex: none;
   display: block;
   margin: var(--space-3) var(--space-4) 0;
@@ -532,6 +541,8 @@ body {
 .panel-body {
   flex: 1;
   min-height: 0;
+  /* What scrolls into view for focus stops below the tab bar. */
+  scroll-padding-top: 48px;
   overflow-y: auto;
   overflow-x: hidden;
   display: flex;
@@ -560,11 +571,23 @@ body {
 
 /* Four equal tabs. The selected one is marked by weight and by a bar in the
    brand colour, never by colour alone (SC 1.4.1). */
+/* The bar stays at the top of the body while it scrolls, so a tab is never
+   a scroll away; once anything has scrolled beneath it, a soft edge shadow
+   says so. */
 .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 0 var(--space-2);
+  background: var(--color-bg);
   border-bottom: 1px solid var(--color-divider);
+  transition: box-shadow var(--motion-fast);
+}
+
+.panel-body[data-scrolled] .tabs {
+  box-shadow: 0 10px 12px -10px var(--color-scroll-shadow);
 }
 
 .tabs__tab {
@@ -697,8 +720,8 @@ body {
   flex: none;
   display: grid;
   grid-template-rows: auto minmax(var(--status-row), auto);
-  row-gap: var(--space-1);
-  padding: var(--space-3) var(--space-4) var(--space-1);
+  row-gap: 6px;
+  padding: var(--space-3) var(--space-4) var(--space-2);
   --status-row: calc(var(--font-small) * 1.45);
 }
 
@@ -756,7 +779,7 @@ body {
    the actions. It is out of the layout while there is nothing to say. */
 .actions-bar__status {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
   margin: 0;
   font-size: var(--font-small);
@@ -776,6 +799,8 @@ body {
   flex: none;
   width: 18px;
   height: 18px;
+  /* Centred on the first line, however many the result wraps to. */
+  margin-top: calc((1.45em - 18px) / 2);
   background: var(--color-done);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center / contain no-repeat;
@@ -808,10 +833,11 @@ body {
 /* ---- Equation field ------------------------------------------------------- */
 /* The field sits under a radical sign in the brand colour: a tick and a
    rising stroke in the left gutter, and a bar that is the frame's own top
-   edge. The stroke turns into the bar round the frame's top left corner,
-   and the bar follows the top right corner and ends in a short stroke down,
-   as a printed vinculum does. The gutter is kept narrow: width is what an
-   equation runs out of first. */
+   edge. Tick, stroke and bar are one SVG path (radical-sign.ts), so the
+   stroke meets the bar in a single join on the frame's square top left
+   corner. The bar follows the rounded top right corner and thins into the
+   frame's edge there, as a printed vinculum ends. The gutter is kept
+   narrow: width is what an equation runs out of first. */
 .radical {
   /* One weight for the whole sign, and for the focus ring that continues
      it, so stroke, bar and ring read as a single line. */
@@ -820,50 +846,49 @@ body {
   /* The equation sits in the middle of the frame however short it is. */
   display: flex;
   align-items: center;
-  min-height: 108px;
+  min-height: 92px;
+  /* The left margin is the sign's gutter: the tick's ink starts at its
+     left edge, which is the panel's content edge. */
   margin: var(--sign-weight) var(--sign-weight) 0 20px;
   background: var(--color-field);
-  border-radius: var(--radius-field);
+  border-radius: 0 var(--radius-field) var(--radius-field) var(--radius-field);
   box-shadow: 0 0 0 1px var(--color-border), var(--shadow-field);
 }
 
-/* The bar's inner edge is the frame's outer edge, so each corner's radius
-   is the frame's plus the stroke beside it. On the right the stroke thins
-   round the corner to the weight of the frame's own edge and ends where the
-   corner does, so the bar runs into the frame instead of stopping short. */
+/* The path draws in the frame's own coordinates and runs out into the
+   gutter and above the frame. */
+.radical__sign {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--color-brand);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The top right corner. Its inner edge is the frame's outer edge, so the
+   radius is the frame's plus the stroke beside it; the stroke thins round
+   the corner to the weight of the frame's own edge and ends where the
+   corner does, so the bar runs into the frame instead of stopping short.
+   The path's end lies under its straight start. */
 .radical::after {
   --sign-edge: 1px;
   content: '';
   position: absolute;
-  left: calc(-1 * var(--sign-weight));
   right: calc(-1 * var(--sign-edge));
   top: calc(-1 * var(--sign-weight));
+  width: calc(var(--radius-field) + var(--sign-weight) + 8px);
   height: calc(var(--radius-field) + var(--sign-weight));
   border: solid var(--color-brand);
-  border-width: var(--sign-weight) var(--sign-edge) 0 var(--sign-weight);
-  border-radius: calc(var(--radius-field) + var(--sign-weight)) calc(var(--radius-field) + var(--sign-edge)) 0 0 /
-    calc(var(--radius-field) + var(--sign-weight)) calc(var(--radius-field) + var(--sign-weight)) 0 0;
+  border-width: var(--sign-weight) var(--sign-edge) 0 0;
+  border-radius: 0 calc(var(--radius-field) + var(--sign-edge)) 0 0 / 0
+    calc(var(--radius-field) + var(--sign-weight)) 0 0;
   box-sizing: border-box;
-  pointer-events: none;
-}
-
-/* The tick keeps its size and the rising stroke stretches, so the sign
-   stays in proportion as the field grows with a tall equation. The rising
-   stroke's top end is centred on the bar's left edge (x = 20.5 of 22, half
-   the weight outside the frame), so the two meet as one line. */
-.radical::before {
-  content: '';
-  position: absolute;
-  left: -22px;
-  /* The rising stroke ends where the bar's corner ends, on the same line. */
-  top: var(--radius-field);
-  width: 22px;
-  height: calc(100% - var(--radius-field));
-  background: var(--color-brand);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 30'%3E%3Cpath d='M2.4 9.8 L4.8 8.2 L9 28.2' fill='none' stroke='%23000' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 0 100% / 12px 30px,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 100' preserveAspectRatio='none'%3E%3Cpath d='M9 100 L20.5 0' fill='none' stroke='%23000' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat 0 0 / 100% calc(100% - 1.8px);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 30'%3E%3Cpath d='M2.4 9.8 L4.8 8.2 L9 28.2' fill='none' stroke='%23000' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 0 100% / 12px 30px,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 100' preserveAspectRatio='none'%3E%3Cpath d='M9 100 L20.5 0' fill='none' stroke='%23000' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat 0 0 / 100% calc(100% - 1.8px);
   pointer-events: none;
 }
 
@@ -875,8 +900,8 @@ body {
   box-shadow: 0 0 0 var(--sign-weight) var(--color-focus), var(--shadow-field);
 }
 
-.radical:focus-within::before {
-  background: var(--color-focus);
+.radical:focus-within .radical__sign {
+  color: var(--color-focus);
 }
 
 .radical:focus-within::after {
@@ -891,7 +916,7 @@ body {
   position: relative;
   flex: 1;
   min-width: 0;
-  padding: 14px 20px;
+  padding: 6px 20px;
   /* Long equations scroll horizontally within the field rather than
      overflowing into (and being clipped by) the panel. With MathLive's
      `scrollIntoView`, the caret / newly inserted structure stays visible
@@ -1170,11 +1195,31 @@ details[open] > .disclosure__summary::before {
   align-self: flex-start;
 }
 
-/* ---- The `\` finder ------------------------------------------------------- */
-/* Sits directly under the equation field, in flow: nothing is overlaid, so
-   nothing can clip in a 320px panel. */
-.command-finder:not(:empty) {
-  margin-top: var(--space-1);
+/* ---- The `\` finder and the quick search -------------------------------- */
+/* Both open over the panel, anchored under the field and as wide as the
+   copy row they cover, so the row and the tabs never move while they are
+   open. Each is transient and owns the arrow keys while open, so it covers
+   nothing the user needs at that moment. */
+.command-finder,
+.quick-search {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 6px;
+}
+
+/* The finder is an empty box until it has a list or a note to show. */
+.command-finder:has(> :not([hidden])) {
+  padding: var(--space-1);
+  background: var(--color-field);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-popover);
+}
+
+.command-finder__empty {
+  padding: var(--space-2);
 }
 
 /* The finder never scrolls: focus stays in the equation field while it is
@@ -1184,23 +1229,25 @@ details[open] > .disclosure__summary::before {
 .command-finder__list {
   max-height: none;
   overflow-y: visible;
+  padding: 0;
+  background: transparent;
+  border: none;
 }
 
 /* ---- The quick search ----------------------------------------------------- */
-/* Ctrl+/ opens it under the field, where the `\` finder's list appears: one
-   surface holding the box, a key hint and the results, in flow like the
-   finder, so nothing covers the equation or clips in a narrow panel. */
+/* Ctrl+/ opens it where the `\` finder's list appears: one surface holding
+   the box, a key hint and the results. */
 .quick-search {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin-top: var(--space-2);
   padding: var(--space-3);
   background: var(--color-field);
   border: 1px solid var(--color-divider);
-  border-radius: var(--radius-field);
-  box-shadow: var(--shadow-field);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-popover);
 }
+
 
 /* The label belongs to its box: closer to it than the results are. */
 .quick-search > .field__label {
@@ -1216,6 +1263,9 @@ details[open] > .disclosure__summary::before {
 
 /* The surface is the popup's own; the list inside it needs no second frame. */
 .quick-search__list {
+  /* The list scrolls inside the surface before the surface outgrows a
+     short window. */
+  max-height: min(296px, 40vh);
   padding: 0;
   background: transparent;
   border: none;
@@ -1742,6 +1792,22 @@ details[open] > .disclosure__summary::before {
   background: var(--color-hover);
 }
 .btn--secondary:active {
+  background: var(--color-active);
+}
+
+/* The third rank, below the outlined secondary: no fill and a hairline
+   edge, for an action beside the copy buttons that is not a copy (Read
+   aloud). The label alone carries it, in the full text colour. */
+.btn--quiet {
+  color: var(--color-text);
+  background: transparent;
+  border-color: var(--color-divider);
+}
+.btn--quiet:hover {
+  background: var(--color-hover);
+  border-color: var(--color-border);
+}
+.btn--quiet:active {
   background: var(--color-active);
 }
 
@@ -2700,8 +2766,8 @@ a:not(.skip-link):hover {
   text-decoration: none;
   background: var(--color-accent-tint);
   border-radius: var(--radius-pill);
-  outline: 2px solid var(--color-brand);
-  outline-offset: 0;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .skip-link--back:focus {
@@ -2743,7 +2809,14 @@ a:not(.skip-link):hover {
   /* The field spans the window, so a short frame holds a line of maths;
      it still grows with a tall equation. */
   .radical {
-    min-height: 88px;
+    min-height: 72px;
+  }
+
+  /* A line of maths sits in the middle of the wide frame, not stranded at
+     its left end; one wider than the frame starts at the left as usual, so
+     none of it is pushed out of reach. */
+  .math-field::part(content) {
+    justify-content: safe center;
   }
 
   .actions-bar .btn {
@@ -2840,11 +2913,12 @@ a:not(.skip-link):hover {
   .radical:focus-within {
     outline: 3px solid Highlight;
   }
-  .radical::before {
-    background: CanvasText;
+  .radical__sign {
+    forced-color-adjust: none;
+    color: CanvasText;
   }
-  .radical:focus-within::before {
-    background: Highlight;
+  .radical:focus-within .radical__sign {
+    color: Highlight;
   }
   .radical::after {
     border-color: CanvasText;

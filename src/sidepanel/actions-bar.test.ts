@@ -55,7 +55,7 @@ describe('failures beside the equation', () => {
 
   it('shows and speaks why Read aloud has nothing to read', () => {
     document.body.appendChild(createActionsBar(stubEditor(true)));
-    document.querySelector<HTMLButtonElement>('.actions-bar > button.btn--secondary')!.click();
+    document.querySelector<HTMLButtonElement>('.actions-bar > button.btn--quiet')!.click();
     expect(line().textContent).toBe('Nothing to read. The equation is empty.');
     expect(line().hidden).toBe(false);
     expect(alert()).toBe('Nothing to read. The equation is empty.');
@@ -73,7 +73,7 @@ describe('failures beside the equation', () => {
   it('shows and speaks what to install when no voice runs on this computer', () => {
     document.body.appendChild(createActionsBar(stubEditor(false)));
     for (const listener of speechListeners) listener('no-voice');
-    const message = "No voice installed. Add one in your system's speech settings.";
+    const message = "No voice installed. Add one in your system’s speech settings.";
     expect(line().textContent).toBe(message);
     expect(line().classList.contains('actions-bar__status--error')).toBe(true);
     expect(alert()).toBe(message);

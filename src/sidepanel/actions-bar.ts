@@ -21,7 +21,7 @@ import { bindPart, bindToSettings, isPartShown } from './part-visibility';
 import { onSpeakingChange, onSpeechEvent, speakAloud, stopSpeaking, warmUpSpeech } from './speech';
 
 /** Shown and spoken when this computer has no voice that reads offline. */
-const NO_VOICE_MESSAGE = "No voice installed. Add one in your system's speech settings.";
+const NO_VOICE_MESSAGE = "No voice installed. Add one in your system’s speech settings.";
 
 export function createActionsBar(editor: EditorController): HTMLElement {
   const zone = document.createElement('div');
@@ -42,7 +42,7 @@ export function createActionsBar(editor: EditorController): HTMLElement {
   // "Stop reading, pressed", stating the state twice.
   const speakBtn = document.createElement('button');
   speakBtn.type = 'button';
-  speakBtn.className = 'btn btn--secondary';
+  speakBtn.className = 'btn btn--quiet';
   speakBtn.textContent = 'Read aloud';
   bindPart('speak', speakBtn);
   let speaking = false;

@@ -32,6 +32,7 @@ import { installAccentClickRedirect, installLimitArrowKeys } from './navigation'
 import { installMatrixKeys } from './matrix';
 import { depthAtOffset } from './offsets';
 import { createCommandFinder } from './finder';
+import { drawRadicalSign } from './radical-sign';
 import { installSelectionCapture, wrapIntoFirstSlot } from './selection-wrap';
 import type { EditorTriggers, FinderInsertListener } from './contracts';
 
@@ -167,6 +168,7 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
   const frame = document.createElement('div');
   frame.className = 'radical';
   host.appendChild(frame);
+  frame.appendChild(drawRadicalSign(frame));
   frame.appendChild(mf);
   // The frame is taller than a one-line equation; a press on the space
   // above or below the field belongs to the field.

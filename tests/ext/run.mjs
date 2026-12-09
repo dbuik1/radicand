@@ -1203,11 +1203,11 @@ try {
         window.__spoken.length = 0;
         document.querySelector('math-field').setValue(value);
       }, latex);
-      await page.locator('.actions-bar > button.btn--secondary').click();
+      await page.locator('.actions-bar > button.btn--quiet').click();
       await page.waitForFunction(() => window.__spoken.length > 0, null, { timeout: 10000 });
       const text = await page.evaluate(() => window.__spoken[0].text);
       // The button is a toggle: put it back to rest for the next reading.
-      await page.locator('.actions-bar > button.btn--secondary').click();
+      await page.locator('.actions-bar > button.btn--quiet').click();
       return text;
     };
     const half = await spokenFor('\\frac{1}{2}');
@@ -1224,7 +1224,7 @@ try {
       window.__spoken.length = 0;
       document.querySelector('math-field').setValue('x');
     });
-    await page.locator('.actions-bar > button.btn--secondary').click();
+    await page.locator('.actions-bar > button.btn--quiet').click();
     const noVoice = await page
       .waitForFunction(() => /No voice installed/.test(document.querySelector('.actions-bar__status')?.textContent ?? ''), null, { timeout: 5000 })
       .then(() => true, () => false);
@@ -1334,11 +1334,11 @@ try {
       speechSynthesis.speak = (utterance) => window.__spoken.push(utterance.text);
       document.querySelector('math-field').setValue('\\frac{1}{2}');
     });
-    await page.locator('.actions-bar > button.btn--secondary').click();
+    await page.locator('.actions-bar > button.btn--quiet').click();
     await page.waitForFunction(() => window.__spoken.length > 0, null, { timeout: 10000 }).catch(() => {});
     const readAloud = await page.evaluate(() => window.__spoken[0]);
     check('Read aloud still speaks after braille', readAloud === 'one half', readAloud);
-    await page.locator('.actions-bar > button.btn--secondary').click();
+    await page.locator('.actions-bar > button.btn--quiet').click();
 
     await page.locator('#display-format').selectOption('latex');
     await page.evaluate(() => document.querySelector('math-field').setValue(''));
