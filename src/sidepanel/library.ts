@@ -88,6 +88,7 @@ export const exportLibrary = store.exportJson;
 export const parseLibraryFile = store.parseFile;
 export const importLibraryEntries = store.importEntries;
 export const addSeededEntries: (pack: readonly NewLibraryEntry[]) => number = store.addSeeded;
+export const countMissingEntries: (pack: readonly NewLibraryEntry[]) => number = store.countMissing;
 export const removeSeededEntries = store.removeSeeded;
 export const hasSeededEntries = store.hasSeeded;
 /** The library entry a fully typed `\trigger` confirms to, if any. */

@@ -30,6 +30,7 @@ import {
 import type { FormProblem, RadioGroup } from './library-form';
 import {
   addSeededShortcuts,
+  countMissingShortcuts,
   addShortcut,
   areShortcutsReadOnly,
   shortcutsLoadProblem,
@@ -290,8 +291,9 @@ export function buildCustomShortcutsPanel(
 
   // Formulae's triggers and anything MathLive treats as a command are left
   // out, so the set can never shadow either.
-  const addCommon = (): number =>
-    addSeededShortcuts(COMMON_SHORTCUTS.filter((entry) => !unavailable(entry.trigger)));
+  const commonSet = (): typeof COMMON_SHORTCUTS =>
+    COMMON_SHORTCUTS.filter((entry) => !unavailable(entry.trigger));
+  const addCommon = (): number => addSeededShortcuts(commonSet());
 
   const editForm = (shortcut: Shortcut, hooks: FormHooks): HTMLElement =>
     createShortcutForm({
@@ -378,6 +380,7 @@ export function buildCustomShortcutsPanel(
       addLabel: 'Add common shortcuts',
       removeLabel: 'Remove common shortcuts',
       add: addCommon,
+      missing: () => countMissingShortcuts(commonSet()),
       alreadyAdded: 'The common shortcuts are already in your list',
     },
     nextStep: 'Try one in the equation.',
