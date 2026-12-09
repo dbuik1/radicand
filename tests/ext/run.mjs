@@ -704,9 +704,10 @@ try {
 
     await page.locator('#set-parts-restore').focus();
     await page.keyboard.press('Enter');
+    // The source steps aside while Settings is open, so it is checked as
+    // switched back on, not as visible.
     const restored = await page
-      .locator('details.source')
-      .waitFor({ state: 'visible', timeout: 5000 })
+      .waitForFunction(() => document.querySelector('details.source')?.hidden === false, undefined, { timeout: 5000 })
       .then(() => true, () => false);
     check('"Show every piece" brings the whole interface back', restored);
     // The button turns inert once nothing is hidden; focus stays on it, so

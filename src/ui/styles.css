@@ -541,6 +541,12 @@ body {
   visibility: hidden;
 }
 
+/* Settings is a page of its own: the equation's source under it would read
+   as one more setting, so it waits until Settings closes. */
+.app:has(.workspace[data-mode='settings']) .source {
+  display: none;
+}
+
 .editor-title {
   font-size: 1.25rem;
   font-weight: 700;
@@ -2308,6 +2314,134 @@ input[type='number']::-webkit-outer-spin-button {
     0 10px 12px -10px var(--color-scroll-shadow);
 }
 
+/* The Keyboard shortcuts heading and Close stay put the same way, under
+   the tab bar, which hands its scroll shadow to them while they are stuck. */
+.mode[data-mode='shortcuts'] > .mode__title,
+.mode[data-mode='shortcuts'] > .mode__close {
+  position: sticky;
+  top: var(--tabs-height, 0px);
+  z-index: 2;
+}
+
+.mode[data-mode='shortcuts'] > .mode__title {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  margin-block: calc(-1 * var(--space-3)) 0;
+  margin-inline: calc(-1 * var(--space-4));
+  padding: 0 var(--space-4);
+  background: var(--color-bg);
+  transition: box-shadow var(--motion-fast);
+}
+
+.mode[data-mode='shortcuts'] > .mode__close {
+  grid-row: 1;
+  grid-column: 2;
+  top: calc(var(--tabs-height, 0px) + 8px);
+  z-index: 3;
+  align-self: start;
+  margin-top: calc(8px - var(--space-3));
+}
+
+.panel-body[data-scrolled] .mode[data-mode='shortcuts']:not([hidden]) > .mode__title {
+  box-shadow:
+    0 1px 0 var(--color-divider),
+    0 10px 12px -10px var(--color-scroll-shadow);
+}
+
+.panel-body[data-scrolled]:has(.mode[data-mode='shortcuts']:not([hidden])) .tabs {
+  box-shadow: none;
+}
+
+.panel-body:has(.mode[data-mode='shortcuts']:not([hidden])) {
+  scroll-padding-top: calc(var(--tabs-height, 0px) + 64px);
+}
+
+/* A short choice as one row of segments: cells at their words' widths
+   sharing the spare room, inside one 44px track like a field, the chosen
+   one in the selected category chip's tint with an accent edge. The
+   radios stay native: each is laid over its whole cell, transparent, so a
+   click anywhere in the cell chooses it. */
+.segmented {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-field);
+}
+
+.segmented__option {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 36px;
+  padding: 2px 10px;
+  font-size: var(--font-small);
+  line-height: 1.2;
+  text-align: center;
+  color: var(--color-text);
+  border-radius: calc(var(--radius-control) - 3px);
+  cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+
+.segmented__option:hover {
+  background: var(--color-hover);
+}
+
+.segmented__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented__option:has(> .segmented__input:checked) {
+  color: var(--color-tint-text);
+  background: var(--color-accent-tint);
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
+}
+
+.segmented__option:has(> .segmented__input:focus-visible) {
+  z-index: 1;
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* At 320px five sizes share 286px: the cells give up their padding first. */
+@media (max-width: 359px) {
+  .segmented__option {
+    padding-inline: 4px;
+    font-size: 0.875rem;
+  }
+}
+
+/* The chosen segment is state, not chrome: it must survive forced colours. */
+@media (forced-colors: active) {
+  .segmented__option:has(> .segmented__input:checked) {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+}
+
+/* No local voice: a plain line in the select's place. */
+.settings__voice-none {
+  margin: 0;
+  font-size: var(--font-small);
+  line-height: 1.45;
+}
+
 /* What scrolls into view for focus stops below that heading. */
 .panel-body:has(.mode:not([hidden]) > .settings__form) {
   scroll-padding-top: 64px;
@@ -2405,14 +2539,6 @@ input[type='number']::-webkit-outer-spin-button {
   border-radius: 50%;
   -webkit-mask: none;
   mask: none;
-}
-
-.field--radios {
-  gap: var(--space-2);
-}
-
-.field--radios .field__row {
-  gap: 10px;
 }
 
 /* Buttons that act at once sit side by side at their natural width. */
