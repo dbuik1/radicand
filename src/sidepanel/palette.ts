@@ -261,8 +261,10 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   popover.setAttribute('aria-labelledby', 'matrix-picker-heading');
   popover.hidden = true;
 
+  // The group's name for assistive tech; on screen the live size caption
+  // heads the picker, and a visible heading would say the same thing.
   const heading = document.createElement('div');
-  heading.className = 'matrix-picker__heading';
+  heading.className = 'visually-hidden';
   heading.id = 'matrix-picker-heading';
   heading.textContent = 'Custom matrix size';
 
@@ -432,9 +434,12 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
 
   wireGridNavigation(cells);
 
-  // Manual entry path: labels above the inputs, Insert alongside.
+  // Manual entry path, beside the grid: the size caption, the two inputs
+  // with labels above them, and Insert under them.
   const manual = document.createElement('div');
   manual.className = 'matrix-picker__manual';
+  const inputs = document.createElement('div');
+  inputs.className = 'matrix-picker__inputs';
 
   const rowsField = document.createElement('div');
   rowsField.className = 'matrix-picker__field';
@@ -498,14 +503,10 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
     trigger.setAttribute('aria-expanded', 'false');
   });
 
-  manual.appendChild(rowsField);
-  manual.appendChild(colsField);
-  manual.appendChild(insertBtn);
+  inputs.append(rowsField, colsField);
+  manual.append(status, inputs, insertBtn);
 
-  popover.appendChild(heading);
-  popover.appendChild(grid);
-  popover.appendChild(status);
-  popover.appendChild(manual);
+  popover.append(heading, grid, manual);
 
   trigger.addEventListener('click', () => {
     popover.hidden = !popover.hidden;

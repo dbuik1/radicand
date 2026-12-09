@@ -266,7 +266,7 @@ async function copyEquationImage(editor: EditorController, trigger: HTMLElement)
   }
 }
 
-/** The Copy as image button, in a row of its own inside the source view. */
+/** The Copy as image button, at the end of the source view's control row. */
 export function createImageCopyControl(editor: EditorController): HTMLElement {
   const row = document.createElement('div');
   row.className = 'source__image';
