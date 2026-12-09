@@ -16,7 +16,15 @@ import type { EditorController } from './editor';
 import { announce, report } from './a11y';
 import { button, createEntryListView, listed, renderPreview } from './entry-list-view';
 import type { EntryListView, FormHooks } from './entry-list-view';
-import { createFormShell, createLatexEditor, formField, textInput, triggerHint } from './library-form';
+import {
+  cleanTrigger,
+  createFieldError,
+  createFormShell,
+  createLatexEditor,
+  formField,
+  textInput,
+  triggerHint,
+} from './library-form';
 import type { FormProblem } from './library-form';
 import {
   addSeededShortcuts,
@@ -115,11 +123,6 @@ function resolveRepeats(
   return { entries: kept, dropped };
 }
 
-/** The trigger as typed in the form: a leading backslash is allowed. */
-function cleanTrigger(value: string): string {
-  return value.trim().replace(/^\\/, '');
-}
-
 interface ShortcutFormOptions {
   heading: string;
   submitLabel: string;
@@ -131,63 +134,48 @@ interface ShortcutFormOptions {
 
 /**
  * The add/edit form: Trigger (focused on mount), LaTeX with its preview,
- * Name and Keywords. A field's problem shows once that field has been
- * edited, or on an attempt to save – an empty new form opens clean.
+ * Name and Keywords. A field's problem shows once that field is left
+ * changed, or on an attempt to save – an empty new form opens clean.
  */
 function createShortcutForm(options: ShortcutFormOptions): HTMLFormElement {
   const initial = options.initial;
   const triggerInput = textInput(initial?.trigger ?? '', false);
-  const triggerError = document.createElement('p');
-  triggerError.className = 'field__error';
-  triggerError.setAttribute('role', 'status');
+  const triggerError = createFieldError(triggerInput);
   const nameInput = textInput(initial?.name ?? '');
   const keywordsInput = textInput(initial?.keywords ?? '');
-
-  let attempted = false;
-  let triggerTouched = false;
-  let latexTouched = initial !== undefined;
 
   const latex = createLatexEditor({
     initial: initial?.latex ?? '',
     emptyMessage: 'Enter the LaTeX this shortcut inserts.',
-    onInput: () => {
-      latexTouched = true;
-      refresh();
-    },
+    onInput: () => refresh(),
   });
 
-  const refresh = (): FormProblem | null => {
+  const triggerIssue = (): string | null => {
     const trigger = cleanTrigger(triggerInput.value);
-    const triggerIssue =
-      trigger === ''
-        ? 'Enter a trigger of two or more letters.'
-        : (triggerProblem(trigger, initial?.id)?.message ?? null);
-    const showTrigger = triggerIssue !== null && (attempted || triggerTouched);
-    triggerError.textContent = showTrigger ? (triggerIssue ?? '') : '';
-    triggerInput.setAttribute('aria-invalid', String(showTrigger));
+    return trigger === ''
+      ? 'Enter a trigger of two or more letters.'
+      : (triggerProblem(trigger, initial?.id)?.message ?? null);
+  };
 
-    // The LaTeX box validates (and paints its own problem) only once it is
-    // in play, so a fresh form does not open on an error.
-    const latexValid = attempted || latexTouched ? latex.validate() : latex.value() !== '';
-    return triggerIssue !== null
-      ? { control: triggerInput, message: triggerIssue }
+  /** Re-validate; `reveal` shows every field's problem (see FieldError). */
+  const refresh = (reveal = false): FormProblem | null => {
+    const trigger = triggerIssue();
+    triggerError.update(trigger, reveal);
+    const latexValid = latex.validate(reveal);
+    return trigger !== null
+      ? { control: triggerInput, message: trigger }
       : !latexValid
-        ? { control: latex.input, message: latex.problem() || 'Enter the LaTeX this shortcut inserts.' }
+        ? { control: latex.input, message: latex.problem() }
         : null;
   };
 
-  triggerInput.addEventListener('input', () => {
-    triggerTouched = true;
-    refresh();
-  });
+  triggerInput.addEventListener('input', () => refresh());
+  triggerInput.addEventListener('change', () => triggerError.update(triggerIssue(), true));
 
   const { form, buttons } = createFormShell({
     title: options.heading,
     submitLabel: options.submitLabel,
-    check: () => {
-      attempted = true;
-      return refresh();
-    },
+    check: () => refresh(true),
     submit: () =>
       options.onSubmit({
         trigger: cleanTrigger(triggerInput.value),
@@ -201,14 +189,14 @@ function createShortcutForm(options: ShortcutFormOptions): HTMLFormElement {
 
   latex.field.appendChild(latex.preview);
   form.append(
-    formField('Trigger', triggerInput, triggerHint(), triggerError),
+    formField('Trigger', triggerInput, triggerHint(), triggerError.line),
     latex.field,
     formField('Name (optional)', nameInput),
     formField('Keywords (optional)', keywordsInput),
     buttons,
   );
-  if (initial !== undefined) latex.validate();
-  refresh();
+  // An edited shortcut's problems show at once; a new one opens clean.
+  refresh(initial !== undefined);
   queueMicrotask(() => triggerInput.focus());
   return form;
 }
@@ -436,20 +424,21 @@ function planImport(imported: Shortcut[], fileName: string) {
     const commands = blocked
       .filter((entry) => !inLibrary.includes(entry.trigger))
       .map((entry) => entry.trigger);
+    const named = (triggers: string[]): string => listed(triggers.map((t) => `\\${t}`));
     const note = document.createElement('p');
     note.className = 'field__hint';
     const sentences: string[] = [];
     if (inLibrary.length > 0) {
       const one = inLibrary.length === 1;
       sentences.push(
-        `${listed(inLibrary)} ${one ? 'is a formula’s trigger' : 'are formulae’s triggers'} ` +
+        `${named(inLibrary)} ${one ? 'is a formula’s trigger' : 'are formulae’s triggers'} ` +
           `and will be skipped. Change ${one ? 'it' : 'them'} in the Library to import ${one ? 'it' : 'them'}.`,
       );
     }
     if (commands.length > 0) {
       const one = commands.length === 1;
       sentences.push(
-        `${listed(commands.map((t) => `\\${t}`))} ${one ? 'is a LaTeX command' : 'are LaTeX commands'} ` +
+        `${named(commands)} ${one ? 'is a LaTeX command' : 'are LaTeX commands'} ` +
           'and will be skipped.',
       );
     }

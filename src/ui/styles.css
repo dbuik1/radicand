@@ -1738,16 +1738,30 @@ details[open] > .disclosure__summary::before {
   color: var(--color-text-muted);
 }
 
-/* Invalid input state: never colour alone – a visible message accompanies
-   the border (wired per control in the views). */
+/* Invalid input state: never colour alone – the border doubles in width,
+   which forced colours keep, and a marked error line accompanies it. */
 input:user-invalid,
-.field__control--invalid {
+.field__control--invalid,
+.field__control[aria-invalid='true'] {
   border: 2px solid var(--color-danger);
 }
 
+/* A form field gives the extra pixel back, so its text does not shift. */
+.library-form__field .field__control[aria-invalid='true'] {
+  padding: calc(var(--space-1) - 1px) 11px;
+}
+
+/* An error line differs from a hint by weight and by a bar at its start
+   (a border, so forced colours keep it), not by colour alone. */
 .field__error {
   font-size: var(--font-caption);
+  font-weight: 600;
   color: var(--color-danger);
+}
+
+.field__error:not(:empty) {
+  border-inline-start: 3px solid currentColor;
+  padding-inline-start: var(--space-2);
 }
 
 /* A library hit in the search results renders its saved body where a
