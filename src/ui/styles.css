@@ -297,6 +297,7 @@
   --color-primary-text: #ffffff;
   --color-done: #0f5132;
   --color-tint-text: #14233c;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23414e66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* ---- Light theme (explicit user choice) ---------------------------------- */
@@ -306,8 +307,9 @@
 
 /* ---- Dark theme ---------------------------------------------------------- */
 /* Contrast vs #080d17: text 18.1:1, muted 12.2:1, border 6.3:1, accent
-   8.1:1, focus 13.5:1, danger 8.6:1. The focus ring is amber, a hue nothing else in the palette uses, so it stays visible
-   on filled controls too. */
+   and focus 8.1:1, danger 8.6:1. The focus ring is the accent, as in the
+   light theme, so the field's ring and every other ring are one colour;
+   its 2px offset sets it apart from an accent-filled control. */
 :root[data-theme='dark'] {
   color-scheme: dark;
   --color-bg: #080d17;
@@ -322,7 +324,7 @@
   --color-accent-active: #a3d0ff;
   --color-accent-tint: #234a85;
   --color-accent-text: #06101f;
-  --color-focus: #ffd166;
+  --color-focus: #5aabff;
   --color-danger: #ff8a90;
   --color-slider-track: #3d4f73;
   --color-kbd-border: #7f93b8;
@@ -336,6 +338,7 @@
   --color-primary-text: #080d17;
   --color-done: #8fe0b4;
   --color-tint-text: #ffffff;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23c3cde0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* ---- High-contrast theme (explicit user choice) -------------------------- */
@@ -358,7 +361,8 @@
   --color-accent-tint: #ffd60a;
   --color-accent-text: #000000;
   /* Cyan, not the yellow accent, so the ring shows on accent-filled
-     controls: 16.7:1 on black. */
+     controls: 16.7:1 on black. The equation field's ring and sign take it
+     too, so focus has one colour here as in the other themes. */
   --color-focus: #00e5ff;
   --color-danger: #ff6b6b;
   --color-slider-track: #ffffff;
@@ -373,6 +377,7 @@
   --color-primary-text: #000000;
   --color-done: #ffffff;
   --color-tint-text: #000000;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* The "System" theme's dark half: applied while no explicit theme is chosen
@@ -391,7 +396,7 @@
     --color-accent-active: #a3d0ff;
     --color-accent-tint: #234a85;
     --color-accent-text: #06101f;
-    --color-focus: #ffd166;
+    --color-focus: #5aabff;
     --color-danger: #ff8a90;
     --color-slider-track: #3d4f73;
     --color-kbd-border: #7f93b8;
@@ -405,6 +410,7 @@
     --color-primary-text: #080d17;
     --color-done: #8fe0b4;
     --color-tint-text: #ffffff;
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23c3cde0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
 
@@ -502,7 +508,7 @@ body {
   align-items: center;
   gap: var(--space-2);
   min-height: 36px;
-  padding: var(--space-4) var(--space-4) 0;
+  padding: var(--space-3) var(--space-4) 0;
 }
 
 /* Settings keeps the right edge whether or not the heading is shown. */
@@ -520,7 +526,7 @@ body {
 .editor-field {
   flex: none;
   display: block;
-  margin: 14px var(--space-4) 0;
+  margin: var(--space-3) var(--space-4) 0;
 }
 
 .panel-body {
@@ -563,7 +569,7 @@ body {
 
 .tabs__tab {
   position: relative;
-  min-height: 46px;
+  min-height: 36px;
   padding: 0 2px;
   font: inherit;
   color: var(--color-text-muted);
@@ -600,6 +606,13 @@ body {
   outline-offset: -3px;
 }
 
+/* At 320px four labels at full size run into each other. */
+@media (max-width: 359px) {
+  .tabs__tab {
+    font-size: var(--font-small);
+  }
+}
+
 /* A view opened over a tab has a title and, where it can be dismissed, a
    close button. Close is DOM-last (so it is the view's last Tab stop) but
    drawn beside the title, which is what the grid is for. */
@@ -613,7 +626,7 @@ body {
   align-items: center;
   column-gap: var(--space-2);
   row-gap: var(--space-3);
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
 }
 
 /* Focus is moved onto a view when it opens so a screen reader lands on it;
@@ -665,14 +678,23 @@ body {
 }
 
 /* The actions sit directly under the field and outside the scrolling body,
-   so they stay beside the equation they act on. The zone is out of the
-   layout once the toolbar is switched off and the result line is empty. */
+   so they stay beside the equation they act on. The second row is held for
+   the result line whether or not it has anything to say, so a copy never
+   moves the tabs. The zone is out of the layout once the toolbar is
+   switched off and the result line is empty. */
 .actions {
   flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 14px var(--space-4) 18px;
+  display: grid;
+  grid-template-rows: auto minmax(var(--status-row), auto);
+  row-gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  --status-row: calc(var(--font-small) * 1.45);
+}
+
+/* Only the row is held: the line itself, while hidden, is out of the
+   layout, so it is never an empty box. */
+.actions > .actions-bar__status {
+  grid-row: 2;
 }
 
 .actions:not(:has(> :not([hidden]))) {
@@ -705,6 +727,20 @@ body {
   flex-grow: 2;
 }
 
+/* Three buttons do not fit one row in a narrow panel. The main copy takes
+   the first row to itself and the two secondaries share the second, so
+   Read aloud never wraps alone into the widest button on screen. */
+@media (max-width: 359px) {
+  .actions-bar:has(> .copy-pair:not([hidden])):has(> .btn:not([hidden])) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .actions-bar:has(> .btn:not([hidden])) .copy-pair__main {
+    grid-column: 1 / -1;
+  }
+}
+
 /* The result of a copy, a save or an import, on a line of its own under
    the actions. It is out of the layout while there is nothing to say. */
 .actions-bar__status {
@@ -713,6 +749,15 @@ body {
   gap: var(--space-2);
   margin: 0;
   font-size: var(--font-small);
+  line-height: 1.45;
+}
+
+/* A narrow panel shows the result in the caption size, so the line with
+   its next step still fits on one row. */
+@media (max-width: 359px) {
+  .actions-bar__status {
+    font-size: var(--font-caption);
+  }
 }
 
 .actions-bar__status--done::before {
@@ -757,12 +802,15 @@ body {
    as a printed vinculum does. The gutter is kept narrow: width is what an
    equation runs out of first. */
 .radical {
+  /* One weight for the whole sign, and for the focus ring that continues
+     it, so stroke, bar and ring read as a single line. */
+  --sign-weight: 3px;
   position: relative;
   /* The equation sits in the middle of the frame however short it is. */
   display: flex;
   align-items: center;
-  min-height: 132px;
-  margin: 4px 4px 0 20px;
+  min-height: 108px;
+  margin: var(--sign-weight) var(--sign-weight) 0 20px;
   background: var(--color-field);
   border-radius: var(--radius-field);
   box-shadow: 0 0 0 1px var(--color-border), var(--shadow-field);
@@ -776,20 +824,22 @@ body {
   --sign-edge: 1px;
   content: '';
   position: absolute;
-  left: -4px;
+  left: calc(-1 * var(--sign-weight));
   right: calc(-1 * var(--sign-edge));
-  top: -4px;
-  height: calc(var(--radius-field) + 4px);
+  top: calc(-1 * var(--sign-weight));
+  height: calc(var(--radius-field) + var(--sign-weight));
   border: solid var(--color-brand);
-  border-width: 4px var(--sign-edge) 0 4px;
-  border-radius: calc(var(--radius-field) + 4px) calc(var(--radius-field) + var(--sign-edge)) 0 0 /
-    calc(var(--radius-field) + 4px) calc(var(--radius-field) + 4px) 0 0;
+  border-width: var(--sign-weight) var(--sign-edge) 0 var(--sign-weight);
+  border-radius: calc(var(--radius-field) + var(--sign-weight)) calc(var(--radius-field) + var(--sign-edge)) 0 0 /
+    calc(var(--radius-field) + var(--sign-weight)) calc(var(--radius-field) + var(--sign-weight)) 0 0;
   box-sizing: border-box;
   pointer-events: none;
 }
 
 /* The tick keeps its size and the rising stroke stretches, so the sign
-   stays in proportion as the field grows with a tall equation. */
+   stays in proportion as the field grows with a tall equation. The rising
+   stroke's top end is centred on the bar's left edge (x = 20.5 of 22, half
+   the weight outside the frame), so the two meet as one line. */
 .radical::before {
   content: '';
   position: absolute;
@@ -799,29 +849,29 @@ body {
   width: 22px;
   height: calc(100% - var(--radius-field));
   background: var(--color-brand);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 30'%3E%3Cpath d='M2.2 9.6 L4.6 8 L9 27.8' fill='none' stroke='%23000' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 0 100% / 12px 30px,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 100' preserveAspectRatio='none'%3E%3Cpath d='M9 100 L20 0' fill='none' stroke='%23000' stroke-width='4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat 0 0 / 100% calc(100% - 2.2px);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 30'%3E%3Cpath d='M2.2 9.6 L4.6 8 L9 27.8' fill='none' stroke='%23000' stroke-width='4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 0 100% / 12px 30px,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 100' preserveAspectRatio='none'%3E%3Cpath d='M9 100 L20 0' fill='none' stroke='%23000' stroke-width='4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat 0 0 / 100% calc(100% - 2.2px);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 30'%3E%3Cpath d='M2.4 9.8 L4.8 8.2 L9 28.2' fill='none' stroke='%23000' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 0 100% / 12px 30px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 100' preserveAspectRatio='none'%3E%3Cpath d='M9 100 L20.5 0' fill='none' stroke='%23000' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat 0 0 / 100% calc(100% - 1.8px);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 30'%3E%3Cpath d='M2.4 9.8 L4.8 8.2 L9 28.2' fill='none' stroke='%23000' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 0 100% / 12px 30px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 100' preserveAspectRatio='none'%3E%3Cpath d='M9 100 L20.5 0' fill='none' stroke='%23000' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat 0 0 / 100% calc(100% - 1.8px);
   pointer-events: none;
 }
 
 /* The field holds focus most of the time, so its ring is the frame's own
-   edge drawn heavier in the focus colour, and the sign takes that colour
-   with it: one shape, not a ring over a bar. */
+   edge drawn at the sign's weight in the focus colour every other control
+   uses, and the sign takes that colour with it: one shape, not a ring over
+   a bar. */
 .radical:focus-within {
-  box-shadow: 0 0 0 3px var(--color-accent), var(--shadow-field);
+  box-shadow: 0 0 0 var(--sign-weight) var(--color-focus), var(--shadow-field);
 }
 
 .radical:focus-within::before {
-  background: var(--color-accent);
+  background: var(--color-focus);
 }
 
 .radical:focus-within::after {
-  --sign-edge: 3px;
-  border-color: var(--color-accent);
+  --sign-edge: var(--sign-weight);
+  border-color: var(--color-focus);
 }
-
 
 .math-field {
   /* A block, not a flex box: MathLive's content box must keep the field's
@@ -852,6 +902,11 @@ body {
   /* Theme MathLive's caret / selection / placeholder colours: caret and
      selection take the accent (selection fill is the accent tint). */
   --caret-color: var(--color-accent);
+  /* A \command being typed is set in the text colour: MathLive's own
+     tinted default falls under 4.5:1 on the dark and high-contrast fields. */
+  --latex-color: var(--color-text);
+  /* MathLive reads this one instead while the system prefers dark. */
+  --primary: var(--color-text);
   --selection-background-color: var(--color-accent-tint);
   --selection-color: var(--color-tint-text);
   /* Don't fill the whole containing group with a dark block – keep it subtle. */
@@ -899,11 +954,11 @@ body {
 
 .slash-hint__action {
   min-width: var(--target-min);
-  min-height: var(--target-min);
-  padding: var(--space-1) var(--space-2);
+  min-height: 36px;
+  padding: 2px 12px;
   font: inherit;
-  font-size: var(--font-caption);
-  font-weight: 600;
+  font-size: var(--font-small);
+  font-weight: 500;
   color: var(--color-text);
   background: var(--color-btn-bg);
   border: 1px solid var(--color-border);
@@ -964,12 +1019,17 @@ details[open] > .disclosure__summary::before {
 }
 
 /* ---- Symbol search -------------------------------------------------------- */
-/* The label sits above the box; results open inline below it, in document
-   flow, so nothing overlays the keys. */
+/* The label sits beside the box, which saves a line over the keys; results
+   open inline below both, in document flow, so nothing overlays the keys. */
 .symbol-search {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.symbol-search > :not(.field__label, .field__control) {
+  grid-column: 1 / -1;
 }
 
 .symbol-search__count {
@@ -1005,27 +1065,42 @@ details[open] > .disclosure__summary::before {
   cursor: pointer;
 }
 
-/* The active row is marked the way the rest of the panel marks a selection
-   (the matrix picker's in-range cells, the menu's focused item): the accent
-   tint filled in behind an accent ring, drawn inside the row so the list's
-   own edge never clips it. A solid accent slab reads as a button, and it
-   repaints the row's text and command on every arrow key. */
-.symbol-list__option--active {
+/* One selected-row mark for every list of options – the `\` finder, the
+   symbol search and the Draw candidates: the accent tint behind the row and
+   a short accent bar at its start. It stays quieter than the filled main
+   button, so the row reads as a choice, not as an action. */
+.symbol-list__option--active,
+.draw-find__option--best {
+  position: relative;
+  color: var(--color-tint-text);
   background: var(--color-accent-tint);
-  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.symbol-list__option--active::before,
+.draw-find__option--best::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-accent);
 }
 
 /* The high-contrast theme has no tints – its tint token resolves to the
-   accent itself – so there the fill is solid and the text goes with it. */
-:root[data-theme='high-contrast'] .symbol-list__option--active {
-  color: var(--color-accent-text);
+   accent itself – so there the fill alone marks the row, and the bar,
+   which would vanish into it, is dropped. */
+:root[data-theme='high-contrast'] .symbol-list__option--active::before,
+:root[data-theme='high-contrast'] .draw-find__option--best::before {
+  display: none;
 }
 
 .symbol-list__glyph {
   min-width: 28px;
   text-align: center;
   font-family: var(--font-math);
-  font-size: var(--font-label);
+  font-size: 1.125rem;
 }
 
 .symbol-list__name {
@@ -1041,7 +1116,7 @@ details[open] > .disclosure__summary::before {
 }
 
 .symbol-list__cmd {
-  max-width: 34%;
+  max-width: 45%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1052,12 +1127,14 @@ details[open] > .disclosure__summary::before {
 
 /* Against the tint fill the command stays muted, as it is on every other
    row; only where the fill is solid must it take the row's own colour. */
-:root[data-theme='high-contrast'] .symbol-list__option--active .symbol-list__cmd {
+:root[data-theme='high-contrast'] .symbol-list__option--active .symbol-list__cmd,
+:root[data-theme='high-contrast'] .draw-find__option--best .draw-find__cmd {
   color: inherit;
 }
 
 @media (forced-colors: active) {
-  .symbol-list__option--active .symbol-list__cmd {
+  .symbol-list__option--active .symbol-list__cmd,
+  .draw-find__option--best .draw-find__cmd {
     color: inherit;
   }
 }
@@ -1225,15 +1302,10 @@ details[open] > .disclosure__summary::before {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 36px;
   padding: 2px 8px;
   border-radius: var(--radius-control);
   cursor: pointer;
-}
-
-.draw-find__option--best {
-  background: var(--color-accent);
-  color: var(--color-accent-text);
 }
 
 .draw-find__glyph {
@@ -1257,10 +1329,6 @@ details[open] > .disclosure__summary::before {
   color: var(--color-text-muted);
 }
 
-.draw-find__option--best .draw-find__cmd {
-  color: inherit;
-}
-
 /* The best-match highlight is state, not chrome: it must survive forced
    colours. The ink survives on its own (a canvas bitmap
    is not force-recoloured) and is painted with the surface's used text
@@ -1280,76 +1348,43 @@ details[open] > .disclosure__summary::before {
   gap: var(--space-3);
 }
 
+/* The categories sit closer to their keys than to the search above. */
 .palette__tabs {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
-/* The category strip scrolls sideways rather than wrapping into rows that
-   push the keys off screen; a fade and a chevron at the right edge say
-   there is more, and appear only when there is. */
-.palette__strip {
-  position: relative;
-  min-width: 0;
-}
-
+/* The categories wrap onto as many rows as the width needs – two at 400px –
+   so every one is in view and a pointer reaches each without a sideways
+   scroll. One Tab stop, roving tabindex; the arrow keys run through them in
+   reading order. */
 .palette__tablist {
   display: flex;
-  gap: 2px;
-  /* A scroller clips what is drawn outside it: the padding holds a pill's
-     3px focus ring and its 2px offset, the negative margin keeps the pills
-     where they were. */
-  padding: 5px;
-  margin: -5px -9px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  scroll-padding-inline: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
-.palette__tablist::-webkit-scrollbar {
-  display: none;
-}
-
-.palette__strip-more {
-  position: absolute;
-  top: 0;
-  right: -9px;
-  display: none;
-  align-items: center;
-  height: 100%;
-  padding-left: var(--space-3);
-  color: var(--color-text-muted);
-  background: linear-gradient(to right, transparent, var(--color-bg) var(--space-3));
-  pointer-events: none;
-}
-
-.palette__strip--more .palette__strip-more {
-  display: flex;
-}
-
-/* Category pills: quiet text until selected, then a tinted pill in bold –
-   shape and weight carry the state, not colour alone (SC 1.4.1). One Tab
-   stop, roving tabindex. */
+/* Quiet text until selected, then a tinted pill in bold: shape and weight
+   carry the state, not colour alone (SC 1.4.1). */
 .palette__tab {
   flex: none;
   min-height: 36px;
   padding: 0 10px;
   font: inherit;
-  font-size: var(--font-small);
+  font-size: var(--font-caption);
   color: var(--color-text-muted);
   background: none;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  position: relative;
   display: inline-grid;
   align-content: center;
   transition: background-color var(--motion-fast), color var(--motion-fast);
 }
 
 /* The label again at the selected weight, unseen: it holds the width so the
-   strip does not shift when the selection moves. */
+   rows do not reflow when the selection moves. */
 .palette__tab::after {
   content: attr(data-label);
   height: 0;
@@ -1363,20 +1398,19 @@ details[open] > .disclosure__summary::before {
   background: var(--color-hover);
 }
 
-/* The selected category is ink on the page with a rule under its label:
-   the filled shapes are left to the keys below. */
 .palette__tab[aria-selected='true'] {
   font-weight: 600;
-  color: var(--color-text);
+  color: var(--color-tint-text);
+  background: var(--color-accent-tint);
 }
 
-.palette__tab[aria-selected='true']::before {
-  content: '';
-  position: absolute;
-  inset: auto 10px 4px;
-  height: 2px;
-  background: currentColor;
-  border-radius: 1px;
+/* Narrower than two rows allow, they form three even columns rather than
+   a ragged third row; a label wider than its column (a larger text size)
+   widens it and moves the next one down, so nothing is ever cut. */
+@media (max-width: 391px) {
+  .palette__tab {
+    flex: 1 1 calc((100% - 2 * var(--space-1)) / 3);
+  }
 }
 
 /* Keys flow in a grid that fits as many 44px columns as the panel allows:
@@ -1442,7 +1476,7 @@ details[open] > .disclosure__summary::before {
 .matrix-sizes {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .matrix-sizes .palette__btn {
@@ -1464,13 +1498,13 @@ details[open] > .disclosure__summary::before {
 /* Inline, not modal: the picker opens in place inside the palette well, keeps
    surrounding context visible and needs no focus trap. */
 .matrix-picker__popover {
-  padding: 10px;
+  padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-field);
   background: var(--color-bg);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .matrix-picker__heading {
@@ -1510,7 +1544,7 @@ details[open] > .disclosure__summary::before {
 .matrix-picker__manual {
   display: flex;
   align-items: flex-end;
-  gap: 10px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -1527,7 +1561,7 @@ details[open] > .disclosure__summary::before {
 
 .matrix-picker__field input {
   width: 64px;
-  min-height: 36px;
+  min-height: 44px;
   padding: var(--space-1) 10px;
   font: inherit;
   font-size: var(--font-label);
@@ -1558,7 +1592,7 @@ details[open] > .disclosure__summary::before {
 
 .eq-size__number {
   width: 56px;
-  min-height: 32px;
+  min-height: 36px;
   padding: 2px var(--space-2);
   font: inherit;
   font-size: var(--font-small);
@@ -1567,15 +1601,6 @@ details[open] > .disclosure__summary::before {
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-}
-
-/* Chrome reserves inner room for the spin buttons, which clips "100" at this
-   compact width – hide them here; arrow keys still step the value and the
-   slider is the pointer path. */
-.eq-size__number::-webkit-inner-spin-button,
-.eq-size__number::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
 }
 
 .eq-size__unit {
@@ -1723,6 +1748,95 @@ details[open] > .disclosure__summary::before {
   font-size: var(--font-small);
 }
 
+/* ---- Native controls (shared) --------------------------------------------- */
+/* Every select draws the same chevron in the muted text colour of the
+   theme, in place of the browser's own, so a select reads as one of the
+   panel's controls. Each owner sets the height: 44px in a form, 36px where
+   it shares a line with other compact controls. */
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 8px;
+  cursor: pointer;
+}
+
+/* Radios and checkboxes outside the settings form take its paint. */
+input[type='radio']:not(.field__checkbox),
+input[type='checkbox']:not(.field__checkbox) {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-min);
+  height: var(--target-min);
+  margin: 0;
+  background: var(--color-field);
+  border: 2px solid var(--color-text-muted);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color var(--motion-fast), border-color var(--motion-fast);
+}
+
+input[type='radio']:not(.field__checkbox) {
+  border-radius: 50%;
+}
+
+input[type='radio']:not(.field__checkbox):checked {
+  border-color: var(--color-accent);
+}
+
+input[type='radio']:not(.field__checkbox):checked::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+input[type='checkbox']:not(.field__checkbox):checked {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* A group of radios is a heading and its choices, not a box. */
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+/* A text box grows with what is typed instead of offering a drag grip, so
+   there is no small target to find; past a dozen lines it scrolls. */
+textarea {
+  field-sizing: content;
+  resize: none;
+  max-height: calc(12lh + 2 * var(--space-2));
+}
+
+/* The spin buttons are 15px slivers that no pointer can hit reliably; the
+   arrow keys still step a number, and every number box has a larger
+   pointer path beside it (the size grid, the slider) or takes typing. */
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 /* ---- Format select (the source view's "Show as") ------------------------- */
 .format-select {
   display: inline-flex;
@@ -1766,7 +1880,6 @@ details[open] > .disclosure__summary::before {
   background: var(--color-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  resize: vertical;
 }
 
 .source__input--readonly {
@@ -2011,7 +2124,6 @@ input:user-invalid,
 .library-form__body {
   font-family: var(--font-mono);
   font-size: var(--font-code);
-  resize: vertical;
 }
 
 .library-form__field .btn {
@@ -2019,7 +2131,7 @@ input:user-invalid,
 }
 
 .library-form__preview {
-  min-height: 40px;
+  min-height: 36px;
   padding: var(--space-3);
   overflow-x: auto;
   background: var(--color-surface);
@@ -2456,6 +2568,12 @@ a:not(.skip-link):hover {
    keys per row and to buttons at their natural size, so nothing is
    stretched across the window. */
 @media (min-width: 700px) {
+  /* The field spans the window, so a short frame holds a line of maths;
+     it still grows with a tall equation. */
+  .radical {
+    min-height: 88px;
+  }
+
   .actions-bar .btn {
     flex: none;
     padding-left: var(--space-4);
@@ -2487,16 +2605,6 @@ a:not(.skip-link):hover {
     grid-column: 1 / -1;
   }
 
-  .palette__tablist {
-    flex-wrap: wrap;
-    overflow-x: visible;
-  }
-
-  .palette__strip-more,
-  .palette__strip--more .palette__strip-more {
-    display: none;
-  }
-
   .palette__grid {
     grid-template-columns: repeat(auto-fill, 44px);
   }
@@ -2511,9 +2619,10 @@ a:not(.skip-link):hover {
     margin-inline: auto;
   }
 
-  /* A narrower search box leaves the nine categories one line. */
+  /* The search and its label take what the nine categories leave on
+     their one line. */
   .palette__content {
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: 256px minmax(0, 1fr);
   }
 }
 
@@ -2587,9 +2696,16 @@ a:not(.skip-link):hover {
     background: Highlight;
     border-color: Highlight;
   }
-  .field__checkbox {
+  .field__checkbox,
+  input[type='radio'],
+  input[type='checkbox'],
+  select:not([multiple]) {
     appearance: auto;
     -webkit-appearance: auto;
+  }
+  select:not([multiple]) {
+    padding-right: 12px;
+    background-image: none;
   }
   .skip-link:focus {
     background: Canvas;

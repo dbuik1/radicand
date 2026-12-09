@@ -20,9 +20,9 @@
  * Accessibility:
  * - Categories use the ARIA `tablist`/`tab`/`tabpanel` pattern: arrow keys
  *   move between tabs (wrapping; Home/End to the ends) and reveal the
- *   matching panel. The selected category persists per user. On narrow
- *   panels the strip scrolls sideways (a fade and chevron signal more);
- *   the selected tab is always scrolled into view.
+ *   matching panel. The selected category persists per user. The strip
+ *   wraps onto as many rows as the width needs, so every category is in
+ *   view at once and none hides behind a sideways scroll.
  * - Each panel is a roving-tabindex grid – a single Tab stop with
  *   two-dimensional arrow-key navigation between symbols.
  * - Every button has a meaningful programmatic accessible name
@@ -709,22 +709,10 @@ function buildCategoryTabs(editor: EditorController): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'palette__tabs';
 
-  // The strip: the tablist scrolls sideways on narrow panels (wrapping into
-  // rows would push the well down); a fade and chevron at the end signal
-  // that more chips are off-screen.
-  const strip = document.createElement('div');
-  strip.className = 'palette__strip';
-
   const tablist = document.createElement('div');
   tablist.className = 'palette__tablist';
   tablist.setAttribute('role', 'tablist');
   tablist.setAttribute('aria-label', 'Symbol categories');
-
-  const more = document.createElement('span');
-  more.className = 'palette__strip-more';
-  more.setAttribute('aria-hidden', 'true');
-  more.textContent = '›';
-  strip.append(tablist, more);
 
   const names = ['Recent', ...CATEGORIES.map((c) => c.name)];
   // The selected category persists per user; fall back to Recent for an
@@ -789,21 +777,8 @@ function buildCategoryTabs(editor: EditorController): HTMLElement {
   onRecentChange(refreshRecent);
   void loadRecent(); // async; fires onRecentChange when ready
 
-  // Overflow indicator: shown while chips extend past the strip's right
-  // edge. Cheap enough to recompute on every scroll and resize.
-  const syncOverflow = (): void => {
-    const overflow = tablist.scrollWidth - tablist.clientWidth - tablist.scrollLeft > 1;
-    strip.classList.toggle('palette__strip--more', overflow);
-  };
-  tablist.addEventListener('scroll', syncOverflow, { passive: true });
-  if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(syncOverflow).observe(tablist);
-  }
-
   const select = wireTabs(tabs, panels, {
     onSelect: (index) => {
-      // Bring the chip fully into the strip (no-op when the strip wraps).
-      tabs[index]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       if (getSettings().paletteCategory !== names[index]) {
         void updateSettings({ paletteCategory: names[index]! });
       }
@@ -819,7 +794,7 @@ function buildCategoryTabs(editor: EditorController): HTMLElement {
     }
   });
 
-  wrap.appendChild(strip);
+  wrap.appendChild(tablist);
   for (const panel of panels) wrap.appendChild(panel);
   return wrap;
 }
