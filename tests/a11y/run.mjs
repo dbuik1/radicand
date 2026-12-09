@@ -545,8 +545,12 @@ try {
   // counts as visible only where the focused outline or box-shadow differs
   // from that element's own resting one – a decorative shadow that is there
   // all along is not a focus indicator.
-  for (const theme of themes) {
-    const focusPage = await openPanel(browser, server.url, theme);
+  // Forced colours (Windows High Contrast) drops every box-shadow, so the
+  // walk runs once more with it on; the emulation must start after the page
+  // has loaded, or the page renders unforced.
+  for (const theme of [...themes, 'forced-colors']) {
+    const focusPage = await openPanel(browser, server.url, theme === 'forced-colors' ? 'light' : theme);
+    if (theme === 'forced-colors') await focusPage.emulateMedia({ forcedColors: 'active' });
     const resting = await focusPage.evaluate((selectors) => {
       document.activeElement?.blur?.();
       const styles = {};
@@ -631,6 +635,74 @@ try {
 
     await focusPage.close();
   }
+
+  // The equation field in forced colours: its frame is drawn at rest, focus
+  // adds a Highlight ring on it, and the radical sign stays visible in both
+  // states – a fill in a non-system colour is forced to Canvas and vanishes.
+  const forcedPage = await openPanel(browser, server.url, 'light');
+  await forcedPage.emulateMedia({ forcedColors: 'active' });
+  const readField = () =>
+    forcedPage.evaluate(() => {
+      const probe = document.createElement('span');
+      document.body.append(probe);
+      const system = (keyword) => {
+        probe.style.color = keyword;
+        return getComputedStyle(probe).color;
+      };
+      const canvas = system('Canvas');
+      const highlight = system('Highlight');
+      probe.remove();
+      const radical = document.querySelector('.radical');
+      const style = getComputedStyle(radical);
+      const outlined = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+      const bordered = ['Top', 'Right', 'Bottom', 'Left'].every(
+        (side) => style[`border${side}Style`] !== 'none' && parseFloat(style[`border${side}Width`]) > 0,
+      );
+      return {
+        canvas,
+        highlight,
+        focused: radical.matches(':focus-within'),
+        frame: outlined
+          ? `outline ${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
+          : bordered
+            ? `border ${style.borderTopStyle} ${style.borderTopWidth} ${style.borderTopColor}`
+            : 'none',
+        ringColour: outlined ? style.outlineColor : style.borderTopColor,
+        stroke: getComputedStyle(radical, '::before').backgroundColor,
+        bar: getComputedStyle(radical, '::after').borderTopColor,
+      };
+    });
+  await forcedPage.evaluate(() => document.activeElement?.blur?.());
+  const forcedRest = await readField();
+  for (let i = 0; i < 20; i++) {
+    await forcedPage.keyboard.press('Tab');
+    if (await forcedPage.evaluate(() => document.activeElement?.id === 'equation-editor')) break;
+  }
+  const forcedFocus = await readField();
+  const unseen = (colour, canvas) => colour === canvas || colour === 'rgba(0, 0, 0, 0)';
+  const forcedProblems = [
+    forcedRest.frame === 'none' && 'the field has no frame at rest',
+    unseen(forcedRest.stroke, forcedRest.canvas) && `the radical stroke is ${forcedRest.stroke} at rest, the Canvas colour`,
+    !forcedFocus.focused && 'Tab never reached the field',
+    forcedFocus.frame === 'none' && 'the focused field has no frame',
+    forcedFocus.frame === forcedRest.frame && `focus leaves the frame unchanged (${forcedRest.frame})`,
+    forcedFocus.ringColour !== forcedFocus.highlight &&
+      `the focus ring is ${forcedFocus.ringColour}, not Highlight (${forcedFocus.highlight})`,
+    forcedFocus.stroke !== forcedFocus.highlight &&
+      `the focused radical stroke is ${forcedFocus.stroke}, not Highlight (${forcedFocus.highlight})`,
+    forcedFocus.bar !== forcedFocus.highlight &&
+      `the focused radical bar is ${forcedFocus.bar}, not Highlight (${forcedFocus.highlight})`,
+  ].filter(Boolean);
+  if (forcedProblems.length > 0) {
+    findings.push({
+      id: 'focus-visible:forced-colors:equation-field',
+      severity: 'violation',
+      detail: `In forced colours ${forcedProblems.join('; ')}`,
+    });
+  } else {
+    console.log(`  Forced colours: the field is framed (${forcedRest.frame}) and focus draws ${forcedFocus.frame}`);
+  }
+  await forcedPage.close();
 
   // =========================================================================
   // Check D: target size, WCAG 2.5.8 (light theme)
@@ -1317,7 +1389,7 @@ try {
   // Count by theme
   const byTheme = {};
   for (const f of findings) {
-    const match = f.id.match(/:(light|dark|high-contrast):/);
+    const match = f.id.match(/:(light|dark|high-contrast|forced-colors):/);
     if (match) {
       const theme = match[1];
       byTheme[theme] = (byTheme[theme] || 0) + 1;

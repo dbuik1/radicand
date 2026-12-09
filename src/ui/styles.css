@@ -11,8 +11,9 @@
      slim buttons 36px; buttons, inputs and symbol keys 44px.
    - Focus is never suppressed; 3px ring, 2px offset (SC 2.4.7, SC 2.4.11).
    - Windows forced-colors: tokens yield to system keywords via the default
-     `forced-color-adjust: auto`; only the focus ring (and selection states
-     that would otherwise vanish) are re-asserted with system colours.
+     `forced-color-adjust: auto`; only the focus ring, the equation field's
+     frame and sign, and selection states that would otherwise vanish are
+     re-asserted with system colours.
    ========================================================================== */
 
 /* ---- Bundled maths typeface (SIL OFL) ------------------------------------ */
@@ -2308,12 +2309,33 @@ a:not(.skip-link):hover {
 /* ---- Forced colours / Windows High Contrast (SC 1.4.11) -------------------
    Tokens yield to the system palette via the default
    `forced-color-adjust: auto`; we re-assert only what would otherwise
-   disappear: the focus ring, and selection states expressed purely as
-   background fills. Custom-painted controls revert to native appearance. */
+   disappear: the focus ring, the equation field's frame and sign, and
+   selection states expressed purely as background fills. Custom-painted controls revert to native appearance. */
 @media (forced-colors: active) {
-  :focus-visible,
-  .math-field:focus-within {
+  :focus-visible {
     outline-color: Highlight;
+  }
+  /* The field's frame and its focus ring are box-shadows, which forced
+     colours drops, so outlines stand in for both. The sign is CanvasText at
+     rest and turns Highlight with the ring, as it takes the accent in the
+     themes; its fill must be a system colour or it is forced to Canvas. */
+  .radical {
+    outline: 1px solid CanvasText;
+  }
+  .radical:focus-within {
+    outline: 3px solid Highlight;
+  }
+  .radical::before {
+    background: CanvasText;
+  }
+  .radical:focus-within::before {
+    background: Highlight;
+  }
+  .radical::after {
+    border-color: CanvasText;
+  }
+  .radical:focus-within::after {
+    border-color: Highlight;
   }
   .palette__tab[aria-selected='true'],
   .style-keys__key[aria-pressed='true'] {
@@ -2321,12 +2343,8 @@ a:not(.skip-link):hover {
     color: HighlightText;
     forced-color-adjust: none;
   }
-  .tabs__tab[aria-selected='true']::after,
-  .radical::before {
+  .tabs__tab[aria-selected='true']::after {
     background: Highlight;
-  }
-  .radical::after {
-    border-color: Highlight;
   }
   .actions-bar__status--done::before {
     background: CanvasText;
