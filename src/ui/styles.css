@@ -3273,11 +3273,18 @@ a:not(.skip-link, .shortcut-list__link):hover {
 }
 
 /* ---- Wider surfaces ------------------------------------------------------- */
-/* A detached window or tab keeps the one column: the width goes to more
-   keys per row and to buttons at their natural size, so nothing is
-   stretched across the window. */
+/* A detached window or tab keeps the one column, centred in the window at
+   a reading width: the field, the copy buttons, the tabs and what they
+   show share its two edges, so nothing hugs the left of a wide window or
+   is stretched across it. */
 @media (min-width: 700px) {
-  /* The field spans the window, so a short frame holds a line of maths;
+  .app__main {
+    width: 100%;
+    max-width: calc(720px + 2 * var(--space-4));
+    margin-inline: auto;
+  }
+
+  /* The field spans the column, so a short frame holds a line of maths;
      it still grows with a tall equation. */
   .radical {
     min-height: 72px;
@@ -3320,55 +3327,15 @@ a:not(.skip-link, .shortcut-list__link):hover {
     grid-template-columns: repeat(4, 128px);
   }
 
-  /* The search box and the categories share a line; the keys run the full
-     width beneath them. */
-  .palette__content {
-    display: grid;
-    grid-template-columns: 320px minmax(0, 1fr);
-    align-items: end;
-    gap: var(--space-3) var(--space-4);
+  /* The search box holds a phrase, not the column's width; the categories
+     fit one line beneath it. */
+  .symbol-search {
+    grid-template-columns: auto minmax(0, 360px);
+    justify-content: start;
   }
 
-  .palette__tabs {
-    display: contents;
-  }
-
-  .palette__panel {
-    grid-column: 1 / -1;
-  }
-
-  .palette__grid,
   .palette__panel:has(> .matrix-sizes) {
     grid-template-columns: repeat(auto-fill, 44px);
-  }
-
-  /* Text, forms and lists stop at a reading width, so a line or a row is
-     never stretched across the window; the keys keep the full width, where
-     more of them fit on a line. */
-  .mode:not(.mode--symbols),
-  .panel-body > .source {
-    width: 100%;
-    max-width: calc(680px + 2 * var(--space-4));
-  }
-
-  .panel-body > .source {
-    max-width: 680px;
-  }
-}
-
-/* Past this width more room adds nothing: the column stops growing and
-   sits in the middle of the window. */
-@media (min-width: 1000px) {
-  .app__main {
-    width: 100%;
-    max-width: 960px;
-    margin-inline: auto;
-  }
-
-  /* The search and its label take what the nine categories leave on
-     their one line. */
-  .palette__content {
-    grid-template-columns: 256px minmax(0, 1fr);
   }
 }
 
