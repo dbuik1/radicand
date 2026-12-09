@@ -128,6 +128,11 @@ export function textInput(value: string, spellcheck = true): HTMLInputElement {
   return input;
 }
 
+/** The trigger as typed in a form: a leading backslash is allowed. */
+export function cleanTrigger(value: string): string {
+  return value.trim().replace(/^\\/, '');
+}
+
 /** How a trigger is used, under every Trigger field. */
 export function triggerHint(): HTMLElement {
   const hint = document.createElement('p');
@@ -356,7 +361,7 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   /** Re-validate and re-render the preview; the first problem, if any. */
   const refresh = (): FormProblem | null => {
     const bodyValid = latex.validate();
-    const triggerIssue = triggerProblem(triggerInput.value.trim(), options.excludeId)?.message ?? null;
+    const triggerIssue = triggerProblem(cleanTrigger(triggerInput.value), options.excludeId)?.message ?? null;
     triggerError.textContent = triggerIssue ?? '';
     triggerInput.setAttribute('aria-invalid', String(triggerIssue !== null));
     const problem = !bodyValid
@@ -393,7 +398,7 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
     submitLabel: options.submitLabel,
     check: refresh,
     submit: () => {
-      const trigger = triggerInput.value.trim();
+      const trigger = cleanTrigger(triggerInput.value);
       const keywords = keywordsInput.value.trim();
       const category = categoryInput.value.trim();
       options.onSubmit({

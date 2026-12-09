@@ -147,3 +147,30 @@ describe('library form category', () => {
     expect([...list.querySelectorAll('option')].map((o) => o.value)).toEqual(['Algebra', 'Statistics']);
   });
 });
+
+describe('library form trigger', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  it('accepts a typed backslash and saves the trigger without it', async () => {
+    const { createLibraryForm } = await freshForm();
+    const onSubmit = vi.fn();
+    const form = createLibraryForm({
+      initial: { name: 'Pythagoras', body: 'a^2+b^2=c^2' },
+      submitLabel: 'Save',
+      onSubmit,
+      onClose: () => {},
+    });
+    document.body.appendChild(form);
+    const trigger = [...form.querySelectorAll<HTMLElement>('.library-form__field')]
+      .find((wrap) => wrap.querySelector('label')!.textContent === 'Trigger (optional)')!
+      .querySelector('input')!;
+    trigger.value = ' \\pyth ';
+    trigger.dispatchEvent(new Event('input'));
+    expect(trigger.getAttribute('aria-invalid')).toBe('false');
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ trigger: 'pyth' });
+  });
+});

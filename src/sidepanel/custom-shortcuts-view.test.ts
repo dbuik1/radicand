@@ -251,7 +251,7 @@ describe('custom shortcuts view', () => {
         'shortcuts.json holds 4 shortcuts. 1 uses a trigger you already have.',
       );
       expect(root.querySelector('form .field__hint')!.textContent).toBe(
-        'dx is a formula’s trigger and will be skipped. Change it in the Library to import it. ' +
+        '\\dx is a formula’s trigger and will be skipped. Change it in the Library to import it. ' +
           '\\int is a LaTeX command and will be skipped.',
       );
       expect(document.activeElement).toBe(root.querySelector('input[value="skip"]'));

@@ -16,7 +16,14 @@ import type { EditorController } from './editor';
 import { announce, report } from './a11y';
 import { button, createEntryListView, listed, renderPreview } from './entry-list-view';
 import type { EntryListView, FormHooks } from './entry-list-view';
-import { createFormShell, createLatexEditor, formField, textInput, triggerHint } from './library-form';
+import {
+  cleanTrigger,
+  createFormShell,
+  createLatexEditor,
+  formField,
+  textInput,
+  triggerHint,
+} from './library-form';
 import type { FormProblem } from './library-form';
 import {
   addSeededShortcuts,
@@ -113,11 +120,6 @@ function resolveRepeats(
     }
   }
   return { entries: kept, dropped };
-}
-
-/** The trigger as typed in the form: a leading backslash is allowed. */
-function cleanTrigger(value: string): string {
-  return value.trim().replace(/^\\/, '');
 }
 
 interface ShortcutFormOptions {
@@ -436,20 +438,21 @@ function planImport(imported: Shortcut[], fileName: string) {
     const commands = blocked
       .filter((entry) => !inLibrary.includes(entry.trigger))
       .map((entry) => entry.trigger);
+    const named = (triggers: string[]): string => listed(triggers.map((t) => `\\${t}`));
     const note = document.createElement('p');
     note.className = 'field__hint';
     const sentences: string[] = [];
     if (inLibrary.length > 0) {
       const one = inLibrary.length === 1;
       sentences.push(
-        `${listed(inLibrary)} ${one ? 'is a formula’s trigger' : 'are formulae’s triggers'} ` +
+        `${named(inLibrary)} ${one ? 'is a formula’s trigger' : 'are formulae’s triggers'} ` +
           `and will be skipped. Change ${one ? 'it' : 'them'} in the Library to import ${one ? 'it' : 'them'}.`,
       );
     }
     if (commands.length > 0) {
       const one = commands.length === 1;
       sentences.push(
-        `${listed(commands.map((t) => `\\${t}`))} ${one ? 'is a LaTeX command' : 'are LaTeX commands'} ` +
+        `${named(commands)} ${one ? 'is a LaTeX command' : 'are LaTeX commands'} ` +
           'and will be skipped.',
       );
     }
