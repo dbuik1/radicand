@@ -15,7 +15,7 @@ import { COPY_SHORTCUT_KEYS, COPY_SHORTCUT_LABEL } from './shortcut-labels';
 interface FormatMeta {
   readonly id: OutputFormat;
   readonly label: string;
-  /** Spoken/announced confirmation, e.g. "Copied as MathML". */
+  /** The format's name in the copy confirmation, e.g. "Copied as MathML". */
   readonly announceName: string;
 }
 
@@ -204,7 +204,17 @@ export function createCopyStatus(editor: EditorController): HTMLElement {
   };
   const show = (text: string, kind: 'done' | 'error'): void => {
     clearTimeout(timer);
-    element.textContent = text;
+    // A result in two sentences leads with what happened and then names the
+    // next step; the first sentence is set in bold so it reads at a glance.
+    const [, first, rest] = /^(.+?\.)\s+(.+)$/s.exec(text) ?? [];
+    if (first && rest) {
+      const lead = document.createElement('strong');
+      lead.className = 'actions-bar__status-lead';
+      lead.textContent = first;
+      element.replaceChildren(lead, ` ${rest}`);
+    } else {
+      element.textContent = text;
+    }
     element.hidden = false;
     element.classList.toggle('actions-bar__status--done', kind === 'done');
     element.classList.toggle('actions-bar__status--error', kind === 'error');
@@ -248,7 +258,7 @@ async function copyEquation(
 
   try {
     await copyToClipboard(buildPayload(editor, format));
-    const copied = `Copied as ${meta?.announceName ?? format}`;
+    const copied = `Copied as ${meta?.announceName ?? format}. Paste into your document.`;
     report(copied);
   } catch (error) {
     console.error('Copy failed:', error);

@@ -10,7 +10,7 @@
  * wait behind a "More options" disclosure.
  */
 import type { EditorController } from './editor';
-import { announce, report } from './a11y';
+import { report } from './a11y';
 import { createLibraryForm } from './library-form';
 import { spokenName } from './name-maths';
 import { addLibraryEntry, isLibraryReadOnly, libraryLoadProblem } from './library';
@@ -56,7 +56,7 @@ export function createLibraryCapture(
 
   const open = (opener: HTMLElement | null = null): void => {
     if (editor.isEmpty()) {
-      announce('Nothing to save. The equation is empty.', 'assertive');
+      report('Nothing to save. The equation is empty.', 'error');
       return;
     }
     const problem = libraryLoadProblem();

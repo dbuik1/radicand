@@ -7,6 +7,7 @@
  * scrolling body: the tabbed workspace, the collapsed source disclosure and
  * a link back to the field.
  */
+import { MathfieldElement } from 'mathlive';
 import { announce } from './a11y';
 import { createActionsBar } from './actions-bar';
 import { createEditor } from './editor';
@@ -21,7 +22,7 @@ import { installSlashFractionHint } from './slash-hint';
 import { installStaticMathStyles } from './static-maths';
 import { getCachedAppearance, loadSettings, onSettingsChange } from './settings';
 import { applyAppearance } from './appearance';
-import { warmUpSpeech } from './speech';
+import { shareSpeechRules, warmUpSpeech } from './speech';
 import { loadLibrary } from './library';
 import { loadShortcuts } from './shortcuts';
 import { editorTriggers } from './triggers';
@@ -193,6 +194,9 @@ async function boot(): Promise<void> {
   // Warm SRE up when the browser is idle, well clear of first paint and the
   // user's first keystrokes. The built-in MathLive fallback covers the gap
   // until SRE is ready, and speech.ts follows every later settings change.
+  // The field's own announcements and spoken formula names follow the speech
+  // style too, once the engine has loaded.
+  shareSpeechRules(MathfieldElement);
   whenIdle(() => warmUpSpeech());
 }
 

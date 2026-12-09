@@ -281,6 +281,7 @@ describe('symbol search combobox', () => {
     await type(input, 'zzzyqqx');
     const emptyNote = document.querySelector('.symbol-search__empty') as HTMLElement;
     expect(emptyNote.hidden).toBe(false);
+    expect(emptyNote.textContent).toBe('No matching symbols – try a shorter or different word');
     expect(input.getAttribute('aria-expanded')).toBe('false');
   });
 });

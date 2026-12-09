@@ -30,6 +30,9 @@ import type { Stroke } from './draw/recogniser';
 import type { DrawCandidate, DrawRecognition } from './draw/templates';
 import type { DrawRecogniser } from './draw/recognition-client';
 
+/** Strokes can never match while the recogniser is down; the text search still works. */
+const UNAVAILABLE = `Drawing recognition is unavailable – search by name instead (${SEARCH_SHORTCUT_LABEL})`;
+
 let recogniserPromise: Promise<DrawRecogniser | null> | null = null;
 
 /** Start the shared recognition worker on first call; cached afterwards. */
@@ -316,7 +319,9 @@ export function createDrawToFind(
     const { candidates, matches, confident } = recognition;
     shownCandidates = candidates;
     if (candidates.length === 0) {
-      setStatus('No close match', { strong: true });
+      setStatus(`No close match – add a stroke, or search by name (${SEARCH_SHORTCUT_LABEL})`, {
+        strong: true,
+      });
       if (hadFocus) surface.focus();
       return;
     }
@@ -375,7 +380,7 @@ export function createDrawToFind(
     const recogniser = await load();
     if (generation !== recogniseGeneration) return; // drawing changed or closed
     if (recogniser === null) {
-      setStatus('Drawing recognition is unavailable.');
+      setStatus(UNAVAILABLE);
       return;
     }
     if (strokes.length === 0) {
@@ -391,7 +396,7 @@ export function createDrawToFind(
       renderCandidates(result);
     } catch (error) {
       console.error('Draw-to-find is unavailable:', error);
-      if (generation === recogniseGeneration) setStatus('Drawing recognition is unavailable.');
+      if (generation === recogniseGeneration) setStatus(UNAVAILABLE);
     }
   };
 

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createActionsBar } from './actions-bar';
+import { report } from './a11y';
 import { createEditorHeader } from './editor-header';
 import { createSourceView } from './source';
 import { createWorkspace } from './workspace';
@@ -55,7 +56,7 @@ const OWNED: { part: InterfacePart; find: () => HTMLElement | null }[] = [
   { part: 'symbolSearch', find: () => query('#symbol-search-input') },
   { part: 'symbolCategories', find: () => query('.palette__tabs') },
   { part: 'source', find: () => query('details.source') },
-  { part: 'copy', find: () => query('.actions-bar__status') },
+  { part: 'copy', find: () => query('.copy-pair') },
   { part: 'speak', find: () => query('.actions-bar > button.btn--secondary') },
   {
     part: 'saveToLibrary',
@@ -127,5 +128,14 @@ describe('every piece of interface has an owner that switches it off', () => {
     expect(query('.actions-bar')?.hidden).toBe(false);
     await setPart('speak', false);
     expect(query('.actions-bar')?.hidden).toBe(true);
+  });
+
+  it('keeps the result line on screen with the copy buttons and read aloud both off', async () => {
+    await setPart('copy', false);
+    await setPart('speak', false);
+    report('Saved "Area" to your library');
+    const status = query('.actions-bar__status');
+    expect(status?.textContent).toBe('Saved "Area" to your library');
+    expect(gone(status)).toBe(false);
   });
 });

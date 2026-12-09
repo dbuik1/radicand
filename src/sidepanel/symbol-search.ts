@@ -34,6 +34,9 @@ import { spokenName } from './name-maths';
 import { getShortcuts, onShortcutsChange, recordShortcutUse, shortcutLabel } from './shortcuts';
 import type { Shortcut } from './shortcuts';
 
+/** Shown and announced when a search finds nothing. */
+const NO_MATCH = 'No matching symbols – try a shorter or different word';
+
 export interface SymbolEntry extends ListEntry {
   /**
    * Set on the user's own hits only: the library entry or shortcut id (for
@@ -290,7 +293,7 @@ function createSearchCombobox(
 
   const empty = document.createElement('p');
   empty.className = classes.empty;
-  empty.textContent = 'No matching symbols';
+  empty.textContent = NO_MATCH;
   empty.hidden = true;
 
   let results: SymbolEntry[] = [];
@@ -401,7 +404,7 @@ function createSearchCombobox(
       if (input.value.trim() !== query) return;
       announce(
         results.length === 0
-          ? 'No matching symbols'
+          ? NO_MATCH
           : `${results.length} matching symbol${results.length === 1 ? '' : 's'}`,
       );
     }, 400);

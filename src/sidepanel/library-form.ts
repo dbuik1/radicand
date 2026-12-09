@@ -18,7 +18,7 @@
  */
 import { convertLatexToMarkup, validateLatex } from 'mathlive';
 import type { LatexSyntaxError, ParserErrorCode } from 'mathlive';
-import { announce } from './a11y';
+import { announceFieldError } from './a11y';
 import { getLibraryEntries } from './library';
 import { categoriesOf } from './library-filter';
 import { hasNameMaths, renderName } from './name-maths';
@@ -231,7 +231,7 @@ export function createFormShell(options: FormShellOptions): {
     event.preventDefault();
     const problem = options.check();
     if (problem) {
-      announce(problem.message, 'assertive');
+      announceFieldError(problem.message);
       problem.control.focus();
       return;
     }

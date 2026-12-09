@@ -162,8 +162,8 @@ Two buttons sit just under the equation, one for each format:
 - **Copy LaTeX** pastes as source text, for Overleaf, Markdown, Moodle,
   forums and anywhere else that reads LaTeX.
 
-The line under the buttons confirms what was copied. The first, filled
-button is the main format. **Alt+C** (**Option+C** on a Mac) is the quick
+The line under the buttons confirms what was copied – *Copied as LaTeX.
+Paste into your document.* The first, filled button is the main format. **Alt+C** (**Option+C** on a Mac) is the quick
 copy: it copies in that format from anywhere in the panel. Settings › Copy › *Main copy format* chooses
 which of the two that is, and the choice is remembered. *Tidy brackets in
 copied LaTeX*, in the same group, removes the extra braces MathLive
@@ -184,8 +184,10 @@ styles:
 - **MathSpeak** is the more explicit style used by screen-reader users, with
   a *Terse*, *Medium* or *Verbose* level.
 
-Screen readers read the equation the same way as they move through it, so
-the setting shapes both.
+The same style shapes what a screen reader hears as you move through the
+equation, and the maths in formula names. In the first moment after the
+panel opens, before the speech rules have loaded, those use MathLive's
+simpler wording.
 
 ## 8. Save and reuse formulae: the library
 
@@ -300,7 +302,8 @@ the copy buttons, the Read aloud button, the tabs below the field, the
 symbol search box, the symbol categories and keys, the Save to library
 button and the equation source. Switch off what you do not use and the
 panel becomes as bare as an equation field and a keyboard. Every shortcut
-keeps working with its button gone, and *Show every piece* brings the lot
+keeps working with its button gone, its result still shows under the
+equation, and *Show every piece* brings the lot
 back. The Settings button and **Alt+,** always reach Settings, whatever
 else is off.
 
@@ -392,8 +395,9 @@ and Copy LaTeX for text editors. Some programs need *Paste* rather
 than *Paste as plain text*.
 
 **Nothing is spoken.** Speech uses the browser's voices. If the system has
-none installed, or sound is off, the panel announces that speech could
-not play.
+none installed, or sound is off, the line under the buttons says *Speech
+could not play*. Turn the sound on, or install a voice in the system's
+speech settings.
 
 **Where is my library on another computer?** The library stays in the
 browser profile it was made in. Export it as JSON and import it on the

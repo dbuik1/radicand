@@ -496,15 +496,27 @@ body {
 }
 
 /* The actions sit directly under the field and outside the scrolling body,
-   so they stay beside the equation they act on. The row wraps rather than
-   shrink a label when the interface text is set larger. */
-.actions-bar {
+   so they stay beside the equation they act on. The zone is out of the
+   layout once the toolbar is switched off and the result line is empty. */
+.actions {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 14px var(--space-4) 18px;
+}
+
+.actions:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+/* The row wraps rather than shrink a label when the interface text is set
+   larger. */
+.actions-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: 14px var(--space-4) 18px;
 }
 
 /* The two copy buttons lay out as members of the row, not as a group. */
@@ -527,7 +539,6 @@ body {
 /* The result of a copy, a save or an import, on a line of its own under
    the actions. It is out of the layout while there is nothing to say. */
 .actions-bar__status {
-  flex-basis: 100%;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -545,6 +556,10 @@ body {
     center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center / contain no-repeat;
+}
+
+.actions-bar__status-lead {
+  font-weight: 700;
 }
 
 .actions-bar__status--error {
