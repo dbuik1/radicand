@@ -31,12 +31,12 @@ describe('Copy as image', () => {
     setResultDisplay((message, kind) => results.push([message, kind]));
   });
 
-  it('is a slim secondary button named for its action', () => {
+  it('is a slim quiet button named for its action', () => {
     const row = createImageCopyControl(editorHolding('x'));
     const button = row.querySelector('button')!;
     expect(button.type).toBe('button');
     expect(button.textContent).toBe('Copy as image');
-    expect(button.className).toBe('btn btn--secondary btn--slim');
+    expect(button.className).toBe('btn btn--quiet btn--slim');
   });
 
   it('reports an empty equation without touching the clipboard', async () => {

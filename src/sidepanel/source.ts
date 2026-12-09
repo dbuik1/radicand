@@ -28,6 +28,7 @@ import { bindPart } from './part-visibility';
 import { createImageCopyControl } from './equation-image';
 import { brailleText, onSpeechStyleChange, spokenText } from './speech';
 import { whenQuiet } from './when-quiet';
+import { prettyMathml, tidyTypst } from './source-display';
 
 interface DisplayMeta {
   /** The option's name in "Show as". */
@@ -154,7 +155,7 @@ export function createSourceView(editor: EditorController): HTMLElement {
   const readOnlyHint = document.createElement('span');
   readOnlyHint.id = 'source-input-hint';
   readOnlyHint.className = 'field__hint';
-  readOnlyHint.textContent = 'To edit, set Show as to LaTeX';
+  readOnlyHint.textContent = 'Read only. To edit, show as LaTeX.';
   body.appendChild(readOnlyHint);
 
   // Suspend structure auto-boxing while the user edits raw LaTeX here, so a
@@ -170,6 +171,11 @@ export function createSourceView(editor: EditorController): HTMLElement {
   // spoken text or braille waits for a pause in typing before loading it;
   // choosing either format in Show as loads it straight away.
   let engineAllowed = false;
+  /**
+   * The text Copy takes for a read-only format: the serialiser's own, which
+   * the box may lay out differently for reading (MathML on many lines).
+   */
+  let copyText = '';
   /** Counts renders, so a slow answer never overwrites a newer one. */
   let generation = 0;
   /** Settles once the box shows the equation in the current format. */
@@ -184,7 +190,9 @@ export function createSourceView(editor: EditorController): HTMLElement {
     const show = (text: string): void => {
       if (ticket !== generation) return;
       if (format === 'latex' && document.activeElement === textarea) return;
-      if (textarea.value !== text) textarea.value = text;
+      copyText = format === 'typst' ? tidyTypst(text) : text;
+      const shown = format === 'mathml' ? prettyMathml(text) : copyText;
+      if (textarea.value !== shown) textarea.value = shown;
     };
     if (fromSpeechEngine(format) && !engineAllowed) {
       if (!quietRender) {
@@ -218,13 +226,20 @@ export function createSourceView(editor: EditorController): HTMLElement {
     textarea.classList.toggle('source__input--readonly', !editable);
     textarea.classList.toggle('source__input--prose', format === 'speech');
     textarea.classList.toggle('source__input--braille', format === 'braille');
+    // Generated code keeps its lines and scrolls sideways, so an expression
+    // never breaks inside a bracket; LaTeX being typed, prose and braille
+    // wrap.
+    textarea.wrap = format === 'mathml' || format === 'asciimath' || format === 'typst' ? 'off' : 'soft';
     textarea.setAttribute('aria-label', meta.boxName);
     copyBtn.setAttribute('aria-label', `Copy as ${meta.name}`);
     readOnlyHint.hidden = editable;
     if (editable) textarea.removeAttribute('aria-describedby');
     else textarea.setAttribute('aria-describedby', readOnlyHint.id);
     // A format change never shows the old format's text under the new name.
-    if (document.activeElement !== textarea) textarea.value = '';
+    if (document.activeElement !== textarea) {
+      textarea.value = '';
+      copyText = '';
+    }
     render();
   };
 
@@ -258,7 +273,7 @@ export function createSourceView(editor: EditorController): HTMLElement {
           render();
         }
         await rendered;
-        return { plain: textarea.value };
+        return { plain: shown === 'latex' ? textarea.value : copyText };
       },
       copyBtn,
     );

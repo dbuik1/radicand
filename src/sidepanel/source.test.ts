@@ -80,7 +80,7 @@ describe('format-aware source view', () => {
     expect(textarea.getAttribute('aria-label')).toBe('MathML source');
     const hint = document.getElementById(textarea.getAttribute('aria-describedby')!)!;
     expect(hint.hidden).toBe(false);
-    expect(hint.textContent).toBe('To edit, set Show as to LaTeX');
+    expect(hint.textContent).toBe('Read only. To edit, show as LaTeX.');
     await setDisplay('latex');
     expect(textarea.hasAttribute('aria-describedby')).toBe(false);
     expect(hint.hidden).toBe(true);
