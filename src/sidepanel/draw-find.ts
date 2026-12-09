@@ -25,7 +25,7 @@
  */
 import type { EditorController } from './editor';
 import { addRecent } from './recent';
-import { writeGlyph } from './glyph';
+import { evenGlyphSize, writeGlyph } from './glyph';
 import { SEARCH_SHORTCUT_LABEL } from './shortcut-labels';
 import { onSettingsChange } from './settings';
 import type { Stroke } from './draw/recogniser';
@@ -381,6 +381,7 @@ export function createDrawToFind(
       writeGlyph(glyph, candidate.glyph);
 
       option.append(glyph);
+      evenGlyphSize(glyph, candidate.glyph);
       // Keep the caret in the maths field: a click must not move focus first.
       option.addEventListener('mousedown', (event) => event.preventDefault());
       option.addEventListener('click', () => insertCandidate(candidate));

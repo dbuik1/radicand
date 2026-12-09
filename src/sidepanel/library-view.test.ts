@@ -330,8 +330,10 @@ describe('library view', () => {
     expect(ways.every((b) => b.classList.contains('btn--secondary'))).toBe(true);
 
     ways[0]!.click();
-    // Save keeps its rank once the list has entries.
-    expect(save.classList.contains('btn--primary')).toBe(true);
+    // Once the list has entries, Save takes the outline: the main copy
+    // button stays the one filled button above the tabs.
+    expect(save.classList.contains('btn--secondary')).toBe(true);
+    expect(save.classList.contains('btn--primary')).toBe(false);
     expect(panel.element.querySelector<HTMLElement>('.library-panel__intro')!.hidden).toBe(true);
   });
 

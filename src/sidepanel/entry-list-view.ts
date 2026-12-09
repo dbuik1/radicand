@@ -555,12 +555,14 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     listHost.hidden = shown.length === 0;
     if (empty) empty.hidden = !isEmpty || readOnly;
     if (emptyIntro) emptyIntro.hidden = !isEmpty || readOnly;
-    // One rule in every state: the leading action is the view's filled
-    // button whenever it can act, so it does not change rank as the list
-    // fills. A list it cannot write to takes it down to the outline.
+    // The leading action is filled only while it is the way to fill an
+    // empty list. Once the list has entries it takes the outline, so the
+    // main copy button stays the one filled button above the tabs; a list
+    // it cannot write to never fills it.
     if (config.leading) {
-      config.leading.classList.toggle('btn--primary', !readOnly);
-      config.leading.classList.toggle('btn--secondary', readOnly);
+      const lead = isEmpty && !readOnly;
+      config.leading.classList.toggle('btn--primary', lead);
+      config.leading.classList.toggle('btn--secondary', !lead);
     }
     exportBtn.hidden = isEmpty;
     if (documentBtn) documentBtn.hidden = isEmpty;

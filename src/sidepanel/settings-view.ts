@@ -182,15 +182,23 @@ function group(id: SettingsGroup, title: string, ...children: HTMLElement[]): HT
 }
 
 /**
+ * Each unit's drawn width in ems of the unit's own text, so every value
+ * ends the same small gap before its unit: "%" is nearly twice as wide as
+ * "×", and one width for both left "100%" touching its sign.
+ */
+const UNIT_WIDTHS = { '%': 1.0, '×': 0.7, ms: 1.45 } as const;
+type UnitText = keyof typeof UNIT_WIDTHS;
+
+/**
  * A number box with its unit inside its right edge, so the unit reads as
  * part of the value and every box in the form keeps one right edge. The
  * unit is drawn for the eye; screen readers hear it from the box's
  * description, spelled out where the symbol would be read as letters.
  */
-function withUnit(input: HTMLInputElement, unitText: string, spoken = unitText): HTMLElement {
+function withUnit(input: HTMLInputElement, unitText: UnitText, spoken: string = unitText): HTMLElement {
   const box = document.createElement('span');
   box.className = 'unit-box';
-  box.style.setProperty('--unit-chars', String(unitText.length));
+  box.style.setProperty('--unit-width', String(UNIT_WIDTHS[unitText]));
   const unit = document.createElement('span');
   unit.className = 'unit-box__unit';
   unit.setAttribute('aria-hidden', 'true');

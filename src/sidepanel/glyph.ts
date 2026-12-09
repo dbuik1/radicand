@@ -42,3 +42,34 @@ export function writeGlyph(target: HTMLElement, glyph: string): void {
   }
   if (run !== '') target.append(run);
 }
+
+/** The ink size, as a share of the em, that a lone glyph is scaled towards. */
+const INK_TARGET = 0.73;
+/** How far a glyph may be scaled, so a dot stays a dot and a large operator stays large. */
+const INK_SCALE_MIN = 0.7;
+const INK_SCALE_MAX = 1.25;
+
+let inkCanvas: CanvasRenderingContext2D | null | undefined;
+
+/**
+ * Scale `target`'s lone glyph so its ink is near one size: the maths face
+ * draws ∀ at cap height and ⋁ at large-operator height, so a row of tiles
+ * at one font size still looks uneven. The ink is measured once the face
+ * has loaded; where it cannot be measured the glyph keeps its own size.
+ */
+export function evenGlyphSize(target: HTMLElement, glyph: string): void {
+  if ([...glyph].length !== 1 || typeof document.fonts?.load !== 'function') return;
+  const font = "100px 'STIX Two Math'";
+  void document.fonts.load(font, glyph).then(() => {
+    inkCanvas ??= document.createElement('canvas').getContext('2d');
+    if (!inkCanvas) return;
+    inkCanvas.font = font;
+    const ink = inkCanvas.measureText(glyph);
+    const height = ink.actualBoundingBoxAscent + ink.actualBoundingBoxDescent;
+    const width = ink.actualBoundingBoxLeft + ink.actualBoundingBoxRight;
+    const size = Math.max(height, width) / 100;
+    if (!(size > 0)) return;
+    const scale = Math.min(INK_SCALE_MAX, Math.max(INK_SCALE_MIN, INK_TARGET / size));
+    target.style.setProperty('--glyph-scale', scale.toFixed(3));
+  }, () => undefined);
+}
