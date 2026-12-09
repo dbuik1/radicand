@@ -108,7 +108,8 @@ describe('custom shortcuts view', () => {
     const count = common.COMMON_SHORTCUTS.length - 1;
     expect(shortcuts.getShortcuts()).toHaveLength(count);
     expect(rows()).not.toContain('dx');
-    expect(panel.status.textContent).toBe(`${count} shortcuts`);
+    expect(panel.status.textContent).toBe('');
+    expect(panel.filter.labels?.[0]?.textContent).toBe(`Filter ${count} shortcuts`);
     // The common set keeps its own order, under its group headings.
     expect(rows().slice(0, 3)).toEqual(['RR', 'NN', 'ZZ']);
     expect([...root.querySelectorAll('.library-panel__group')].map((h) => h.textContent)).toEqual([
@@ -140,7 +141,8 @@ describe('custom shortcuts view', () => {
       { trigger: 'vareps', latex: '\\varepsilon', name: 'Epsilon' },
     ]);
     expect(rows()).toEqual(['vareps']);
-    expect(panel.status.textContent).toBe('1 shortcut');
+    expect(panel.status.textContent).toBe('');
+    expect(panel.filter.labels?.[0]?.textContent).toBe('Filter 1 shortcut');
     expect(document.activeElement).toBe(root.querySelector('.library-row__insert'));
     expect(root.querySelector('.library-row__insert')!.getAttribute('aria-label')).toBe(
       'vareps, inserts \\varepsilon, Epsilon',
@@ -262,7 +264,8 @@ describe('custom shortcuts view', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(root.querySelector('form')).toBeNull();
     expect(document.activeElement).toBe(add);
-    expect(panel.status.textContent).toBe('1 shortcut');
+    expect(panel.status.textContent).toBe('');
+    expect(panel.filter.labels?.[0]?.textContent).toBe('Filter 1 shortcut');
   });
 
   describe('import', () => {

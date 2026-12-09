@@ -65,6 +65,7 @@ async function mount(initial: Item[], setUp?: (fake: ReturnType<typeof fakeStore
   const fake = fakeStore(initial);
   setUp?.(fake);
   const starterAdd = vi.fn(() => 0);
+  const starterMissing = vi.fn(() => 1);
   const view = createEntryListView<Item>({
     id: 'things',
     noun: { one: 'formula', many: 'formulae' },
@@ -84,7 +85,7 @@ async function mount(initial: Item[], setUp?: (fake: ReturnType<typeof fakeStore
       form.append(document.createElement('input'), hooks.deleteButton);
       return form;
     },
-    starter: { addLabel: 'Add starter formulae', removeLabel: 'Remove starter formulae', add: starterAdd, alreadyAdded: 'Already there' },
+    starter: { addLabel: 'Add starter formulae', removeLabel: 'Remove starter formulae', add: starterAdd, missing: starterMissing, alreadyAdded: 'Already there' },
     planImport: () => ({ parts: [], run: () => ({ result: { added: 0, removed: 0, skipped: 0 } as never, skipped: 0, note: '' }) }),
     onEscape: vi.fn(),
   });
@@ -98,7 +99,7 @@ async function mount(initial: Item[], setUp?: (fake: ReturnType<typeof fakeStore
     await new Promise((resolve) => setTimeout(resolve, 30));
     return document.getElementById('sr-status')!.textContent ?? '';
   };
-  return { view, root, fake, buttonNamed, insertButton, announced, starterAdd };
+  return { view, root, fake, buttonNamed, insertButton, announced, starterAdd, starterMissing };
 }
 
 afterEach(() => {
@@ -239,5 +240,21 @@ describe('entry list view: the starter set', () => {
     expect(tools.open).toBe(true);
     fake.set([item('Alpha')]);
     expect(tools.open).toBe(false);
+  });
+
+  it('offers the set only while some of it is missing', async () => {
+    const { buttonNamed, fake, starterMissing } = await mount([item('Alpha')]);
+    expect(buttonNamed('Add starter formulae')!.hidden).toBe(false);
+    starterMissing.mockReturnValue(0);
+    fake.set([item('Alpha'), item('Beta')]);
+    expect(buttonNamed('Add starter formulae')!.hidden).toBe(true);
+  });
+
+  it('counts the list in the filter’s label, not the status line', async () => {
+    const { view, fake } = await mount([item('Alpha')]);
+    expect(view.filter.labels?.[0]?.textContent).toBe('Filter 1 formula');
+    expect(view.status.textContent).toBe('');
+    fake.set([]);
+    expect(view.status.textContent).toBe('No formulae yet');
   });
 });

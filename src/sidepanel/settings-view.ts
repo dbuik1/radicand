@@ -130,6 +130,8 @@ function segmentedChoice<T extends string>(
       if (input.checked) onChange(option.value);
     });
     const text = document.createElement('span');
+    text.className = 'segmented__text';
+    text.dataset.label = option.label;
     text.textContent = option.label;
     cell.append(input, text);
     group.appendChild(cell);
@@ -188,6 +190,7 @@ function group(id: SettingsGroup, title: string, ...children: HTMLElement[]): HT
 function withUnit(input: HTMLInputElement, unitText: string, spoken = unitText): HTMLElement {
   const box = document.createElement('span');
   box.className = 'unit-box';
+  box.style.setProperty('--unit-chars', String(unitText.length));
   const unit = document.createElement('span');
   unit.className = 'unit-box__unit';
   unit.setAttribute('aria-hidden', 'true');

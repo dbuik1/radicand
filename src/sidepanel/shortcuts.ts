@@ -103,6 +103,7 @@ export const exportShortcuts = store.exportJson;
 export const parseShortcutsFile = store.parseFile;
 export const importShortcuts = store.importEntries;
 export const addSeededShortcuts: (pack: readonly NewShortcut[]) => number = store.addSeeded;
+export const countMissingShortcuts: (pack: readonly NewShortcut[]) => number = store.countMissing;
 export const removeSeededShortcuts = store.removeSeeded;
 export const hasSeededShortcuts = store.hasSeeded;
 /** The shortcut a fully typed `\trigger` confirms to, if any. */

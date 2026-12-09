@@ -159,6 +159,8 @@ export interface EntryListConfig<E extends StoredEntry> {
     removeLabel: string;
     /** Add the set; returns how many entries it added. */
     add: () => number;
+    /** How many of the set are not in the list yet; none hides the Add button. */
+    missing: () => number;
     /** Reported when the whole set is already there. */
     alreadyAdded: string;
   };
@@ -173,7 +175,7 @@ export interface EntryListConfig<E extends StoredEntry> {
 
 export interface EntryListView<E extends StoredEntry> {
   element: HTMLElement;
-  /** The tab's status line: the count, cleared while a form, which has its own heading, is open. */
+  /** The tab's status line: "No … yet" while the list is empty, otherwise empty (the filter's label counts). */
   status: HTMLElement;
   filter: HTMLInputElement;
   /** Land focus on the first control of whatever is showing. */
@@ -325,7 +327,10 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
 
   const syncStatus = (): void => {
     const total = store.get().length;
-    status.textContent = !formHost.hidden ? '' : total === 0 ? `No ${noun.many} yet` : count(total);
+    // The count is the list's status, so the filter's label carries it;
+    // the status line speaks only while there is nothing to filter.
+    status.textContent = !formHost.hidden || total > 0 ? '' : `No ${noun.many} yet`;
+    filterLabel.textContent = total > 0 ? `Filter ${count(total)}` : `Filter ${noun.many}`;
   };
 
   const focusFirst = (): void => {
@@ -584,6 +589,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     }
     const seeded = store.hasSeeded();
     starterBtn.textContent = seeded ? config.starter.removeLabel : config.starter.addLabel;
+    starterBtn.hidden = !seeded && config.starter.missing() === 0;
     starterHint.hidden = !seeded;
     syncStatus();
 
@@ -682,7 +688,9 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     const held = store.get().length;
     const radios = radioGroup<ImportStrategy>({
       name: `${id}-import-strategy`,
-      legend: 'Duplicates of what you have',
+      // A clash is the same content in the Library and the same trigger in
+      // Shortcuts; the summary above the choices says which.
+      legend: `${noun.many[0]!.toUpperCase()}${noun.many.slice(1)} you already have`,
       choices: [
         { value: 'skip', label: 'Skip them' },
         { value: 'keep-both', label: 'Keep both copies' },

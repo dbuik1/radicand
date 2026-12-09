@@ -117,15 +117,17 @@ export function createDrawToFind(
   // whose surface only a pointer can use.
   const searchInsteadBtn = document.createElement('button');
   searchInsteadBtn.type = 'button';
-  searchInsteadBtn.className = 'btn btn--secondary btn--slim draw-find__search-instead';
+  searchInsteadBtn.className = 'btn btn--ghost btn--slim draw-find__search-instead';
   searchInsteadBtn.title = `Search symbols by name (${SEARCH_SHORTCUT_LABEL})`;
   // The key is in the tooltip and the keyboard shortcuts list; drawn on
   // the button it would make the label too long for a slim button.
   const searchInsteadKey = document.createElement('kbd');
   searchInsteadKey.className = 'visually-hidden';
   searchInsteadKey.setAttribute('aria-hidden', 'true');
-  searchInsteadKey.textContent = SEARCH_SHORTCUT_LABEL;
-  searchInsteadBtn.append('Search instead ', searchInsteadKey);
+  // The space before the key is in the hidden text, so the label keeps no
+  // trailing gap while a description still reads "Search instead Ctrl+/".
+  searchInsteadKey.textContent = ` ${SEARCH_SHORTCUT_LABEL}`;
+  searchInsteadBtn.append('Search instead', searchInsteadKey);
   // The surface cannot be drawn on from the keyboard, so its description
   // ends with the way to search by name instead.
   searchInsteadBtn.id = 'draw-search-instead';

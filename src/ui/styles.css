@@ -257,6 +257,9 @@
   --font-small: 0.9375rem;
   --font-caption: 0.875rem;
   --font-code: 0.8125rem;
+  /* One maths glyph size (22px) for every key and tile that inserts a
+     symbol: the Symbols keys and the Draw candidates. */
+  --font-glyph: 1.375rem;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -1529,20 +1532,34 @@ details[open] > .disclosure__summary::before {
 
 .draw-find__controls {
   display: flex;
-  align-items: stretch;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 6px;
 }
 
-/* The three share one row at every panel width: each starts at its label's
-   width and gives up the same share when the row is short, so at 320px a
-   label breaks onto two lines inside its button instead of one button
-   dropping onto a row of its own. */
+/* Undo and Clear act on the drawing, so they are outlined at their labels'
+   widths; Search instead leaves it, so it is the quieter ghost button at
+   the row's far end. The tight padding and gap keep the three on one line
+   at 400px; a label never breaks: where the row is too short (320px, or a
+   larger text size), Search instead takes a line of its own, under Undo. */
 .draw-find__controls > .btn {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: none;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+
+/* Its label's end lines up with the surface's edge, the hover fill
+   reaching into the gutter as a list row's does; wrapped, its start lines
+   up with Undo's edge instead. */
+.draw-find__controls > .draw-find__search-instead {
+  margin-inline: auto calc(-1 * var(--space-2));
   padding-inline: var(--space-2);
-  line-height: 1.2;
-  text-wrap: balance;
+}
+
+@media (max-width: 359px) {
+  .draw-find__controls > .draw-find__search-instead {
+    margin-inline: calc(-1 * var(--space-2)) 0;
+  }
 }
 
 /* The status line sits under the controls. With nothing to say, or while
@@ -1600,7 +1617,7 @@ details[open] > .disclosure__summary::before {
 
 .draw-find__glyph {
   font-family: var(--font-math);
-  font-size: 1.3125rem;
+  font-size: var(--font-glyph);
   line-height: 1;
 }
 
@@ -1748,7 +1765,7 @@ details[open] > .disclosure__summary::before {
   min-height: 44px;
   padding: var(--space-1);
   font-family: var(--font-math);
-  font-size: 1.3125rem;
+  font-size: var(--font-glyph);
   line-height: 1;
   color: var(--color-text);
   background: var(--color-key-bg);
@@ -1818,8 +1835,11 @@ details[open] > .disclosure__summary::before {
   font-size: 1rem;
 }
 
+/* Custom size… starts on a key column and is as wide as its label: the
+   three columns it may use are room, not a width to fill. */
 .matrix-picker__trigger {
   grid-column: span 3;
+  justify-self: start;
 }
 
 .matrix-picker__popover {
@@ -1962,7 +1982,10 @@ details[open] > .disclosure__summary::before {
 
 .unit-box > input {
   width: 6.5rem;
-  padding-inline-end: 2.25rem;
+  /* The value ends a hair before its unit, so "100%" reads as one value:
+     the unit's own width (--unit-chars, set from the script) plus its
+     12px inset and a 3px gap. */
+  padding-inline-end: calc(12px + 3px + var(--unit-chars, 1) * 0.6em);
 }
 
 .unit-box__unit {
@@ -2484,13 +2507,18 @@ input[type='number']::-webkit-outer-spin-button {
   scroll-padding-top: calc(var(--tabs-height, 0px) + 64px);
 }
 
-/* A short choice as one row of segments: cells at their words' widths
-   sharing the spare room, inside one 44px track like a field, the chosen
-   one in the selected category chip's tint with an accent edge. The
+/* A short choice as one row of segments inside one 44px track like a
+   field: cells of one width, unless a label needs more than its share,
+   when that cell takes its label's width and the rest split what is left.
+   The chosen cell takes the selected category chip's tint and weight,
+   inset from the track's edge, so no second outline runs beside it. The
    radios stay native: each is laid over its whole cell, transparent, so a
    click anywhere in the cell chooses it. */
 .segmented {
   display: flex;
+  /* At the larger text sizes in a 320px panel the labels outgrow one line:
+     the cells then wrap onto a second line rather than run off the edge. */
+  flex-wrap: wrap;
   gap: 2px;
   max-width: 100%;
   padding: 3px;
@@ -2502,10 +2530,10 @@ input[type='number']::-webkit-outer-spin-button {
 .segmented__option {
   position: relative;
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  min-width: 0;
+  min-width: max-content;
   min-height: 36px;
   padding: 2px 10px;
   font-size: var(--font-small);
@@ -2521,6 +2549,20 @@ input[type='number']::-webkit-outer-spin-button {
   background: var(--color-hover);
 }
 
+/* Each label reserves its bold width, so choosing a cell never moves the
+   others. */
+.segmented__text {
+  display: inline-grid;
+}
+
+.segmented__text::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
+}
+
 .segmented__input {
   position: absolute;
   inset: 0;
@@ -2532,9 +2574,9 @@ input[type='number']::-webkit-outer-spin-button {
 }
 
 .segmented__option:has(> .segmented__input:checked) {
+  font-weight: 600;
   color: var(--color-tint-text);
   background: var(--color-accent-tint);
-  box-shadow: inset 0 0 0 1.5px var(--color-accent);
 }
 
 .segmented__option:has(> .segmented__input:focus-visible) {
@@ -2858,9 +2900,7 @@ input:user-invalid,
   gap: var(--space-2);
 }
 
-/* The filter's label sits above it; the sort order or the Add button
-   shares its line. With a category filter as well, the filter takes the
-   whole line and the two selects share the next, half each. */
+/* The filter's label sits above it and the Add button shares its line. */
 .library-panel__controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2871,12 +2911,31 @@ input:user-invalid,
   grid-column: 1 / -1;
 }
 
-.library-panel__controls:has(> .library-panel__category:not([hidden])) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+/* The Library's label sits beside its filter, as "Find a symbol" does on
+   the Symbols tab, and the sort and category selects share the next line,
+   half each; where the column is wide enough all of them take one line.
+   The bases decide the break: label and filter fit 288px; a select's
+   basis is its longest option's width, so under 340px each takes its own
+   line rather than cut "Recently used", and all four share a line from
+   about 640px. */
+.library-panel__controls:has(> .library-panel__sort) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
 }
 
-.library-panel__controls:has(> .library-panel__category:not([hidden])) > .library-panel__filter {
-  grid-column: 1 / -1;
+.library-panel__controls:has(> .library-panel__sort) > .library-panel__label {
+  flex: none;
+  margin: 0;
+}
+
+.library-panel__controls:has(> .library-panel__sort) > .library-panel__filter {
+  flex: 2 1 9rem;
+}
+
+.library-panel__controls:has(> .library-panel__sort) > select:not([hidden]) {
+  flex: 1 1 10rem;
 }
 
 .library-panel__filter,
@@ -2893,7 +2952,9 @@ input:user-invalid,
   border-radius: var(--radius-control);
 }
 
+/* With no category select beside it, the sort order keeps its label's width. */
 .library-panel__controls:not(:has(> .library-panel__category:not([hidden]))) > .library-panel__sort {
+  flex-grow: 0;
   max-width: 11rem;
 }
 
@@ -3188,17 +3249,24 @@ fieldset.library-form__field > legend + * {
 
 /* The result, at a reading size and in the text colour, right-aligned so
    the column scans; a wide one is cut at the row's edge, never wrapped. */
+/* Every sample sits in one 28px box, centred on the row's line, so a row
+   is 44px whatever it draws: a two-row matrix or cases block is drawn
+   small enough to fit the box, and nothing tall can push its row open. */
 .shortcut-row__glyph {
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  block-size: 28px;
   max-width: 40%;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   white-space: nowrap;
-  text-align: end;
   font-size: 1.125rem;
 }
 
 .shortcut-row__glyph--stacked {
-  font-size: 0.8125rem;
+  font-size: 0.6875rem;
 }
 
 .shortcuts-common {
