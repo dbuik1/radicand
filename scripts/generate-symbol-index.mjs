@@ -517,7 +517,7 @@ const DISPLAY_NAME_OVERRIDES = new Map([
   ['\\ntrianglelefteq', 'not a normal subgroup or equal'],
   ['\\ntriangleright', 'does not contain as normal subgroup'],
   ['\\ntrianglerighteq', 'does not contain as normal subgroup or equal'],
-  ['\\mathbb{\\Sigma}', 'summation, double-struck'],
+  ['\\mathbb{\\Sigma}', 'double-struck sum'],
 ]);
 let overridden = 0;
 for (const entry of entries) {
