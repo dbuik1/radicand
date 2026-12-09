@@ -152,7 +152,7 @@ async function boot(): Promise<void> {
   installSettingsShortcut(() => workspace?.open('settings'));
   // And Ctrl+/ (Cmd+/ on a Mac) to the quick search, which sits under the
   // field beside the `\` finder.
-  quickSearch = createQuickSearch(editor);
+  quickSearch = createQuickSearch(editor, { onDraw: () => workspace?.open('drawing') });
   fieldWrap.appendChild(quickSearch.root);
   installSymbolSearchShortcut(quickSearch);
   // First-use discoverability for the slash-fraction feature: its hint

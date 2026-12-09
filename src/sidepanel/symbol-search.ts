@@ -201,6 +201,10 @@ export interface SearchCombobox {
   count: HTMLParagraphElement;
   listbox: HTMLUListElement;
   empty: HTMLParagraphElement;
+  /** "Draw instead", shown with the no-matches note when drawing is on offer. */
+  drawInstead: HTMLButtonElement;
+  /** Whether "Draw instead" is showing. */
+  isOfferingDraw: () => boolean;
   /** Close the list and orphan any search still pending or in flight. */
   close: () => void;
   /** Whether the list or the no-matches note is showing. */
@@ -223,12 +227,14 @@ const COMBOBOX_CLASSES = {
     count: 'symbol-search__count',
     list: 'symbol-search__list',
     empty: 'symbol-search__empty',
+    draw: 'symbol-search__draw',
   },
   'quick-search': {
     input: 'quick-search__input',
     count: 'quick-search__count',
     list: 'quick-search__list',
     empty: 'quick-search__empty',
+    draw: 'quick-search__draw',
   },
 } as const;
 
@@ -243,10 +249,12 @@ export interface SearchComboboxOptions {
    * next search costs nothing; 'field' hands it to the equation field.
    */
   afterEnter: 'stay' | 'field';
-  /** Called when the results list opens or closes. */
+  /** Called when the results list or the no-matches note opens or closes. */
   onListToggle?: (open: boolean) => void;
   /** Called after every insertion, whichever way it was made. */
   onInserted?: () => void;
+  /** Offered with the no-matches note: go and draw the symbol instead. */
+  onDraw?: () => void;
 }
 
 /**
@@ -257,7 +265,7 @@ export interface SearchComboboxOptions {
  */
 function createSearchCombobox(
   editor: EditorController,
-  { prefix, afterEnter, onListToggle, onInserted }: SearchComboboxOptions,
+  { prefix, afterEnter, onListToggle, onInserted, onDraw }: SearchComboboxOptions,
 ): SearchCombobox {
   const classes = COMBOBOX_CLASSES[prefix];
   const label = document.createElement('label');
@@ -294,6 +302,15 @@ function createSearchCombobox(
   empty.textContent = NO_MATCH;
   empty.hidden = true;
 
+  // A search that finds nothing is often a symbol whose name is not known,
+  // which is what Draw is for.
+  const drawInstead = document.createElement('button');
+  drawInstead.type = 'button';
+  drawInstead.className = `btn btn--secondary btn--slim ${classes.draw}`;
+  drawInstead.textContent = 'Draw instead';
+  drawInstead.hidden = true;
+  if (onDraw) drawInstead.addEventListener('click', onDraw);
+
   let results: SymbolEntry[] = [];
   let activeIndex = 0;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -304,14 +321,25 @@ function createSearchCombobox(
 
   const optionId = (index: number): string => `${prefix}-option-${index}`;
 
-  let listOpen = false;
+  // Whether the list or the no-matches note is showing: the owner makes
+  // room for either.
+  let showing = false;
+  const syncShowing = (): void => {
+    const now = !listbox.hidden || !empty.hidden;
+    if (now === showing) return;
+    showing = now;
+    onListToggle?.(now);
+  };
+  const setEmpty = (shown: boolean): void => {
+    empty.hidden = !shown;
+    drawInstead.hidden = !shown || onDraw === undefined;
+    syncShowing();
+  };
   const setListOpen = (open: boolean): void => {
     listbox.hidden = !open;
     count.hidden = !open;
     input.setAttribute('aria-expanded', String(open));
-    if (open === listOpen) return;
-    listOpen = open;
-    onListToggle?.(open);
+    syncShowing();
   };
 
   const setActive = (index: number): void => {
@@ -328,7 +356,7 @@ function createSearchCombobox(
     clearTimeout(searchTimer);
     clearTimeout(announceTimer);
     setListOpen(false);
-    empty.hidden = true;
+    setEmpty(false);
     input.removeAttribute('aria-activedescendant');
   };
 
@@ -353,11 +381,11 @@ function createSearchCombobox(
     listbox.replaceChildren();
     if (results.length === 0) {
       setListOpen(false);
-      empty.hidden = input.value.trim() === '';
+      setEmpty(input.value.trim() !== '');
       input.removeAttribute('aria-activedescendant');
       return;
     }
-    empty.hidden = true;
+    setEmpty(false);
     results.forEach((entry, index) => {
       // The user's own hit has no single glyph: render the saved LaTeX
       // itself. At most MAX_RESULTS rows, so eager rendering is fine here.
@@ -455,6 +483,8 @@ function createSearchCombobox(
     count,
     listbox,
     empty,
+    drawInstead,
+    isOfferingDraw: () => !drawInstead.hidden,
     close,
     isShowingResults: () => !listbox.hidden || !empty.hidden,
     keepFocusFromField: (event: FocusEvent): boolean => {
@@ -468,8 +498,10 @@ function createSearchCombobox(
 }
 
 export interface SymbolSearchOptions {
-  /** Called when the results list opens or closes, so the caller can make room. */
+  /** Called when the results or the no-matches note show or go, so the caller can make room. */
   onListToggle?: (open: boolean) => void;
+  /** Offered when nothing matches: open Draw. */
+  onDraw?: () => void;
 }
 
 /**
@@ -478,7 +510,7 @@ export interface SymbolSearchOptions {
  */
 export function createSymbolSearch(
   editor: EditorController,
-  { onListToggle }: SymbolSearchOptions = {},
+  { onListToggle, onDraw }: SymbolSearchOptions = {},
 ): HTMLElement {
   const root = document.createElement('div');
   root.className = 'symbol-search';
@@ -487,6 +519,7 @@ export function createSymbolSearch(
     prefix: 'symbol-search',
     afterEnter: 'stay',
     ...(onListToggle ? { onListToggle } : {}),
+    ...(onDraw ? { onDraw } : {}),
   });
   const { input, close } = search;
 
@@ -507,11 +540,20 @@ export function createSymbolSearch(
         return;
       }
       case 'Tab':
+        // Forward Tab reaches "Draw instead" when it is on offer.
+        if (!event.shiftKey && search.isOfferingDraw()) return;
         close();
         return;
       default:
         return;
     }
+  });
+  search.drawInstead.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+    input.focus();
   });
 
   // Close the list when focus genuinely leaves the search (not when it moves
@@ -535,7 +577,7 @@ export function createSymbolSearch(
   });
 
   root.append(search.label, input);
-  root.append(search.count, search.listbox, search.empty);
+  root.append(search.count, search.listbox, search.empty, search.drawInstead);
   return root;
 }
 
@@ -557,7 +599,10 @@ export interface QuickSearch {
  * Tab closes it without inserting, and so does focus leaving it. Always
  * reachable, whichever pieces of the workspace are switched off.
  */
-export function createQuickSearch(editor: EditorController): QuickSearch {
+export function createQuickSearch(
+  editor: EditorController,
+  { onDraw }: { onDraw?: () => void } = {},
+): QuickSearch {
   const root = document.createElement('div');
   root.className = 'quick-search';
   root.hidden = true;
@@ -566,6 +611,14 @@ export function createQuickSearch(editor: EditorController): QuickSearch {
     prefix: 'quick-search',
     afterEnter: 'field',
     onInserted: () => close(false),
+    ...(onDraw
+      ? {
+          onDraw: () => {
+            close(false);
+            onDraw();
+          },
+        }
+      : {}),
   });
   const { input } = search;
   input.setAttribute('aria-keyshortcuts', SEARCH_SHORTCUT_KEYS);
@@ -580,6 +633,14 @@ export function createQuickSearch(editor: EditorController): QuickSearch {
 
   input.addEventListener('keydown', (event: KeyboardEvent) => {
     if (event.key !== 'Escape' && event.key !== 'Tab') return;
+    // Forward Tab reaches "Draw instead" when it is on offer.
+    if (event.key === 'Tab' && !event.shiftKey && search.isOfferingDraw()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close(true);
+  });
+  search.drawInstead.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
     close(true);
@@ -591,7 +652,7 @@ export function createQuickSearch(editor: EditorController): QuickSearch {
     close(false);
   });
 
-  root.append(search.label, input, search.count, search.listbox, search.empty);
+  root.append(search.label, input, search.count, search.listbox, search.empty, search.drawInstead);
 
   return {
     root,
