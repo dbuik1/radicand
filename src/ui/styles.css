@@ -3261,6 +3261,28 @@ input:user-invalid,
   background: var(--color-hover);
 }
 
+/* In a narrow panel a Library row's name and maths take the full width
+   and its two actions share the line under them, so neither is squeezed.
+   Shortcut rows are one short line already and keep their layout. */
+@media (max-width: 359px) {
+  .library-row:has(.library-row__verb) {
+    align-items: flex-end;
+  }
+  .library-row__insert:has(.library-row__verb) {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  .library-row__insert:has(.library-row__verb) .library-row__text {
+    flex-basis: 100%;
+  }
+  /* Edit sits on the actions line, level with Insert formula. */
+  .library-row:has(.library-row__verb) .library-row__edit {
+    align-self: flex-end;
+    min-height: 36px;
+    margin-bottom: var(--space-2);
+  }
+}
+
 .library-panel__tools {
   margin-top: var(--space-2);
 }
