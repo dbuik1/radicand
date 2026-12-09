@@ -234,7 +234,7 @@ describe('settings view', () => {
     expect(view.querySelector<HTMLInputElement>('#set-part-copy')!.checked).toBe(true);
   });
 
-  it('offers "Show every piece" only while something is hidden, keeping its focus', async () => {
+  it('offers "Show everything" only while something is hidden, keeping its focus', async () => {
     const restore = view.querySelector<HTMLButtonElement>('#set-parts-restore')!;
     const inert = (): string | null => restore.getAttribute('aria-disabled');
     expect(inert()).toBe('true');

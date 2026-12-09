@@ -372,7 +372,7 @@ the copy buttons, the Read aloud button, the tabs below the field, the
 button and the Equation source. Switch off what you do not use and the
 panel becomes as bare as an equation field and a keyboard. Every shortcut
 keeps working with its button gone, its result still shows under the
-equation, and *Show every piece* brings the lot
+equation, and *Show everything* brings the lot
 back. The Settings button and **Alt+,** always reach Settings, whatever
 else is off.
 

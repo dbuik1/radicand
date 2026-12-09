@@ -1481,7 +1481,7 @@ try {
   // =========================================================================
   // Opened by keyboard with its groups as they start: focus lands on the
   // section rather than on a control one keypress from a change, the form
-  // stays within two screens, and "Show every piece" keeps focus once it
+  // stays within two screens, and "Show everything" keeps focus once it
   // turns inert, so Escape still closes Settings.
   console.log('\n[H] Settings on first open...');
   const settingsPage = await openPanel(browser, server.url, 'light');
@@ -1528,10 +1528,10 @@ try {
     findings.push({
       id: 'focus:settings-show-every-piece',
       severity: 'violation',
-      detail: `After "Show every piece", focus is on ${afterRestore} and Escape ${closedByEscape ? 'closes' : 'does not close'} Settings`,
+      detail: `After "Show everything", focus is on ${afterRestore} and Escape ${closedByEscape ? 'closes' : 'does not close'} Settings`,
     });
   } else {
-    console.log('  "Show every piece" keeps focus, and Escape closes Settings');
+    console.log('  "Show everything" keeps focus, and Escape closes Settings');
   }
   await settingsPage.close();
 

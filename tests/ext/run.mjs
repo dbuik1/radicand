@@ -743,12 +743,12 @@ try {
     const restored = await page
       .waitForFunction(() => document.querySelector('details.source')?.hidden === false, undefined, { timeout: 5000 })
       .then(() => true, () => false);
-    check('"Show every piece" brings the whole interface back', restored);
+    check('"Show everything" brings the whole interface back', restored);
     // The button turns inert once nothing is hidden; focus stays on it, so
     // Escape still closes Settings.
     await page.waitForTimeout(FIELD_FOCUS_SETTLE);
     const focusKept = await page.evaluate(() => document.activeElement?.id);
-    check('"Show every piece" keeps focus once it turns inert', focusKept === 'set-parts-restore', `focus on ${focusKept}`);
+    check('"Show everything" keeps focus once it turns inert', focusKept === 'set-parts-restore', `focus on ${focusKept}`);
     await page.keyboard.press('Escape');
     const settingsClosed = await page
       .locator('.mode--settings')

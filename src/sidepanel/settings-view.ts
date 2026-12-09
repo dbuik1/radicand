@@ -517,7 +517,7 @@ function buildPartField(spec: InterfacePartSpec, shown: boolean): HTMLElement {
  * group can be emptied completely and the editor still works, by keyboard as
  * much as by pointer.
  *
- * "Show every piece" is the way back from that state in one action, and is
+ * "Show everything" is the way back from that state in one action, and is
  * inert while nothing is hidden rather than absent, so the group reads the
  * same whichever state it is in. It is marked `aria-disabled` rather than
  * `disabled`: a disabled button drops the focus it holds to `<body>`, where
@@ -528,7 +528,7 @@ function buildInterfaceGroup(settings: Settings): HTMLElement {
   restore.type = 'button';
   restore.id = 'set-parts-restore';
   restore.className = 'btn btn--secondary';
-  restore.textContent = 'Show every piece';
+  restore.textContent = 'Show everything';
   setInert(restore, hiddenParts(settings).length === 0);
   restore.addEventListener('click', () => {
     if (restore.getAttribute('aria-disabled') === 'true') return;
