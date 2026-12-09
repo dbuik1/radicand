@@ -28,7 +28,7 @@ import { loadShortcuts } from './shortcuts';
 import { editorTriggers } from './triggers';
 import { addRecent } from './recent';
 import { installLibrarySaveShortcut } from './library-capture';
-import { createQuickSearch, installSymbolSearchShortcut } from './symbol-search';
+import { createQuickSearch, installSymbolSearchShortcut, loadSearchEngine } from './symbol-search';
 import type { QuickSearch } from './symbol-search';
 import { createWorkspace } from './workspace';
 import type { Workspace } from './workspace';
@@ -178,9 +178,10 @@ async function boot(): Promise<void> {
     body.insertBefore(createSourceView(editor), back); // optional source/preview
   });
 
-  // The speech engine loads once the user pauses, never while keys are
-  // arriving; Read aloud loads it at once if used first.
-  whenQuiet([warmUpSpeech]);
+  // The speech engine and the symbol search index each load once the user
+  // pauses, never while keys are arriving. Read aloud and the search box
+  // load theirs at once if used first.
+  whenQuiet([warmUpSpeech, () => void loadSearchEngine()]);
 }
 
 if (document.readyState === 'loading') {
