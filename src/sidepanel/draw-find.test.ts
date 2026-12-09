@@ -177,6 +177,16 @@ describe('draw-to-find', () => {
     expect(undoBtn.disabled).toBe(true);
   });
 
+  it('names the text search when recognition cannot load', async () => {
+    const { toggle, surface, status } = mount(() => Promise.resolve(null));
+
+    toggle.click();
+    drawStroke(surface);
+    await tick();
+
+    expect(status.textContent).toBe('Drawing recognition is unavailable – search by name instead (Ctrl+/)');
+  });
+
   it('says there is no close match and hands over to the text search', async () => {
     const { load } = fakeRecogniser(recognition([]));
     const { toggle, surface, status, region, onSearchInstead } = mount(load);
@@ -185,7 +195,7 @@ describe('draw-to-find', () => {
     drawStroke(surface);
     await tick();
 
-    expect(status.textContent).toBe('No close match');
+    expect(status.textContent).toBe('No close match – add a stroke, or search by name (Ctrl+/)');
     region.querySelector<HTMLButtonElement>('.draw-find__search-instead')!.click();
     expect(onSearchInstead).toHaveBeenCalledTimes(1);
   });
