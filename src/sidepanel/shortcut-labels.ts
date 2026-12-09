@@ -52,8 +52,9 @@ export const PRIMARY_MODIFIER_KEY = isMacPlatform() ? 'Meta' : 'Control';
  */
 export const REDO_SHORTCUT_LABEL = isMacPlatform() ? 'Cmd+Shift+Z' : 'Ctrl+Y or Ctrl+Shift+Z';
 
-/** Add a matrix row / column: Ctrl on every keyboard, a Mac's included. */
-export const MATRIX_SHORTCUT_LABEL = 'Ctrl+Enter / Ctrl+Shift+Enter';
+/** Add a matrix row or column: Ctrl on every keyboard, a Mac's included. */
+export const MATRIX_ROW_SHORTCUT_LABEL = 'Ctrl+Enter';
+export const MATRIX_COLUMN_SHORTCUT_LABEL = 'Ctrl+Shift+Enter';
 
 /** Put focus in the Symbols search box, from anywhere in the panel. */
 export const SEARCH_SHORTCUT_LABEL = `${PRIMARY_MODIFIER_LABEL}+/`;

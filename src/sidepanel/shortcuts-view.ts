@@ -7,7 +7,8 @@
  */
 import {
   COPY_SHORTCUT_LABEL,
-  MATRIX_SHORTCUT_LABEL,
+  MATRIX_COLUMN_SHORTCUT_LABEL,
+  MATRIX_ROW_SHORTCUT_LABEL,
   PANEL_SHORTCUT_LABEL,
   PRIMARY_MODIFIER_LABEL,
   REDO_SHORTCUT_LABEL,
@@ -47,6 +48,9 @@ function buildShortcutsLink(): HTMLAnchorElement {
   return link;
 }
 
+/** Keys drawn as a symbol, by the name a screen reader says for them. */
+const SPOKEN_KEYS: Record<string, string> = { '↑': 'Up arrow', '↓': 'Down arrow' };
+
 /**
  * The keys of one row. ` / ` separates alternatives and `, ` and ` or `
  * separate choices; words that follow the keys, such as "then letters"
@@ -70,7 +74,19 @@ function keysFor(shortcut: string): (string | HTMLElement)[] {
     }
     const kbd = document.createElement('kbd');
     kbd.className = 'keycap';
-    kbd.textContent = token;
+    const spoken = SPOKEN_KEYS[token];
+    if (spoken === undefined) {
+      kbd.textContent = token;
+    } else {
+      // The arrow is drawn; a screen reader hears the key's name.
+      const face = document.createElement('span');
+      face.setAttribute('aria-hidden', 'true');
+      face.textContent = token;
+      const name = document.createElement('span');
+      name.className = 'visually-hidden';
+      name.textContent = spoken;
+      kbd.append(face, name);
+    }
     parts.push(kbd);
   }
   if (words) parts.push(words);
@@ -136,17 +152,19 @@ export function buildShortcutHints(): HTMLElement {
         ['Quick copy', COPY_SHORTCUT_LABEL],
         ['Save to library', SAVE_SHORTCUT_LABEL],
         ['Open Settings', SETTINGS_SHORTCUT_LABEL],
-        ['Return to the equation', 'Escape'],
+        ['Return to the equation', 'Esc'],
       ]),
       shortcutGroup('In the equation', [
         ['Find a command', '\\| then letters'],
-        ['Choose from the command list', 'Arrow Up / Arrow Down'],
-        ['Insert the highlighted command', 'Enter, Tab or Space'],
-        ['Dismiss the command list', 'Escape'],
+        ['Choose from the command list', '↑ / ↓'],
+        ['Insert the command', 'Enter, Tab or Space'],
+        ['Dismiss the command list', 'Esc'],
         ['Build a fraction', '/'],
         ['Next empty slot', 'Tab'],
-        ['Bold / italic', `${mod}+B / ${mod}+I`],
-        ['Add a matrix row / column', MATRIX_SHORTCUT_LABEL],
+        ['Bold', `${mod}+B`],
+        ['Italic', `${mod}+I`],
+        ['Add a matrix row', MATRIX_ROW_SHORTCUT_LABEL],
+        ['Add a matrix column', MATRIX_COLUMN_SHORTCUT_LABEL],
         ['Undo', `${mod}+Z`],
         ['Redo', REDO_SHORTCUT_LABEL],
       ]),

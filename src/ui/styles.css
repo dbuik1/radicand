@@ -2927,19 +2927,30 @@ fieldset.library-form__field > legend + * {
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-1) 6px;
-  max-width: 12rem;
   font-size: var(--font-caption);
   color: var(--color-text-muted);
   text-align: right;
 }
 
+/* A link that looks like the panel's other slim actions: it opens a page,
+   but it sits where a button would and does what a button would. */
 .shortcut-list__link {
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  min-height: var(--target-min);
+  min-height: 36px;
+  padding: 2px 12px;
   font-size: var(--font-small);
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--color-text);
+  text-decoration: none;
+  background: var(--color-btn-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.shortcut-list__link:hover {
+  background: var(--color-hover);
 }
 
 /* ---- Links ----------------------------------------------------------------
@@ -2949,17 +2960,18 @@ fieldset.library-form__field > legend + * {
    theme's background, and keep the underline explicit so the link affordance
    never relies on colour alone (SC 1.4.1). Windows High Contrast
    (forced-colors) instead gets the system LinkText colour. Excludes
-   .skip-link, which is its own filled control with its own colours. */
-a:not(.skip-link) {
+   .skip-link and the shortcut list's Chrome link, which are drawn as
+   controls with their own colours. */
+a:not(.skip-link, .shortcut-list__link) {
   color: var(--color-accent);
   text-decoration: underline;
 }
 
-a:not(.skip-link):visited {
+a:not(.skip-link, .shortcut-list__link):visited {
   color: var(--color-accent);
 }
 
-a:not(.skip-link):hover {
+a:not(.skip-link, .shortcut-list__link):hover {
   color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text));
 }
 
@@ -3222,13 +3234,13 @@ a:not(.skip-link):hover {
   padding: 0 7px;
   font-family: var(--font-ui);
   font-size: var(--font-code);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   color: var(--color-text);
   background: var(--color-field);
   border: 1px solid var(--color-divider);
-  border-bottom: 2px solid var(--color-kbd-border);
+  border-bottom-color: var(--color-kbd-border);
   border-radius: 6px;
 }
 

@@ -390,20 +390,22 @@ Panel
 | Quick copy | Alt+C |
 | Save to library | Alt+S |
 | Open Settings | Alt+, |
-| Return to the equation | Escape |
+| Return to the equation | Esc |
 
 In the equation
 
 | Action | Keys |
 | --- | --- |
 | Find a command | `\` then letters |
-| Choose from the command list | Arrow Up / Arrow Down |
-| Insert the highlighted command | Enter, Tab or Space |
-| Dismiss the command list | Escape |
+| Choose from the command list | ↑ / ↓ |
+| Insert the command | Enter, Tab or Space |
+| Dismiss the command list | Esc |
 | Build a fraction | `/` |
 | Next empty slot | Tab |
-| Bold / italic | Ctrl+B / Ctrl+I |
-| Add a matrix row / column | Ctrl+Enter / Ctrl+Shift+Enter |
+| Bold | Ctrl+B |
+| Italic | Ctrl+I |
+| Add a matrix row | Ctrl+Enter |
+| Add a matrix column | Ctrl+Shift+Enter |
 | Undo | Ctrl+Z |
 | Redo | Ctrl+Y or Ctrl+Shift+Z |
 
