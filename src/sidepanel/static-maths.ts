@@ -5,8 +5,8 @@
  * shortcut lists, the save form, formula names – depends on it.
  *
  * The file's @font-face rules are dropped: their relative URLs would point
- * into the wrong folder of the packaged extension, and the equation field
- * already registers the same KaTeX faces from the bundled fonts folder.
+ * into the wrong folder of the packaged extension, and styles.css already
+ * declares the same KaTeX faces from the bundled fonts folder.
  */
 import staticCss from 'mathlive/static.css?raw';
 
