@@ -116,7 +116,8 @@ the four tabs, the search box, the categories and the symbol grid.
 
 **Draw it.** Open the **Draw** tab. Sketch the symbol with a mouse, trackpad, pen or
 finger, using as many strokes as you like. The best matches update after
-every stroke; choose one with the arrow keys and **Enter**. *Undo stroke*
+every stroke, as a row of tiles under the drawing with the chosen one's
+name beneath; choose one with the arrow keys and **Enter**, or click it. *Undo stroke*
 and *Clear* start again. Recognition compares your strokes with real
 handwriting samples and needs no connection. Every symbol you can draw is
 also findable by the search, which is the keyboard route to the same
@@ -245,7 +246,8 @@ then comes back as a template you fill in with Tab.
   field of the save or edit form, which suggests the ones you already
   use, or carried in by an import), a **Category** menu appears beside the sort menu:
   choose a category to list only its formulae, combined with whatever
-  you have typed, and choose **All categories** to see everything again.
+  you have typed, and choose **All categories** to see everything again,
+  under a heading per category.
 - The **symbol search** (**Ctrl+/**, or the *Find a symbol* box) matches
   your formulae and shortcuts as well as symbols.
 - A **trigger** of your own. Give a formula a trigger such as `quad` in the
@@ -299,7 +301,8 @@ brings back the last one you deleted.
 **The common set.** *Add common shortcuts* adds a ready-made set of short
 triggers for Greek letters, number sets, logic, powers and roots,
 calculus and brackets, skipping any
-trigger you already use. *Remove common shortcuts* takes out the ones you
+trigger you already use. The list shows your own shortcuts first, then
+the common set under its group headings. *Remove common shortcuts* takes out the ones you
 have not changed.
 
 **Keep them safe.** Under **Import and export**, below the list, *Export
@@ -337,7 +340,7 @@ The **Settings** button beside the Equation heading, or **Alt+,**
 window and tab the editor is open in. With Chrome sync on, they also
 follow you to your other computers signed in to the same Chrome profile.
 
-Each group below opens and closes from its heading. Copy and Window start
+Each group below opens and closes from its heading. Copy and Appearance start
 open, and Settings remembers which groups you leave open.
 
 **Copy.** The main copy format, *Tidy brackets in copied LaTeX* and *Wrap
@@ -350,7 +353,7 @@ slider or a typed percentage.
 **Speech.** The reading style and level, the voice and the speaking rate,
 from [section 7](#7-hear-the-equation).
 
-**Typing.** *Typing / inserts a fraction* can be switched off if you would
+**Typing.** *Slash makes a fraction* can be switched off if you would
 rather `/` stay a plain slash. *Shrink large equations to fit* keeps a long
 equation on screen. *Autocomplete delay* sets how long the panel waits
 before completing a command that is not the start of a longer one; 0
@@ -442,7 +445,7 @@ welcome at the [issue tracker](https://github.com/dbuik1/radicand/issues).
 **I pressed `/` to search and got a fraction.** In the equation, `/`
 builds a fraction. The search is **Ctrl+/** (**Cmd+/** on a Mac). If you
 would rather `/` stayed a plain slash, switch off Settings › Typing ›
-*Typing / inserts a fraction*. The first time it happens the panel shows a
+*Slash makes a fraction*. The first time it happens the panel shows a
 short hint above the field saying the same.
 
 **A shortcut does nothing.** Another extension or the page may claim the

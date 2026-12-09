@@ -2,8 +2,8 @@
  * Draw-to-find: sketch a symbol with a pointer and insert one of the
  * closest matches – for when you know what a symbol looks like but not its
  * name. The Draw tab of the workspace
- * shows a drawing surface with Undo/Clear controls and a ranked candidate
- * list; the text search remains the keyboard-equivalent route to every
+ * shows a drawing surface with Undo/Clear controls and a row of ranked
+ * candidate tiles; the text search remains the keyboard-equivalent route to every
  * symbol, and a "Search instead" control beside Undo and Clear hands over
  * to it at any time, ink or no ink.
  *
@@ -15,12 +15,13 @@
  * Accessibility: the surface itself is a pointer gesture area (focusable,
  * described, but not keyboard-drawable – the search is the documented
  * alternative); every control around it is a native button; candidates are
- * one Tab stop with roving tabindex like the palette grid; the status line
- * is the aria-live region, so what sighted users read is what gets
- * announced (with a visually-hidden suffix where the announcement needs a
- * fact the layout carries some other way). It sits under the controls, as
- * the heading of the candidate list, so a line of text arriving mid-drawing
- * never moves the surface under the pen.
+ * one Tab stop with roving tabindex like the palette grid. The status line
+ * is the aria-live region, under the controls so a line of text arriving
+ * mid-drawing never moves the surface under the pen. While candidates
+ * show, the caption under the tiles names the chosen one and the status
+ * line steps off screen: it would repeat that name. It still announces,
+ * with a visually-hidden suffix where the words need a fact the layout
+ * carries some other way.
  */
 import type { EditorController } from './editor';
 import { addRecent } from './recent';
@@ -155,13 +156,27 @@ export function createDrawToFind(
     status.classList.toggle('draw-find__status--strong', strong);
   };
 
+  // Glyph tiles in one row, so every match is in view under the surface
+  // in a 760px panel; the caption below names the chosen tile.
   const listbox = document.createElement('ul');
   listbox.className = 'draw-find__list';
   listbox.setAttribute('role', 'listbox');
   listbox.setAttribute('aria-label', 'Drawing matches');
+  listbox.setAttribute('aria-orientation', 'horizontal');
   listbox.hidden = true;
 
-  region.append(surface, controls, status, listbox);
+  // The options carry their own names, so the caption is for the eye only.
+  const caption = document.createElement('p');
+  caption.className = 'draw-find__caption';
+  caption.setAttribute('aria-hidden', 'true');
+  caption.hidden = true;
+  const captionName = document.createElement('span');
+  captionName.className = 'draw-find__name';
+  const captionCmd = document.createElement('code');
+  captionCmd.className = 'draw-find__cmd';
+  caption.append(captionName, captionCmd);
+
+  region.append(surface, controls, status, listbox, caption);
 
   // ------------------------------------------------------------- ink state
   const strokes: Stroke[] = [];
@@ -248,8 +263,22 @@ export function createDrawToFind(
 
   const clearResults = (): void => {
     listbox.hidden = true;
+    caption.hidden = true;
+    status.classList.remove('draw-find__status--offscreen');
     listbox.replaceChildren();
     shownCandidates = [];
+  };
+
+  /** Name the candidate in the caption under the tiles. */
+  const showCaption = (candidate: DrawCandidate | undefined): void => {
+    if (!candidate) return;
+    captionName.textContent = candidate.name;
+    captionCmd.textContent = candidate.latex;
+  };
+  /** The candidate the caption names when no pointer rests on a tile. */
+  const selectedCandidate = (): DrawCandidate | undefined => {
+    const options = [...listbox.querySelectorAll<HTMLLIElement>('[role="option"]')];
+    return shownCandidates[options.findIndex((option) => option.tabIndex === 0)];
   };
 
   /** Back to the empty state (ink gone, hint back, results gone). */
@@ -276,6 +305,7 @@ export function createDrawToFind(
     options[to]!.tabIndex = 0;
     options[to]!.setAttribute('aria-selected', 'true');
     options[to]!.focus();
+    showCaption(shownCandidates[to]);
   };
 
   listbox.addEventListener('keydown', (event: KeyboardEvent) => {
@@ -283,10 +313,14 @@ export function createDrawToFind(
     const active = options.findIndex((option) => option.tabIndex === 0);
     if (active === -1) return;
     let target: number | null = null;
+    // The tiles run left to right; the vertical arrows walk them too, as
+    // they would a list.
     switch (event.key) {
+      case 'ArrowRight':
       case 'ArrowDown':
         target = Math.min(active + 1, options.length - 1);
         break;
+      case 'ArrowLeft':
       case 'ArrowUp':
         target = Math.max(active - 1, 0);
         break;
@@ -335,7 +369,7 @@ export function createDrawToFind(
       option.setAttribute('aria-selected', String(index === 0));
       option.classList.toggle('draw-find__option--best', index === 0);
       // Named by the description alone so the option reads the same as a
-      // search result; the command and glyph stay decorative.
+      // search result; the glyph stays decorative.
       option.setAttribute('aria-label', candidate.name);
       option.tabIndex = index === 0 ? 0 : -1;
 
@@ -344,21 +378,16 @@ export function createDrawToFind(
       glyph.setAttribute('aria-hidden', 'true');
       writeGlyph(glyph, candidate.glyph);
 
-      const name = document.createElement('span');
-      name.className = 'draw-find__name';
-      name.textContent = candidate.name;
-
-      const command = document.createElement('span');
-      command.className = 'draw-find__cmd';
-      command.setAttribute('aria-hidden', 'true');
-      command.textContent = candidate.latex;
-
-      option.append(glyph, name, command);
+      option.append(glyph);
       // Keep the caret in the maths field: a click must not move focus first.
       option.addEventListener('mousedown', (event) => event.preventDefault());
       option.addEventListener('click', () => insertCandidate(candidate));
+      // A tile under the pointer names itself; leaving it names the chosen one.
+      option.addEventListener('pointerenter', () => showCaption(candidate));
+      option.addEventListener('pointerleave', () => showCaption(selectedCandidate()));
       listbox.appendChild(option);
     });
+    showCaption(candidates[0]);
 
     const best = candidates[0]!;
     // Early on, nudge towards more strokes; once the drawing is committed
@@ -372,6 +401,8 @@ export function createDrawToFind(
       });
     }
     listbox.hidden = false;
+    caption.hidden = false;
+    status.classList.add('draw-find__status--offscreen');
     if (hadFocus) {
       const first = listbox.querySelector<HTMLLIElement>('[role="option"]');
       first?.focus();

@@ -754,6 +754,7 @@ try {
     };
     check('the toolbar icon opens the side panel by default', await waitFor(true));
     await openSettings();
+    await openGroup('window');
     const select = page.locator('#set-surface');
     await select.selectOption('tab');
     await storedSettingsHave({ defaultSurface: 'tab' });
@@ -781,6 +782,7 @@ try {
     });
     const popupPromise = context.waitForEvent('page', { timeout: 10000 });
     await openSettings();
+    await openGroup('window');
     await page.locator('#set-open-window').click();
     const popup = await popupPromise;
     await popup.locator('math-field').waitFor({ timeout: 15000 });

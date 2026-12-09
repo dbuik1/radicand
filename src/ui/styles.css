@@ -521,6 +521,14 @@ body {
   margin-left: auto;
 }
 
+/* While Settings is open its own title row holds the one way out (Close
+   settings), so the header's Settings button steps aside rather than offer
+   a second toggle for the same view. It keeps its room, so the field does
+   not move. */
+.app:has(.workspace[data-mode='settings']) .editor-header__settings {
+  visibility: hidden;
+}
+
 .editor-title {
   font-size: 1.25rem;
   font-weight: 700;
@@ -1176,14 +1184,12 @@ details[open] > .disclosure__summary::before {
 
 /* Against the tint fill the command stays muted, as it is on every other
    row; only where the fill is solid must it take the row's own colour. */
-:root[data-theme='high-contrast'] .symbol-list__option--active .symbol-list__cmd,
-:root[data-theme='high-contrast'] .draw-find__option--best .draw-find__cmd {
+:root[data-theme='high-contrast'] .symbol-list__option--active .symbol-list__cmd {
   color: inherit;
 }
 
 @media (forced-colors: active) {
-  .symbol-list__option--active .symbol-list__cmd,
-  .draw-find__option--best .draw-find__cmd {
+  .symbol-list__option--active .symbol-list__cmd {
     color: inherit;
   }
 }
@@ -1307,14 +1313,15 @@ details[open] > .disclosure__summary::before {
   max-width: 420px;
 }
 
-/* The dashed border (a pattern, not a colour) is what tells the drawing
-   surface apart from the equation field's solid focused outline. */
+/* A calm, solid sheet in the field's own colour: a hairline in the divider
+   colour frames it, quieter than the equation field's accent outline, and
+   the caption inside says what it is for. */
 .draw-find__surface {
   --draw-ink-width: 3.5px;
   position: relative;
-  height: 180px;
-  background: var(--color-surface);
-  border: 1.5px dashed var(--color-border);
+  height: 172px;
+  background: var(--color-field);
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-field);
   color: var(--color-text); /* read by the canvas as the ink colour */
   cursor: crosshair;
@@ -1323,7 +1330,7 @@ details[open] > .disclosure__summary::before {
 
 :root[data-theme='high-contrast'] .draw-find__surface {
   --draw-ink-width: 4px;
-  border-width: 2px;
+  border: 2px solid var(--color-border);
 }
 
 .draw-find__canvas {
@@ -1348,7 +1355,7 @@ details[open] > .disclosure__summary::before {
 
 .draw-find__hint-title {
   font-size: var(--font-small);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .draw-find__controls {
@@ -1363,15 +1370,17 @@ details[open] > .disclosure__summary::before {
   margin-left: auto;
 }
 
-/* The status line heads the candidates. With nothing to say it takes no
-   room, yet stays in the tree so its next message is still announced. */
+/* The status line sits under the controls. With nothing to say, or while
+   the caption under the tiles says it, it takes no room, yet stays in the
+   tree so its next message is still announced. */
 .draw-find__status {
-  margin: var(--space-2) 0 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--font-small);
   color: var(--color-text-muted);
 }
 
-.draw-find__status:empty {
+.draw-find__status:empty,
+.draw-find__status--offscreen {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1385,42 +1394,78 @@ details[open] > .disclosure__summary::before {
   font-weight: 600;
 }
 
-/* The candidates sit between two hairlines, not in a box. */
+/* The candidates are a row of glyph tiles, the Symbols keys' shape, so
+   all five sit in view under the surface; the caption under them names
+   the chosen one. */
 .draw-find__list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: var(--space-1) 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
   list-style: none;
-  border-top: 1px solid var(--color-divider);
-  border-bottom: 1px solid var(--color-divider);
 }
 
 .draw-find__option {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 40px;
-  padding: 2px 8px;
+  justify-content: center;
+  min-height: 48px;
+  color: var(--color-text);
+  background: var(--color-key-bg);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   cursor: pointer;
+  transition: background-color var(--motion-fast);
+}
+
+.draw-find__option:hover {
+  background: var(--color-hover);
 }
 
 .draw-find__glyph {
-  min-width: 32px;
-  text-align: center;
   font-family: var(--font-math);
-  font-size: 1.375rem;
+  font-size: 1.5rem;
   line-height: 1;
 }
 
+/* On a tile the shared selected-row bar lies along the bottom edge, as the
+   selected tab's does. */
+.draw-find__option--best {
+  color: var(--color-tint-text);
+  background: var(--color-accent-tint);
+  border-color: var(--color-accent);
+}
+
+.draw-find__option--best:hover {
+  background: var(--color-accent-tint);
+}
+
+.draw-find__option--best::before {
+  top: auto;
+  right: 12px;
+  bottom: 4px;
+  left: 12px;
+  width: auto;
+  height: 3px;
+}
+
+/* The chosen tile's name, then its command in the muted code face. */
+.draw-find__caption {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-height: 24px;
+  margin: 0;
+  font-size: var(--font-small);
+}
+
 .draw-find__name {
-  flex: 1;
+  font-weight: 600;
 }
 
 .draw-find__cmd {
-  max-width: 34%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1596,23 +1641,27 @@ details[open] > .disclosure__summary::before {
 }
 
 /* Inline, not modal: the picker opens in place inside the palette well, keeps
-   surrounding context visible and needs no focus trap. */
+   surrounding context visible and needs no focus trap. The grid and the
+   typed size sit side by side, so the open picker is about as tall as the
+   grid and fits under the presets without a scroll; under 340px the typed
+   size drops below the grid. */
 .matrix-picker__popover {
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-field);
-  background: var(--color-bg);
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-field);
+  background: var(--color-field);
 }
 
-.matrix-picker__heading {
-  font-size: var(--font-small);
-  font-weight: 700;
+:root[data-theme='high-contrast'] .matrix-picker__popover {
+  border-color: var(--color-border);
 }
 
 .matrix-picker__grid {
+  flex: none;
   display: grid;
   grid-template-columns: repeat(6, var(--target-min));
   gap: 3px;
@@ -1624,7 +1673,7 @@ details[open] > .disclosure__summary::before {
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: 3px;
-  background: var(--color-bg);
+  background: var(--color-field);
   cursor: pointer;
   transition: background-color var(--motion-fast), border-color var(--motion-fast);
 }
@@ -1636,16 +1685,23 @@ details[open] > .disclosure__summary::before {
   border-color: var(--color-accent);
 }
 
-.matrix-picker__status {
-  font-size: var(--font-small);
-  font-weight: 600;
+.matrix-picker__manual {
+  flex: 1 1 9rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-.matrix-picker__manual {
+.matrix-picker__status {
+  font-size: var(--font-label);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.matrix-picker__inputs {
   display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
-  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .matrix-picker__field {
@@ -1666,18 +1722,24 @@ details[open] > .disclosure__summary::before {
   font: inherit;
   font-size: var(--font-label);
   color: var(--color-text);
-  background: var(--color-bg);
+  background: var(--color-field);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
+}
+
+.matrix-picker__manual .btn {
+  align-self: flex-start;
 }
 
 /* ---- Slider-and-number controls (Equation size, Speaking rate) ---------- */
 /* The label above, like every other field's, then the slider and the value
    on one line, which fits 320px at every font size (SC 1.4.10). The number
-   input is the required non-drag path (SC 2.5.7). */
+   input is the required non-drag path (SC 2.5.7). The unit has a fixed
+   column, so the Equation size and Speaking rate boxes line up whatever
+   their units' widths. */
 .eq-size {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto 1.25rem;
   align-items: center;
   column-gap: 10px;
   row-gap: var(--space-1);
@@ -1961,12 +2023,28 @@ input[type='number']::-webkit-outer-spin-button {
   padding: var(--space-1) 0 var(--space-2);
 }
 
-/* "Show as" and its Copy button share one line. */
+/* "Show as" above one row of controls: the format select takes the room
+   the two copy buttons leave, like a Settings field's label and control,
+   and below about 340px the image button wraps to a line of its own. */
 .source__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
+}
+
+.source__bar .format-select,
+.source__image {
+  display: contents;
+}
+
+.source__bar .format-select__label {
+  flex-basis: 100%;
+}
+
+.source__bar .format-select__control {
+  flex: 1 1 8.5rem;
+  min-width: 0;
 }
 
 .source__input {
@@ -2305,10 +2383,23 @@ input:user-invalid,
   margin-top: var(--space-1);
 }
 
-/* Delete stands apart from Save and Cancel, at the far end of the row or
-   on a line of its own, so it is never the next press after Cancel. */
-.library-form__buttons .btn--danger {
-  margin-inline-start: auto;
+/* An edit form's Delete sits on a row of its own under a hairline, at the
+   start, so it is never beside Cancel and never the next press after it. */
+.library-form__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.library-form__danger {
+  display: flex;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-divider);
+}
+
+.library-form__danger .btn--danger {
+  min-height: 36px;
+  font-size: var(--font-small);
 }
 
 /* LaTeX, trigger and keywords: everything the quick save path (name, then
@@ -2384,6 +2475,41 @@ input:user-invalid,
   display: flex;
   flex-direction: column;
   margin-inline: calc(-1 * var(--space-2));
+}
+
+/* A group heading in the list: the common set's or a category's name, in
+   the field-label style, set off by more room above than below. */
+.library-panel__group {
+  margin: var(--space-3) var(--space-2) var(--space-1);
+  font-size: var(--font-small);
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.library-panel__group:first-child {
+  margin-top: var(--space-1);
+}
+
+/* An empty list's state: the status line ("No formulae yet") reads as
+   its heading, with the line saying what fills the list straight under
+   it and the way in below that. */
+.mode:has(.library-panel__empty-view:not([hidden])) {
+  row-gap: var(--space-1);
+}
+
+.mode:has(.library-panel__empty-view:not([hidden])) > .mode__status {
+  font-size: var(--font-label);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.library-panel__lead {
+  align-self: flex-start;
+}
+
+.library-panel__intro {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
 }
 
 .library-row {
@@ -2480,16 +2606,18 @@ input:user-invalid,
   margin-top: var(--space-2);
 }
 
+/* The tools as a grid of equal buttons, two to a row where they fit, so
+   Export, Export as Markdown, Import and the starter set line up. */
 .library-panel__tools-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
   gap: var(--space-2);
   padding-top: var(--space-2);
 }
 
 /* The starter-pack caption takes its own line under the tool buttons. */
 .library-panel__tools-hint {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
 /* A choice in an import: the Settings radio on a line with its words. */
@@ -2525,13 +2653,14 @@ fieldset.library-form__field > legend + * {
 }
 
 /* ---- Shortcuts tab --------------------------------------------------------- */
-/* The library list with the trigger leading each row: a fixed monospace
-   column, so the triggers line up down the list and read as what to type,
-   backslash and all. A long trigger wraps rather than being cut. */
+/* One line per shortcut: the trigger in a fixed monospace column, so the
+   triggers line up down the list and read as what to type, backslash and
+   all; then the name; then the result at the right. A long name wraps
+   rather than being cut. */
 .shortcut-row__trigger {
   flex: none;
   align-self: center;
-  width: 4.5rem;
+  width: 4.25rem;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--font-small);
@@ -2544,18 +2673,31 @@ fieldset.library-form__field > legend + * {
   font-weight: 400;
 }
 
+.shortcut-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* A shortcut with no name shows its LaTeX in the name's place, wrapping
    rather than trailing off, so a long template is never cut short. */
 .shortcut-row__code {
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--font-code);
-  font-weight: 600;
 }
 
+/* The result, at a reading size and in the text colour, right-aligned so
+   the column scans; a wide one is cut at the row's edge, never wrapped. */
 .shortcut-row__glyph {
-  min-height: 1.5em;
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: end;
+  font-size: 1.125rem;
 }
 
 .shortcuts-common {

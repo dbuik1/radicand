@@ -14,7 +14,8 @@
  *
  * Only LaTeX is editable: MathML has no reliable import path, and the
  * others are generated from the field. A Copy button beside "Show as"
- * copies whatever the box shows.
+ * copies whatever the box shows; Copy as image beside it copies the
+ * equation as a picture.
  *
  * Accessibility: a native `<details>` disclosure, a native `<select>` for the
  * display format, and a `<textarea>` with a descriptive accessible name.
@@ -129,14 +130,15 @@ export function createSourceView(editor: EditorController): HTMLElement {
       },
     }),
   );
-  body.appendChild(createImageCopyControl(editor));
 
   const copyBtn = document.createElement('button');
   copyBtn.type = 'button';
   copyBtn.id = 'source-copy';
   copyBtn.className = 'btn btn--secondary btn--slim';
   copyBtn.textContent = 'Copy';
-  bar.appendChild(copyBtn);
+  // One row of controls: the format, Copy for the text it shows, and Copy
+  // as image, which copies the equation itself whatever the box shows.
+  bar.append(copyBtn, createImageCopyControl(editor));
   body.appendChild(bar);
 
   const textarea = document.createElement('textarea');

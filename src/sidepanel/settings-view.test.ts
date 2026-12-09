@@ -95,7 +95,7 @@ describe('settings view', () => {
     expect(view.textContent).not.toContain('Keyboard shortcuts');
   });
 
-  it('folds the form into groups, Copy and Window open at first', () => {
+  it('folds the form into groups, Copy and Appearance open at first', () => {
     const groups = [...view.querySelectorAll<HTMLDetailsElement>(':scope > details.settings__group')];
     expect(groups.map((g) => g.querySelector('summary')?.textContent)).toEqual([
       'Copy',
@@ -105,7 +105,7 @@ describe('settings view', () => {
       'Window',
       'Interface',
     ]);
-    expect(groups.filter((g) => g.open).map((g) => g.dataset.group)).toEqual(['copy', 'window']);
+    expect(groups.filter((g) => g.open).map((g) => g.dataset.group)).toEqual(['copy', 'appearance']);
     // Each group's controls are a group named by its summary, as a
     // fieldset's are by its legend.
     for (const g of groups) {
@@ -126,7 +126,7 @@ describe('settings view', () => {
 
     const again = createSettingsView();
     const open = [...again.querySelectorAll<HTMLDetailsElement>('details[open]')].map((g) => g.dataset.group);
-    expect(open).toEqual(['speech', 'window']);
+    expect(open).toEqual(['appearance', 'speech']);
     await updateSettings({ settingsGroupsOpen: {} });
   });
 

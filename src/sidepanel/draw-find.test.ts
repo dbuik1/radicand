@@ -145,6 +145,31 @@ describe('draw-to-find', () => {
     expect(options[0]!.classList.contains('draw-find__option--best')).toBe(true);
   });
 
+  it('lays the matches out as tiles, the caption naming the chosen one in place of the status', async () => {
+    const { load } = fakeRecogniser(
+      recognition(
+        [FOR_ALL, candidate('\\Lambda', 'Greek capital letter lambda', 'Λ', 1.9)],
+        { confident: true },
+      ),
+    );
+    const { toggle, surface, status, listbox } = mount(load);
+    toggle.click();
+    drawStroke(surface);
+    await tick();
+
+    expect(listbox.getAttribute('aria-orientation')).toBe('horizontal');
+    const caption = listbox.parentElement!.querySelector<HTMLElement>('.draw-find__caption')!;
+    expect(caption.hidden).toBe(false);
+    expect(caption.getAttribute('aria-hidden')).toBe('true');
+    expect(caption.textContent).toBe('For all\\forall');
+    // The status still announces, off screen: on screen it would repeat the caption.
+    expect(status.textContent).toBe('Best match: For all');
+    expect(status.classList.contains('draw-find__status--offscreen')).toBe(true);
+
+    listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(caption.textContent).toBe('Greek capital letter lambda\\Lambda');
+  });
+
   it('nudges towards more strokes while the match is weak, announcing the best', async () => {
     const { load } = fakeRecogniser(
       recognition(

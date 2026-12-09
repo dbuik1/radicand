@@ -1,13 +1,14 @@
 /**
  * The Shortcuts tab: the user's own `\`-triggers in the shared list view
- * (entry-list-view.ts), each row the trigger at the left and the name over
- * the rendered result. A shortcut with no name shows its LaTeX in the
- * name's place, whole; a named one keeps its LaTeX for the edit form.
+ * (entry-list-view.ts), each row one line: the trigger, the name and the
+ * rendered result. A shortcut with no name shows its LaTeX in the name's
+ * place, whole; a named one keeps its LaTeX for the edit form. The user's
+ * own shortcuts come first, then the common set under its group headings.
  *
  * With no shortcuts yet the list is replaced by how to use one, the three
- * ways to get some (add one, add the common set, import a file) and the
- * common set itself, grouped and rendered, so what that button adds is
- * visible before it is pressed.
+ * ways to get some (the common set first, then add one or import a file)
+ * and the common set itself, grouped and rendered, so what that button
+ * adds is visible before it is pressed.
  *
  * Every trigger the form or an import accepts is checked against the whole
  * `\`-trigger namespace (triggerProblem): a shortcut can never shadow a LaTeX
@@ -243,6 +244,21 @@ function commonSetGroups(): HTMLElement[] {
 
 export type CustomShortcutsPanel = EntryListView<Shortcut>;
 
+/** Where a common-set shortcut sits: its group's rank and its own place. */
+const COMMON_PLACE = (() => {
+  const groups: string[] = [];
+  const place = new Map<string, { group: string; rank: number; index: number }>();
+  COMMON_SHORTCUTS.forEach((entry, index) => {
+    if (!groups.includes(entry.group)) groups.push(entry.group);
+    const rank = groups.indexOf(entry.group) + 1;
+    place.set(`${entry.trigger}\0${entry.latex}`, { group: entry.group, rank, index });
+  });
+  return place;
+})();
+
+/** A shortcut still as the common set wrote it; an edited one is the user's. */
+const commonPlace = (shortcut: Shortcut) => COMMON_PLACE.get(`${shortcut.trigger}\0${shortcut.latex}`);
+
 /** A trigger a shortcut may not take: a LaTeX command or a formula's. */
 function unavailable(trigger: string): boolean {
   const problem = triggerProblem(trigger);
@@ -260,15 +276,18 @@ export function buildCustomShortcutsPanel(
   const emptyView = document.createElement('div');
   emptyView.className = 'library-panel__empty-view';
   const howTo = document.createElement('p');
-  howTo.className = 'field__hint';
+  howTo.className = 'library-panel__intro';
   howTo.textContent = 'A shortcut inserts maths when you type \\ and its trigger, then Space.';
   const emptyButtons = document.createElement('div');
   emptyButtons.className = 'library-form__buttons';
+  const emptyCommon = button('Add common shortcuts', 'btn btn--primary');
   const emptyAdd = button('Add shortcut');
-  const emptyCommon = button('Add common shortcuts');
   const emptyImport = button('Import shortcuts…');
-  emptyButtons.append(emptyAdd, emptyCommon, emptyImport);
-  emptyView.append(howTo, emptyButtons, buildCommonSet());
+  emptyButtons.append(emptyAdd, emptyImport);
+  // The filled button alone on its line, the other two ways in under it,
+  // as the empty Library lays out Save and its two.
+  emptyCommon.classList.add('library-panel__lead');
+  emptyView.append(howTo, emptyCommon, emptyButtons, buildCommonSet());
 
   // Formulae's triggers and anything MathLive treats as a command are left
   // out, so the set can never shadow either.
@@ -312,37 +331,44 @@ export function buildCustomShortcutsPanel(
       trigger.className = 'shortcut-row__trigger';
       trigger.setAttribute('aria-hidden', 'true');
       trigger.textContent = shortcut.trigger;
-      const text = document.createElement('span');
-      text.className = 'library-row__text';
-      text.setAttribute('aria-hidden', 'true');
+      let text: HTMLElement;
       if (shortcut.name) {
-        const name = document.createElement('span');
-        name.className = 'library-row__name';
-        name.textContent = shortcut.name;
-        text.appendChild(name);
+        text = document.createElement('span');
+        text.className = 'shortcut-row__name';
+        text.textContent = shortcut.name;
       } else {
-        const code = document.createElement('code');
-        code.className = 'shortcut-row__code';
-        code.textContent = shortcut.latex;
-        text.appendChild(code);
+        text = document.createElement('code');
+        text.className = 'shortcut-row__code';
+        text.textContent = shortcut.latex;
       }
+      text.setAttribute('aria-hidden', 'true');
       const glyph = document.createElement('span');
-      glyph.className = 'library-row__preview shortcut-row__glyph';
-      text.appendChild(glyph);
+      glyph.className = 'shortcut-row__glyph';
+      glyph.setAttribute('aria-hidden', 'true');
       return {
-        content: [trigger, text],
+        content: [trigger, text, glyph],
         label: `${shortcut.trigger}, inserts ${shortcut.latex}${shortcut.name ? `, ${shortcut.name}` : ''}`,
         search: foldForMatch(`${shortcut.trigger} ${shortcut.name ?? ''} ${shortcut.keywords ?? ''} ${shortcut.latex}`),
         previews: [{ target: glyph, latex: shortcut.latex }],
       };
     },
     insert: (shortcut, focusField) => insertUserEntry(editor, fromShortcut(shortcut), focusField),
+    // The user's own alphabetically, the common set in its own order.
     order: (entries) =>
-      [...entries].sort(
-        (a, b) =>
+      [...entries].sort((a, b) => {
+        const pa = commonPlace(a);
+        const pb = commonPlace(b);
+        if (pa && pb) return pa.index - pb.index;
+        if (pa || pb) return pa ? 1 : -1;
+        return (
           a.trigger.localeCompare(b.trigger, 'en', { sensitivity: 'base' }) ||
-          a.trigger.localeCompare(b.trigger, 'en'),
-      ),
+          a.trigger.localeCompare(b.trigger, 'en')
+        );
+      }),
+    group: (shortcut) => {
+      const place = commonPlace(shortcut);
+      return place ? { label: place.group, rank: place.rank } : { label: 'Your shortcuts', rank: 0 };
+    },
     extraControls: [addBtn],
     emptyView,
     editForm,
@@ -435,7 +461,12 @@ function planImport(imported: Shortcut[], fileName: string) {
 
   return {
     ...(clashing > 0
-      ? { summary: `${clashing} ${clashing === 1 ? 'uses a trigger' : 'use triggers'} you already have.` }
+      ? {
+          summary:
+            clashing === 1
+              ? 'One of them uses a trigger you already have.'
+              : `${clashing} of them use triggers you already have.`,
+        }
       : {}),
     parts,
     run: (strategy: ImportStrategy) => {

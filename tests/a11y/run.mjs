@@ -1215,7 +1215,9 @@ try {
   // A tab keeps focus when it is selected; Tab moves on into its panel.
   await liveRegionPage.focus('#tab-customShortcuts');
   await liveRegionPage.keyboard.press('Tab');
-  await expectShortcutFocus('open', 'Add shortcut');
+  await expectShortcutFocus('open', 'Add common shortcuts');
+  await liveRegionPage.keyboard.press('Tab');
+  await expectShortcutFocus('open-add', 'Add shortcut');
   await liveRegionPage.keyboard.press('Enter');
   await liveRegionPage.waitForTimeout(100);
   await expectShortcutFocus('add', 'Trigger');

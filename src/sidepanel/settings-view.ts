@@ -93,8 +93,11 @@ function labelledSelect<T extends string>(
 /** The Settings groups, in form order. */
 type SettingsGroup = 'copy' | 'appearance' | 'speech' | 'typing' | 'window' | 'interface';
 
-/** Open until the user closes them: the two a visit most often comes for. */
-const OPEN_BY_DEFAULT: ReadonlySet<SettingsGroup> = new Set(['copy', 'window']);
+/**
+ * Open until the user closes them: the two a visit most often comes for.
+ * The rest start closed, so Settings first opens about one panel tall.
+ */
+const OPEN_BY_DEFAULT: ReadonlySet<SettingsGroup> = new Set(['copy', 'appearance']);
 
 /**
  * A collapsible group of related settings. Its controls form a group named
@@ -747,7 +750,7 @@ function buildSlashFractionField(value: boolean): HTMLElement {
   const label = document.createElement('label');
   label.htmlFor = 'set-slash-fraction';
   label.className = 'field__label field__label--checkbox';
-  label.textContent = 'Typing / inserts a fraction';
+  label.textContent = 'Slash makes a fraction';
 
   labelWrap.append(label);
   row.append(input, labelWrap);
