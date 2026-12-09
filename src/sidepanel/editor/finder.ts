@@ -19,7 +19,7 @@ import { announce } from '../a11y';
 import { SEARCH_SHORTCUT_LABEL } from '../shortcut-labels';
 import { createOption, setActiveOption } from '../symbol-list';
 import { loadCommandCandidates } from './command-index';
-import { matchCommands } from './command-match';
+import { MAX_SUGGESTIONS, matchCommands } from './command-match';
 import { readTypedCommand } from './typed-command';
 import type { CommandCandidate } from './command-match';
 import type { EditorTriggers, FinderInsertListener, TriggerEntry } from './contracts';
@@ -89,10 +89,18 @@ export function createCommandFinder(
   empty.textContent = NO_MATCH;
   empty.hidden = true;
 
-  root.append(listbox, empty);
+  // "6 of 14" under a list cut short, so it is plain that more commands
+  // match and typing on narrows them. For the eye: the count is announced.
+  const count = document.createElement('p');
+  count.className = 'command-finder__count';
+  count.setAttribute('aria-hidden', 'true');
+  count.hidden = true;
+
+  root.append(listbox, empty, count);
 
   let candidates: CommandCandidate[] | null = null;
   let results: CommandCandidate[] = [];
+  let total = 0;
   let activeIndex = 0;
   let renderedFor = ' '; // a query no keystroke can produce
   let dismissedQuery: string | null = null;
@@ -110,6 +118,7 @@ export function createCommandFinder(
     listbox.hidden = true;
     listbox.replaceChildren();
     empty.hidden = true;
+    count.hidden = true;
   };
 
   const insert = (candidate: CommandCandidate): void => {
@@ -143,6 +152,8 @@ export function createCommandFinder(
 
   const render = (query: string): void => {
     const names = results.map((result) => result.name).join(' ');
+    count.hidden = total <= results.length;
+    count.textContent = `${results.length} of ${total}`;
     if (names === renderedFor) {
       // Same suggestions as the last keystroke produced: leave the nodes
       // alone. Replacing nodes under a held arrow key flashes the list and
@@ -204,7 +215,9 @@ export function createCommandFinder(
       return;
     }
     const own = triggers ? triggers.list().map(triggerCandidate) : [];
-    results = matchCommands(query, own.length === 0 ? candidates : [...own, ...candidates]);
+    const pool = own.length === 0 ? candidates : [...own, ...candidates];
+    results = matchCommands(query, pool);
+    total = results.length < MAX_SUGGESTIONS ? results.length : matchCommands(query, pool, Infinity).length;
     render(query);
     clearTimeout(announceTimer);
     announceTimer = setTimeout(() => {

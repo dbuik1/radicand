@@ -113,6 +113,9 @@ export function createOption(spec: OptionSpec): HTMLLIElement {
   name.className = 'symbol-list__name';
   if (spec.labelIsCommand === true) name.classList.add('symbol-list__name--command');
   name.textContent = spec.label;
+  // A long name ends in an ellipsis so every row is one line; the pointer
+  // still finds it whole here, and the option's label carries it whole.
+  name.title = spec.label;
 
   const command = document.createElement('span');
   command.className = 'symbol-list__cmd';
