@@ -82,10 +82,15 @@ type TabMode = 'symbols' | 'drawing' | 'library' | 'customShortcuts';
 const isTabMode = (mode: WorkspaceMode): mode is TabMode =>
   TABS.some((tab) => tab.mode === mode);
 
-/** The label on the button that closes a view opened over a tab. */
+/**
+ * The name of the button that closes a view opened over a tab. On screen
+ * it reads "Close", beside the view's heading, which names what closes:
+ * "Close keyboard shortcuts" in full would not fit one line with its
+ * heading in a 400px panel.
+ */
 const CLOSE_LABELS: Partial<Record<OpenableMode, string>> = {
   settings: 'Close settings',
-  shortcuts: 'Close shortcut list',
+  shortcuts: 'Close keyboard shortcuts',
 };
 
 /** A built mode: its content plus the hooks the shell drives. */
@@ -215,7 +220,8 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
       closeBtn.className = 'btn btn--secondary btn--slim mode__close';
-      closeBtn.textContent = closeLabel;
+      closeBtn.textContent = 'Close';
+      closeBtn.setAttribute('aria-label', closeLabel);
       closeBtn.addEventListener('click', () => close('opener'));
       section.appendChild(closeBtn);
     }
@@ -259,7 +265,7 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
       // and this is where someone looking for shortcuts arrives.
       const keys = document.createElement('button');
       keys.type = 'button';
-      keys.className = 'shortcut-list__open';
+      keys.className = 'btn btn--secondary btn--slim shortcut-list__open';
       keys.textContent = 'Keyboard shortcuts';
       keys.addEventListener('click', () => open('shortcuts', keys));
       body.append(panel.element, keys);

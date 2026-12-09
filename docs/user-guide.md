@@ -118,7 +118,8 @@ the four tabs, the search box, the categories and the symbol grid.
 finger, using as many strokes as you like. The best matches update after
 every stroke, as a row of tiles under the drawing with the chosen one's
 name beneath; choose one with the arrow keys and **Enter**, or click it. *Undo stroke*
-takes back the last stroke and *Clear drawing* starts again. Recognition compares your strokes with real
+takes back the last stroke, *Clear drawing* starts again and *Search instead*
+opens the search by name. Recognition compares your strokes with real
 handwriting samples and needs no connection. Every symbol you can draw is
 also findable by the search, which is the keyboard route to the same
 symbols.
@@ -235,7 +236,7 @@ circle $\pi r^2$* – and read out as words; `\$` is a plain dollar sign.
 *More options* opens the LaTeX, with a preview, a trigger, keywords and a category.
 
 **Empty slots in a formula.** Select part of the LaTeX in the form
-and press *Blank out selection* to turn it into an empty slot. The formula
+and press *Make empty slot* to turn it into an empty slot. The formula
 then comes back as a template you fill in with Tab.
 
 **Insert.** Three ways:
@@ -256,7 +257,7 @@ then comes back as a template you fill in with Tab.
   command you were typing.
 
 **Keep it safe.** Under **Import and export**, below the list, *Export
-formulae* writes a JSON file you can back up or share; *Import formulae…* reads one, and asks whether to skip duplicates,
+as JSON* writes a file you can back up or share; *Import formulae…* reads one, and asks whether to skip duplicates,
 keep both copies, or replace your formulae. A formula whose trigger is already in use – by
 another formula, a shortcut or a LaTeX command – comes in without
 it. *Add starter formulae*, in the same place, adds a small set of common
@@ -293,7 +294,7 @@ formula from its tab or from the **Ctrl+/** search instead of typing it.
 **Add or edit.** *Add shortcut* opens a form with the trigger, the LaTeX it
 inserts, and an optional name and keywords. A trigger is two or more
 letters, and cannot be a LaTeX command or a trigger already used by another
-shortcut or by the library. *Blank out selection* turns part of the LaTeX
+shortcut or by the library. *Make empty slot* turns the selected part of the LaTeX
 into an empty slot you fill in with Tab. In the list, press **Enter** on a
 shortcut to insert it, or *Edit* to change or delete it. *Undo delete*
 brings back the last one you deleted.

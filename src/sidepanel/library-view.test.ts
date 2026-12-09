@@ -380,7 +380,7 @@ describe('library view', () => {
     const button = exportButton();
     expect(button.hidden).toBe(false);
     // Next to the JSON export, which stays the backup format.
-    expect(button.previousElementSibling?.textContent).toBe('Export formulae');
+    expect(button.previousElementSibling?.textContent).toBe('Export as JSON');
 
     const blobs: Blob[] = [];
     vi.stubGlobal('URL', {

@@ -343,6 +343,9 @@ export function buildCustomShortcutsPanel(
       text.setAttribute('aria-hidden', 'true');
       const glyph = document.createElement('span');
       glyph.className = 'shortcut-row__glyph';
+      // A matrix or cases block is two rows of maths: drawn smaller, so its
+      // row keeps the list's height.
+      if (shortcut.latex.includes('\\begin{')) glyph.classList.add('shortcut-row__glyph--stacked');
       glyph.setAttribute('aria-hidden', 'true');
       return {
         content: [trigger, text, glyph],

@@ -2024,6 +2024,25 @@ select:not([multiple]) {
   cursor: pointer;
 }
 
+/* A text field that offers earlier answers (Category) shows the selects'
+   chevron at all times, on the browser's own list button, so it reads as
+   a choice like the filter's category select and still takes a new name. */
+input[list] {
+  padding-right: 36px;
+}
+
+input[list]::-webkit-calendar-picker-indicator {
+  display: block;
+  width: 36px;
+  height: 100%;
+  margin: 0 -36px 0 0;
+  padding: 0;
+  opacity: 1;
+  color: transparent;
+  background: var(--select-chevron) no-repeat center / 12px 8px;
+  cursor: pointer;
+}
+
 /* Radios and checkboxes outside the settings form take its paint. */
 input[type='radio']:not(.field__checkbox),
 input[type='checkbox']:not(.field__checkbox) {
@@ -2498,9 +2517,11 @@ input:user-invalid,
   font-size: var(--font-small);
 }
 
+/* The LaTeX is what the field is about, so it reads at near the other
+   fields' size, not at the small code size used for commands in lists. */
 .library-form__body {
   font-family: var(--font-mono);
-  font-size: var(--font-code);
+  font-size: 0.875rem;
 }
 
 .library-form__field .btn {
@@ -2816,18 +2837,20 @@ input:user-invalid,
   margin-top: var(--space-2);
 }
 
-/* The tools as a grid of equal buttons, two to a row where they fit, so
-   Export, Export as Markdown, Import and the starter set line up. */
+/* The tools at their labels' widths from the left edge, like every other
+   button group: the two exports share the first line where they fit and
+   the two ways in follow, so nothing is centred in a stretched cell. */
 .library-panel__tools-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
   padding-top: var(--space-2);
 }
 
 /* The starter-pack caption takes its own line under the tool buttons. */
 .library-panel__tools-hint {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 
 /* A choice in an import: the Settings radio on a line with its words. */
@@ -2839,6 +2862,19 @@ input:user-invalid,
   font-size: var(--font-label);
   line-height: 1.5;
   cursor: pointer;
+}
+
+/* A line under a group's legend describes the file being imported, so it
+   reads at the summary's size above it, not at caption size. */
+fieldset.library-form__field > .field__hint {
+  font-size: var(--font-small);
+}
+
+/* What a choice destroys, under its words in the danger text colour. */
+.library-form__radio-warning {
+  display: block;
+  font-size: var(--font-small);
+  color: var(--color-danger);
 }
 
 /* A group of choices drops the fieldset frame: its legend is a field
@@ -2910,6 +2946,10 @@ fieldset.library-form__field > legend + * {
   font-size: 1.125rem;
 }
 
+.shortcut-row__glyph--stacked {
+  font-size: 0.8125rem;
+}
+
 .shortcuts-common {
   display: flex;
   flex-direction: column;
@@ -2977,36 +3017,18 @@ fieldset.library-form__field > legend + * {
   align-self: flex-start;
 }
 
-/* The way to the panel's own keys: a row like the disclosures above it,
-   with an arrow, since it opens a view instead of expanding in place. */
+/* Save adds to the list and the filter narrows it: a group gap between
+   them, so Save does not read as the filter's first control. */
+.library-save:has(+ .library-panel__controls:not([hidden])) {
+  margin-bottom: var(--space-2);
+}
+
+/* The way to the panel's own keys: a slim button at its label's width,
+   like the tab's other secondary actions. */
 .shortcut-list__open {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 36px;
-  margin-top: var(--space-1);
-  padding: 0;
-  font: inherit;
-  font-size: var(--font-label);
-  font-weight: 600;
-  text-align: start;
-  color: var(--color-text);
-  background: none;
-  border: 0;
-  border-radius: var(--radius-control);
-  cursor: pointer;
-  transition: background-color var(--motion-fast);
-}
-
-.shortcut-list__open::after {
-  content: '→';
-  color: var(--color-text-muted);
-  font-weight: 400;
-}
-
-.shortcut-list__open:hover {
-  background: var(--color-hover);
+  display: block;
+  width: fit-content;
+  margin-top: var(--space-2);
 }
 
 /* A form in the list's place is the whole task: the way out to the key

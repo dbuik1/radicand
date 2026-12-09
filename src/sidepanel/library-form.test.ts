@@ -209,7 +209,7 @@ describe('library form errors while typing', () => {
   });
 });
 
-describe('library form blank out selection', () => {
+describe('library form Make empty slot', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
@@ -227,7 +227,7 @@ describe('library form blank out selection', () => {
     document.body.appendChild(form);
     const body = form.querySelector('textarea')!;
     const blankOut = [...form.querySelectorAll('button')].find(
-      (b) => b.textContent === 'Blank out selection',
+      (b) => b.textContent === 'Make empty slot',
     )!;
     const error = (): string =>
       document.getElementById(body.getAttribute('aria-describedby')!)!.textContent ?? '';
@@ -255,5 +255,21 @@ describe('library form blank out selection', () => {
     body.value = '\\frac{a}{c}';
     body.dispatchEvent(new Event('input'));
     expect(error()).toBe('');
+  });
+});
+
+describe('previewLatex', () => {
+  it('draws an empty slot as the square the field shows', async () => {
+    const { previewLatex } = await import('./library-form');
+    expect(previewLatex('\\sqrt{\\placeholder{}}')).toBe('\\sqrt{□}');
+  });
+
+  it('shows sample letters in a type style whose whole argument is a slot', async () => {
+    const { previewLatex } = await import('./library-form');
+    // Text and Bold differ on screen, not two identical squares.
+    expect(previewLatex('\\text{\\placeholder{}}')).toBe('\\text{Aa}');
+    expect(previewLatex('\\mathbf{\\placeholder{}}')).toBe('\\mathbf{Aa}');
+    expect(previewLatex('\\mathbb{\\placeholder{}}')).toBe('\\mathbb{A}');
+    expect(previewLatex('\\mathbf{x+\\placeholder{}}')).toBe('\\mathbf{x+□}');
   });
 });

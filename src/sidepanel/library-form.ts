@@ -5,8 +5,8 @@
  * The shortcut form is built from the same parts. A form is shown in
  * place, not as a modal: it traps no focus and dims nothing.
  *
- * Fields: Name (focused on mount), the LaTeX body (with a "Blank out
- * selection" control that turns the selected part of the body text into a
+ * Fields: Name (focused on mount), the LaTeX body (with a "Make empty
+ * slot" control that turns the selected part of the body text into a
  * `\placeholder{}` slot – template authoring without new syntax), Trigger,
  * Keywords, Category, a read-only live preview, and Save/Cancel. `#?` typed in the
  * body is normalised to `\placeholder{}` on save; `validateLatex` errors
@@ -54,10 +54,22 @@ export interface LibraryFormOptions {
 /**
  * LaTeX as a static preview draws it. An empty slot renders as nothing
  * outside the field, which leaves a template reading as a stray minus or
- * an empty box, so each one is drawn as the square the field shows.
+ * an empty box, so each one is drawn as the square the field shows. A slot
+ * that is the whole argument of a type style would show only that square,
+ * the same for every style, so it shows sample letters in the style instead:
+ * "Aa", or "A" where the alphabet has capitals only.
  */
 export function previewLatex(latex: string): string {
-  return latex.replace(/\\placeholder(\[[^\]]*\])?\{\}/g, '□');
+  return latex
+    .replace(
+      /\\(text|textbf|textit|textrm|textsf|texttt|mathbf|mathrm|mathit|mathsf|mathtt|boldsymbol|operatorname)\{\s*\\placeholder(?:\[[^\]]*\])?\{\}\s*\}/g,
+      '\\$1{Aa}',
+    )
+    .replace(
+      /\\(mathbb|mathcal|mathfrak|mathscr)\{\s*\\placeholder(?:\[[^\]]*\])?\{\}\s*\}/g,
+      '\\$1{A}',
+    )
+    .replace(/\\placeholder(\[[^\]]*\])?\{\}/g, '□');
 }
 
 /** Normalise a body for storage: `#?` becomes a real placeholder. */
@@ -140,7 +152,8 @@ export function radioGroup<V extends string>(options: {
   legend: string;
   /** A line under the legend, read with the group. */
   hint?: { id: string; text: string };
-  choices: readonly { value: V; label: string }[];
+  /** `warning`: a line under the choice saying what it destroys. */
+  choices: readonly { value: V; label: string; warning?: string }[];
 }): RadioGroup<V> {
   const field = document.createElement('fieldset');
   field.className = 'library-form__field';
@@ -156,7 +169,7 @@ export function radioGroup<V extends string>(options: {
     field.setAttribute('aria-describedby', hint.id);
     field.appendChild(hint);
   }
-  const radios = options.choices.map(({ value, label }, index) => {
+  const radios = options.choices.map(({ value, label, warning }, index) => {
     const row = document.createElement('label');
     row.className = 'library-form__radio';
     const radio = document.createElement('input');
@@ -165,7 +178,17 @@ export function radioGroup<V extends string>(options: {
     radio.name = options.name;
     radio.value = value;
     radio.checked = index === 0;
-    row.append(radio, document.createTextNode(label));
+    const text = document.createElement('span');
+    text.append(label);
+    if (warning) {
+      const line = document.createElement('span');
+      line.className = 'library-form__radio-warning';
+      line.id = `${options.name}-${value}-warning`;
+      line.textContent = warning;
+      radio.setAttribute('aria-describedby', line.id);
+      text.append(line);
+    }
+    row.append(radio, text);
     field.appendChild(row);
     return radio;
   });
@@ -318,7 +341,7 @@ export function createFormShell(options: FormShellOptions): {
 }
 
 export interface LatexEditor {
-  /** The labelled field: textarea, its error line and "Blank out selection". */
+  /** The labelled field: textarea, its error line and "Make empty slot". */
   field: HTMLElement;
   input: HTMLTextAreaElement;
   /** The rendered preview; the host places it. */
@@ -335,8 +358,8 @@ export interface LatexEditor {
 }
 
 /**
- * The LaTeX box both forms share: a monospace textarea, a "Blank out
- * selection" control that turns the selected text into a Tab-navigable
+ * The LaTeX box both forms share: a monospace textarea, a "Make empty
+ * slot" control that turns the selected text into a Tab-navigable
  * `\placeholder{}` slot, an error line described to the field, and a
  * rendered preview. Validating and rendering is the costly part of a
  * form refresh, so it re-runs only when the LaTeX itself changed.
@@ -367,7 +390,7 @@ export function createLatexEditor(options: {
   const blankOut = document.createElement('button');
   blankOut.type = 'button';
   blankOut.className = 'btn btn--secondary btn--slim';
-  blankOut.textContent = 'Blank out selection';
+  blankOut.textContent = 'Make empty slot';
   blankOut.addEventListener('click', () => {
     const { selectionStart, selectionEnd } = input;
     if (selectionStart === null || selectionEnd === null || selectionStart === selectionEnd) {
@@ -455,7 +478,8 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
     option.value = label;
     categoryList.appendChild(option);
   }
-  categoryInput.setAttribute('list', categoryList.id);
+  // With no category yet there is nothing to offer, and no chevron.
+  if (categoryList.childElementCount > 0) categoryInput.setAttribute('list', categoryList.id);
 
   const more = options.moreOptions ? document.createElement('details') : null;
   if (more) more.className = 'library-form__more';
