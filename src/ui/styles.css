@@ -697,9 +697,27 @@ body {
 }
 
 /* At 320px four labels at full size run into each other. */
+/* At 320px four equal cells would leave the short labels wide gaps and the
+   long ones narrow, so each tab is as wide as its label and the space left
+   over is shared out evenly between them. The first label starts and the
+   last ends at the panel's 16px inset, as the content under them does.
+   At caption size the four still fit side by side at the largest text
+   size the panel offers. */
 @media (max-width: 359px) {
+  .tabs {
+    grid-template-columns: repeat(4, minmax(0, auto));
+    justify-content: space-between;
+    padding-inline: calc(var(--space-4) - 3px);
+  }
+
   .tabs__tab {
-    font-size: var(--font-small);
+    padding-inline: 3px;
+    font-size: var(--font-caption);
+  }
+
+  .tabs__tab[aria-selected='true']::after {
+    left: 3px;
+    right: 3px;
   }
 }
 
@@ -1700,25 +1718,37 @@ details[open] > .disclosure__summary::before {
 /* The categories wrap onto as many rows as the width needs – two at 400px –
    so every one is in view and a pointer reaches each without a sideways
    scroll. One Tab stop, roving tabindex; the arrow keys run through them in
-   reading order. */
+   reading order. Every row's first label starts at the keys' left edge:
+   the strip reaches out by a pill's inner margin, so only the pill's fill
+   overhangs the keys, never a word. */
 .palette__tablist {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+  margin-inline: -10px;
 }
 
 /* In a narrow panel the nine categories are three rows of three equal
-   cells, spanning the keys' width edge to edge, rather than three ragged
-   rows of different lengths. */
+   columns rather than three ragged rows of different lengths. The first
+   column starts at the keys' left edge and the last ends at their right,
+   so every row has the keys' inset at both ends. */
 @media (max-width: 359px) {
   .palette__tablist {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 0;
   }
 
   .palette__tablist > .palette__tab {
-    justify-content: center;
-    padding-inline: var(--space-1);
+    justify-self: start;
+  }
+
+  .palette__tablist > .palette__tab:nth-child(3n + 2) {
+    justify-self: center;
+  }
+
+  .palette__tablist > .palette__tab:nth-child(3n) {
+    justify-self: end;
   }
 }
 
