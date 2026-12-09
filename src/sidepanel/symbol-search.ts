@@ -91,6 +91,9 @@ const SHORTCUTS: OwnEntries<Shortcut> = {
   hit: (entry) => ownHit(fromShortcut(entry)),
 };
 
+/** Built-in entries indexed per task while the search index builds. */
+const INDEX_SLICE = 64;
+
 let enginePromise: Promise<SearchEngine | null> | null = null;
 
 /**
@@ -115,8 +118,11 @@ export function loadSearchEngine(): Promise<SearchEngine | null> {
       ]);
       if (indexEntries === null) return null;
       const mini = new MiniSearch({ fields: ['d', 'a'] });
-      mini.addAll(
+      // In slices, each its own task, so a key pressed while the index builds
+      // paints between two slices rather than after the whole index.
+      await mini.addAllAsync(
         indexEntries.map((entry, index) => ({ id: `s:${index}`, d: entry.d, a: entry.a ?? '' })),
+        { chunkSize: INDEX_SLICE },
       );
 
       // The user's own side of the index, kept in step with each store. The

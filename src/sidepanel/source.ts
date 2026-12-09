@@ -106,11 +106,16 @@ export function createSourceView(editor: EditorController): HTMLElement {
     }
   };
 
-  editor.onChange(() => {
-    if (document.activeElement === textarea) return;
+  // A closed box is not kept in step on every keystroke: serialising the
+  // whole equation per key is wasted while nobody can see it. It is brought
+  // up to date as it opens.
+  const mirror = (): void => {
+    if (!details.open || document.activeElement === textarea) return;
     const next = serialise(editor, format);
     if (textarea.value !== next) textarea.value = next;
-  });
+  };
+  editor.onChange(mirror);
+  details.addEventListener('toggle', mirror);
 
   textarea.addEventListener('input', () => {
     if (!textarea.readOnly) editor.setLatex(textarea.value);

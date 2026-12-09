@@ -22,28 +22,16 @@ import { installStaticMathStyles } from './static-maths';
 import { getCachedAppearance, loadSettings, onSettingsChange } from './settings';
 import { applyAppearance } from './appearance';
 import { shareSpeechRules, warmUpSpeech } from './speech';
+import { whenQuiet } from './when-quiet';
 import { loadLibrary } from './library';
 import { loadShortcuts } from './shortcuts';
 import { editorTriggers } from './triggers';
 import { addRecent } from './recent';
 import { installLibrarySaveShortcut } from './library-capture';
-import { createQuickSearch, installSymbolSearchShortcut } from './symbol-search';
+import { createQuickSearch, installSymbolSearchShortcut, loadSearchEngine } from './symbol-search';
 import type { QuickSearch } from './symbol-search';
 import { createWorkspace } from './workspace';
 import type { Workspace } from './workspace';
-
-/**
- * Run `fn` once the browser is idle (or after `timeout` ms, whichever comes
- * first). Used to push non-urgent background work (speech warm-up) well clear
- * of first paint and the user's first keystrokes, without ever skipping it.
- */
-function whenIdle(fn: () => void, timeout = 2000): void {
-  if (typeof requestIdleCallback === 'function') {
-    requestIdleCallback(fn, { timeout });
-  } else {
-    setTimeout(fn, timeout);
-  }
-}
 
 async function boot(): Promise<void> {
   const mount = document.getElementById('editor-mount');
@@ -193,13 +181,12 @@ async function boot(): Promise<void> {
     body.insertBefore(createSourceView(editor), back); // optional source/preview
   });
 
-  // Warm SRE up when the browser is idle, well clear of first paint and the
-  // user's first keystrokes. The built-in MathLive fallback covers the gap
-  // until SRE is ready, and speech.ts follows every later settings change.
-  // The field's own announcements and spoken formula names follow the speech
-  // style too, once the engine has loaded.
+  // The speech engine and the symbol search index each load once the user
+  // pauses, never while keys are arriving. Read aloud and the search box
+  // load theirs at once if used first. Once loaded, the field's own
+  // announcements and spoken formula names follow the speech style too.
   shareSpeechRules(MathfieldElement);
-  whenIdle(() => warmUpSpeech());
+  whenQuiet([warmUpSpeech, () => void loadSearchEngine()]);
 }
 
 if (document.readyState === 'loading') {

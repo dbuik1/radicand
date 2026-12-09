@@ -96,5 +96,8 @@ export function installAutoFit(editor: EditorController): void {
   // The equation-size slider (or the setting toggled elsewhere) changes
   // --equation-scale, which changes the natural width at any given fit.
   onSettingsChange(() => recompute());
-  recompute();
+  // No measurement here: the panel is still being built, so reading widths
+  // now would force a layout that the rest of start-up throws away. The
+  // observer's first callback measures once layout is done, before the
+  // first paint.
 }

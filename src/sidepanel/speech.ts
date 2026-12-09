@@ -11,9 +11,10 @@
  * to MathLive ({@link shareSpeechRules}), so the field's own announcements
  * and spoken formula names use the same speech style.
  *
- * Performance: SRE is heavy, so it is loaded via a dynamic `import()` and only
- * the first time speech is actually requested. SRE's English locale maps are
- * bundled locally and loaded from the extension origin – no network.
+ * Performance: SRE is heavy, so it is loaded via a dynamic `import()`: when
+ * speech is first requested or about to be, or once the user pauses (never
+ * while keys are arriving). SRE's English locale maps are bundled locally and
+ * loaded from the extension origin – no network.
  *
  * Integration notes:
  * - The SRE surface used here is `setupEngine({ locale, domain, style,
@@ -346,8 +347,8 @@ export function stopSpeaking(): void {
 }
 
 /**
- * Warm up SRE in the background after first paint, so the first real speech
- * request is fast. Failure is non-fatal – the fallback covers it.
+ * Load and configure SRE now, so the next Read aloud does not wait on it.
+ * Idempotent. Failure is non-fatal – the fallback covers it.
  */
 export function warmUpSpeech(): void {
   void loadSre().then((sre) => {
