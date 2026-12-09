@@ -2052,8 +2052,8 @@ details[open] > .disclosure__summary::before {
   width: 6.5rem;
   /* The value ends one even gap before its unit in every box: the unit's
      own width (--unit-width, in ems of the unit's text, set from the
-     script) plus its 12px inset and a 4px gap. */
-  padding-inline-end: calc(12px + 4px + var(--unit-width, 1) * var(--font-small));
+     script) plus its 12px inset and a gap (--unit-gap, none for "%"). */
+  padding-inline-end: calc(12px + var(--unit-gap, 4px) + var(--unit-width, 1) * var(--font-small));
 }
 
 .unit-box__unit {

@@ -182,11 +182,12 @@ function group(id: SettingsGroup, title: string, ...children: HTMLElement[]): HT
 }
 
 /**
- * Each unit's drawn width in ems of the unit's own text, so every value
- * ends the same small gap before its unit: "%" is nearly twice as wide as
- * "×", and one width for both left "100%" touching its sign.
+ * Each unit's drawn width in ems of the unit's own text: "%" is nearly
+ * twice as wide as "×", so one width for both would misplace the value.
  */
 const UNIT_WIDTHS = { '%': 1.0, '×': 0.7, ms: 1.45 } as const;
+/** Gap before the unit: "%" sits tight, as in "100%" everywhere else. */
+const UNIT_GAPS: Partial<Record<keyof typeof UNIT_WIDTHS, string>> = { '%': '0px' };
 type UnitText = keyof typeof UNIT_WIDTHS;
 
 /**
@@ -199,6 +200,8 @@ function withUnit(input: HTMLInputElement, unitText: UnitText, spoken: string = 
   const box = document.createElement('span');
   box.className = 'unit-box';
   box.style.setProperty('--unit-width', String(UNIT_WIDTHS[unitText]));
+  const gap = UNIT_GAPS[unitText];
+  if (gap !== undefined) box.style.setProperty('--unit-gap', gap);
   const unit = document.createElement('span');
   unit.className = 'unit-box__unit';
   unit.setAttribute('aria-hidden', 'true');
