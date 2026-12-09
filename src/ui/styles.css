@@ -804,6 +804,12 @@ body {
   border-radius: var(--radius-control);
 }
 
+/* Settings opens with its heading row, whose own top padding leaves the
+   result room to hang, so the gap above it is no wider than above tabs. */
+.editor-mount:has(.workspace[data-mode='settings']) > .actions {
+  --status-gap: var(--space-3);
+}
+
 /* A result that wraps (an error, or one that does not fit the line) takes
    the room it needs in the flow while it shows, rather than cover the tabs. */
 .actions:has(> .actions-bar__status--wrap) {
