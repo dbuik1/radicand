@@ -32,6 +32,14 @@ export interface NewShortcut {
 /** What a trigger may look like: two or more letters, as a command name. */
 export const TRIGGER_PATTERN = /^[a-zA-Z]{2,}$/;
 
+/**
+ * Common-set LaTeX that MathLive draws wrongly, mapped to what the set ships
+ * now. Applied only to seeded entries, so a user's own edit is never changed.
+ */
+const SEEDED_LATEX_UPGRADES: ReadonlyMap<string, string> = new Map([
+  ['\\left\\|\\placeholder{}\\right\\|', '\\left\\lVert\\placeholder{}\\right\\rVert'],
+]);
+
 /** An entry without a usable trigger or any LaTeX is dropped. */
 function normaliseShortcut(raw: unknown, makeId: () => string): Shortcut | null {
   if (raw === null || typeof raw !== 'object') return null;
@@ -43,7 +51,7 @@ function normaliseShortcut(raw: unknown, makeId: () => string): Shortcut | null 
   return {
     ...coerce.base(r, makeId),
     trigger: r.trigger,
-    latex: r.latex,
+    latex: (r.seeded === true && SEEDED_LATEX_UPGRADES.get(r.latex)) || r.latex,
     ...(name !== undefined ? { name } : {}),
     ...(keywords !== undefined ? { keywords } : {}),
   };
