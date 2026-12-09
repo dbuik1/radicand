@@ -163,11 +163,6 @@ export interface EntryListConfig<E extends StoredEntry> {
     missing: () => number;
     /** Reported when the whole set is already there. */
     alreadyAdded: string;
-    /**
-     * Offer Add only while the list is empty: beside entries of the user's
-     * own it reads as adding copies. Remove still shows once the set is in.
-     */
-    addOnlyWhenEmpty?: boolean;
   };
   /** After entries are added or imported: how to use them, as one sentence. */
   nextStep?: string;
@@ -594,8 +589,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     }
     const seeded = store.hasSeeded();
     starterBtn.textContent = seeded ? config.starter.removeLabel : config.starter.addLabel;
-    starterBtn.hidden =
-      !seeded && ((config.starter.addOnlyWhenEmpty === true && !isEmpty) || config.starter.missing() === 0);
+    starterBtn.hidden = !seeded && config.starter.missing() === 0;
     starterHint.hidden = !seeded;
     syncStatus();
 
