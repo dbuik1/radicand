@@ -192,19 +192,13 @@ export function buildLibraryPanel(
         },
         // A save rebuilds the row, so its button is found again by id.
         onClose: () => hooks.close(),
-        ...(hooks.deleteButton ? { extraControls: [hooks.deleteButton] } : {}),
+        extraControls: [hooks.deleteButton],
       }),
     starter: {
       addLabel: 'Add starter formulae',
       removeLabel: 'Remove starter formulae',
-      add: () => {
-        const added = library.addSeededEntries(STARTER_PACK);
-        report(
-          added === 0
-            ? 'The starter formulae are already in your library'
-            : `Added ${added} starter ${added === 1 ? 'formula' : 'formulae'}`,
-        );
-      },
+      add: () => library.addSeededEntries(STARTER_PACK),
+      alreadyAdded: 'The starter formulae are already in your library',
     },
     planImport: (imported) => ({
       parts: [],

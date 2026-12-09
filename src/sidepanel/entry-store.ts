@@ -146,8 +146,9 @@ export interface EntryStore<E extends StoredEntry> {
   exportJson(): string;
   /** Parse an exported (or hand-written) file; null when it is not one. */
   parseFile(text: string): E[] | null;
-  /** Merge (or replace with) previously parsed entries. */
   /**
+   * Merge (or replace with) previously parsed entries.
+   *
    * `unavailable` names content a renamed copy must also avoid, beyond the
    * entries already in the store: another store's triggers, for example.
    * With `withoutTrigger`, an entry whose trigger is taken – by the store,

@@ -23,6 +23,7 @@
 import { convertLatexToMarkup } from 'mathlive';
 import { announce, report } from './a11y';
 import { wireRovingTabindex } from './roving';
+import { radioGroup } from './library-form';
 import { renderName } from './name-maths';
 import type { ImportResult, ImportStrategy, StoredEntry } from './entry-store';
 
@@ -87,8 +88,8 @@ export interface RowContent {
 
 /** What a form needs from the view that hosts it. */
 export interface FormHooks {
-  /** The Delete control for an edit form; absent when adding. */
-  deleteButton?: HTMLButtonElement;
+  /** The edit form's Delete control. */
+  deleteButton: HTMLButtonElement;
   /** Back to the list, focusing `target` when it is on screen. */
   close: (target?: HTMLElement | null) => void;
 }
@@ -99,7 +100,7 @@ export interface ImportPlan {
   /** Extra lines and choices for the import form, under the strategy. */
   parts: HTMLElement[];
   /** Import with the chosen strategy; returns what the result line adds. */
-  run: (strategy: ImportStrategy, form: HTMLFormElement) => { result: ImportResult; skipped: number; note: string };
+  run: (strategy: ImportStrategy) => { result: ImportResult; skipped: number; note: string };
 }
 
 export interface EntryListConfig<E extends StoredEntry> {
@@ -126,7 +127,14 @@ export interface EntryListConfig<E extends StoredEntry> {
   /** Shown in place of the list while there are no entries. */
   emptyView?: HTMLElement;
   editForm: (entry: E, hooks: FormHooks) => HTMLElement;
-  starter: { addLabel: string; removeLabel: string; add: () => void };
+  starter: {
+    addLabel: string;
+    removeLabel: string;
+    /** Add the set; returns how many entries it added. */
+    add: () => number;
+    /** Reported when the whole set is already there. */
+    alreadyAdded: string;
+  };
   /** Inspect a parsed file before the import form opens. */
   planImport: (imported: E[], fileName: string) => ImportPlan;
   /** Called at the start of every rebuild, with every entry. */
@@ -158,6 +166,8 @@ export interface EntryListView<E extends StoredEntry> {
   openEdit: (entry: E, opener: HTMLElement) => void;
   /** Open the file chooser for an import, returning focus to `opener`. */
   chooseFile: (opener: HTMLElement) => void;
+  /** Add the starter set and report what it added. */
+  addStarter: () => void;
 }
 
 type RowButton = 'insert' | 'edit';
@@ -500,6 +510,10 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   });
 
   // ------------------------------------------------------- starter set
+  const addStarter = (): void => {
+    const added = config.starter.add();
+    report(added === 0 ? config.starter.alreadyAdded : `Added ${count(added)}`);
+  };
   starterBtn.addEventListener('click', () => {
     if (store.hasSeeded()) {
       const removed = store.removeSeeded();
@@ -507,7 +521,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
       // With nothing left the button may be gone: land on what shows.
       if (starterBtn.closest('[hidden]')) focusFirst();
     } else {
-      config.starter.add();
+      addStarter();
     }
   });
 
@@ -557,27 +571,14 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     heading.textContent = `Import ${noun.many}`;
     form.setAttribute('aria-labelledby', heading.id);
 
-    const radios = document.createElement('fieldset');
-    radios.className = 'library-form__field';
-    const legend = document.createElement('legend');
-    legend.className = 'library-form__label';
-    legend.textContent = 'Duplicates of what you have';
-    radios.appendChild(legend);
-    const strategies: { value: ImportStrategy; label: string }[] = [
-      { value: 'skip', label: 'Skip them' },
-      { value: 'keep-both', label: 'Keep both copies' },
-      { value: 'replace', label: `Replace all my ${noun.many}` },
-    ];
-    strategies.forEach(({ value, label }, index) => {
-      const row = document.createElement('label');
-      row.className = 'library-form__radio';
-      const radio = document.createElement('input');
-      radio.type = 'radio';
-      radio.name = `${id}-import-strategy`;
-      radio.value = value;
-      radio.checked = index === 0;
-      row.append(radio, document.createTextNode(` ${label}`));
-      radios.appendChild(row);
+    const radios = radioGroup<ImportStrategy>({
+      name: `${id}-import-strategy`,
+      legend: 'Duplicates of what you have',
+      choices: [
+        { value: 'skip', label: 'Skip them' },
+        { value: 'keep-both', label: 'Keep both copies' },
+        { value: 'replace', label: `Replace all my ${noun.many}` },
+      ],
     });
 
     const confirm = document.createElement('button');
@@ -590,11 +591,9 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     exportFirst.hidden = true;
     exportFirst.addEventListener('click', doExport);
 
-    const chosen = (): ImportStrategy =>
-      (form.querySelector<HTMLInputElement>(`input[name="${id}-import-strategy"]:checked`)?.value ??
-        'skip') as ImportStrategy;
+    const chosen = radios.value;
     let replaceArmed = false;
-    radios.addEventListener('change', () => {
+    radios.element.addEventListener('change', () => {
       exportFirst.hidden = chosen() !== 'replace' || store.get().length === 0;
       replaceArmed = false;
       confirm.textContent = importLabel;
@@ -612,7 +611,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
         announce(`Replacing removes all ${count(current)}. Press the button again to confirm.`);
         return;
       }
-      const { result, skipped, note } = plan.run(strategy, form);
+      const { result, skipped, note } = plan.run(strategy);
       closeForm();
       const first =
         strategy === 'replace'
@@ -635,7 +634,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     const summary = document.createElement('p');
     summary.className = 'library-panel__summary';
     summary.textContent = `${fileName} holds ${count(imported.length)}.${plan.summary ? ` ${plan.summary}` : ''}`;
-    form.append(heading, summary, radios, ...plan.parts, row);
+    form.append(heading, summary, radios.element, ...plan.parts, row);
     showForm(form, importOpener);
     queueMicrotask(() => form.querySelector('input')?.focus());
   };
@@ -682,5 +681,6 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     rowButton,
     openEdit,
     chooseFile,
+    addStarter,
   };
 }
