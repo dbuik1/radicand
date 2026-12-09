@@ -34,13 +34,13 @@ describe('recent symbols', () => {
     vi.stubGlobal('chrome', undefined);
   });
 
-  it('keeps the twelve most recent, newest first', async () => {
+  it('keeps the fourteen most recent, newest first', async () => {
     const recent = await freshRecent();
-    for (let n = 1; n <= 13; n++) recent.addRecent(symbol(n));
+    for (let n = 1; n <= 15; n++) recent.addRecent(symbol(n));
     const list = recent.getRecent();
-    expect(list).toHaveLength(12);
+    expect(list).toHaveLength(14);
     expect(list.map((item) => item.latex)).toEqual(
-      Array.from({ length: 12 }, (_, i) => `\\s${13 - i}`),
+      Array.from({ length: 14 }, (_, i) => `\\s${15 - i}`),
     );
   });
 
@@ -74,14 +74,14 @@ describe('recent symbols', () => {
     expect(recent.getRecent()[0]).toEqual(symbol(1));
   });
 
-  it('restores the stored list, dropping malformed rows and keeping at most twelve', async () => {
-    const rows = Array.from({ length: 14 }, (_, i) => symbol(i + 1));
+  it('restores the stored list, dropping malformed rows and keeping at most fourteen', async () => {
+    const rows = Array.from({ length: 16 }, (_, i) => symbol(i + 1));
     fakeStorage({ recentSymbols: [null, { glyph: 'x', label: 'No LaTeX' }, 'junk', ...rows] });
     const recent = await freshRecent();
     const listener = vi.fn();
     recent.onRecentChange(listener);
     await recent.loadRecent();
-    expect(recent.getRecent()).toEqual(rows.slice(0, 12));
+    expect(recent.getRecent()).toEqual(rows.slice(0, 14));
     expect(listener).toHaveBeenCalledTimes(1);
   });
 

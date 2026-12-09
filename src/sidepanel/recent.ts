@@ -16,9 +16,12 @@ export interface RecentSymbol {
 }
 
 const STORAGE_KEY = 'recentSymbols';
-const MAX = 12;
+/* Two full rows of seven at the panel's usual width, so the grid never
+   ends on a lone key once the list is full. */
+const MAX = 14;
 
-/** Sensible starting set so "Recent" is useful before any symbol is used. */
+/** A starting set, so Recent is useful before any symbol is used: as many
+ * as fill the list, so it starts as two full rows. */
 const SEED: RecentSymbol[] = [
   { glyph: '½', label: 'Fraction', latex: '\\frac{#?}{#?}' },
   { glyph: '√', label: 'Square root', latex: '\\sqrt{#?}' },
@@ -28,6 +31,12 @@ const SEED: RecentSymbol[] = [
   { glyph: '×', label: 'Multiplication sign', latex: '\\times' },
   { glyph: '≤', label: 'Less than or equal to', latex: '\\le' },
   { glyph: '≥', label: 'Greater than or equal to', latex: '\\ge' },
+  { glyph: '±', label: 'Plus-minus sign', latex: '\\pm' },
+  { glyph: '÷', label: 'Division sign', latex: '\\div' },
+  { glyph: '≠', label: 'Not equal to', latex: '\\neq' },
+  { glyph: '≈', label: 'Almost equal to', latex: '\\approx' },
+  { glyph: '∞', label: 'Infinity', latex: '\\infty' },
+  { glyph: 'θ', label: 'Greek small letter theta', latex: '\\theta' },
 ];
 
 let recent: RecentSymbol[] = [...SEED];
