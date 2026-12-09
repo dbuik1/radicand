@@ -5,7 +5,7 @@
  * writes use the async Clipboard API and provide the richest representation
  * appropriate to the format so paste targets get the best version.
  */
-import type { OutputFormat } from '../types';
+import type { LatexWrap, OutputFormat } from '../types';
 import type { EditorController } from './editor';
 import { report, setResultDisplay } from './a11y';
 import { stripRedundantFences } from './latex-clean';
@@ -24,6 +24,15 @@ const FORMATS: readonly FormatMeta[] = [
   { id: 'mathml', label: 'MathML', announceName: 'MathML' },
   { id: 'latex', label: 'LaTeX', announceName: 'LaTeX' },
 ];
+
+/** The opening and closing delimiter for each {@link LatexWrap}. */
+const LATEX_DELIMITERS: Record<LatexWrap, readonly [string, string]> = {
+  none: ['', ''],
+  dollar: ['$', '$'],
+  paren: ['\\(', '\\)'],
+  bracket: ['\\[', '\\]'],
+  'double-dollar': ['$$', '$$'],
+};
 
 /** A clipboard payload: always plain text, optionally a richer HTML variant. */
 export interface ClipboardPayload {
@@ -47,10 +56,12 @@ export function buildPayload(
     }
     case 'latex': {
       const latex = editor.getValue('latex');
-      // Tidy at the copy boundary only – the editor and the two-way source
-      // view keep MathLive's growing fences (see latex-clean.ts).
+      // Tidy and wrap at the copy boundary only – the editor and the two-way
+      // source view keep MathLive's growing fences (see latex-clean.ts).
+      const { tidyBrackets, latexWrap } = getSettings();
+      const [open, close] = LATEX_DELIMITERS[latexWrap];
       return {
-        plain: getSettings().tidyBrackets ? stripRedundantFences(latex) : latex,
+        plain: `${open}${tidyBrackets ? stripRedundantFences(latex) : latex}${close}`,
       };
     }
     default: {

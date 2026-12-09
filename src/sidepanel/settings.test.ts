@@ -21,6 +21,11 @@ describe('settings (no chrome.storage available)', () => {
     expect((await updateSettings({ defaultSurface: 'nonsense' } as never)).defaultSurface).toBe('panel');
   });
 
+  it('keeps a known LaTeX wrap and drops an unknown one', async () => {
+    expect((await updateSettings({ latexWrap: 'paren' })).latexWrap).toBe('paren');
+    expect((await updateSettings({ latexWrap: 'brace' } as never)).latexWrap).toBe('none');
+  });
+
   it('keeps display and copy formats independent', async () => {
     const next = await updateSettings({ displayFormat: 'mathml' });
     expect(next.displayFormat).toBe('mathml');

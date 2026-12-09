@@ -175,9 +175,16 @@ which of the two that is, and the choice is remembered. *Tidy brackets in
 copied LaTeX*, in the same group, removes the extra braces MathLive
 sometimes writes.
 
+*Wrap copied LaTeX in*, also in Settings › Copy, puts delimiters around
+the LaTeX that Copy LaTeX and Alt+C copy, so it pastes ready to render:
+`$ … $` or `\( … \)` for maths inside a line, `$$ … $$` or `\[ … \]` for
+maths on a line of its own. Markdown, Obsidian and Notion read the dollar
+forms; Moodle reads `\( … \)` and `$$ … $$`. It starts at *None*.
+
 **Ctrl+C** (**Cmd+C** on a Mac) in the equation copies the LaTeX of the
 selection, or of the whole equation when nothing is selected, whatever the
-format above is set to.
+format above is set to. It never adds delimiters, so a piece copied this
+way pastes back into an equation as maths.
 
 ## 7. Hear the equation
 
@@ -290,8 +297,8 @@ follow you to your other computers signed in to the same Chrome profile.
 Each group below opens and closes from its heading. Copy and Window start
 open, and Settings remembers which groups you leave open.
 
-**Copy.** The main copy format and *Tidy brackets in copied LaTeX*, both
-described in [section 6](#6-copy-the-equation-into-another-program).
+**Copy.** The main copy format, *Tidy brackets in copied LaTeX* and *Wrap
+copied LaTeX in*, all described in [section 6](#6-copy-the-equation-into-another-program).
 
 **Appearance.** *Theme* (system, light, dark or high contrast), *Text size*
 for the panel's text, and *Equation size* for the equation itself, as a

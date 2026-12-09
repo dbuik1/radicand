@@ -54,3 +54,12 @@ export async function copiedLatexPastesBackAsMaths(page) {
   }, copied);
   if (latex !== '\\frac{a}{b}+x^2') throw new Error(`pasting ${copied} gave ${JSON.stringify(latex)}`);
 }
+
+/** The Copy buttons' delimiters never reach Ctrl+C, whole equation or selection. */
+export async function ctrlCIgnoresTheCopyDelimiters(page) {
+  await page.evaluate(() => window.__updateSettings({ latexWrap: 'double-dollar' }));
+  const whole = await copyFromField(page, 'x^2');
+  if (whole !== 'x^2') throw new Error(`expected x^2, got ${JSON.stringify(whole)}`);
+  const part = await copyFromField(page, 'a+b', ['End', 'Shift+ArrowLeft', 'Shift+ArrowLeft']);
+  if (part !== '+b') throw new Error(`expected +b, got ${JSON.stringify(part)}`);
+}
