@@ -2302,18 +2302,28 @@ input[type='number']::-webkit-outer-spin-button {
    surface with no input edge, so it never reads as a place to type. The
    text keeps the full text colour; the tint alone marks it read only. */
 .source__input--readonly {
-  font-size: var(--font-caption);
+  font-size: var(--font-code);
   background: var(--color-surface);
   border-color: transparent;
 }
 
 /* Generated text is shown whole: the block grows with it rather than
    scrolling inside the scrolling panel, so no line is ever cut in half at
-   an edge. A line longer than the block wraps (the copy keeps it whole). */
+   an edge. A line longer than the block wraps at a space where it can, and
+   mid-token only where it has none (the copy keeps it whole). */
 .source__input--readonly {
   max-height: none;
   overflow: hidden;
   overflow-wrap: break-word;
+}
+
+/* MathML is laid out a line per element, so a line never wraps: the
+   namespace URL, the longest, fits a 400px panel whole, and in a narrower
+   one the block scrolls sideways rather than split it. */
+.source__input--markup {
+  overflow-x: auto;
+  overflow-wrap: normal;
+  white-space: pre;
 }
 
 :root[data-theme='high-contrast'] .source__input--readonly {

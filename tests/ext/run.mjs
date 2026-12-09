@@ -1346,7 +1346,8 @@ try {
     check('Show as Typst shows Typst', await shows('typst', /^binom\(\s*n\s*,\s*k\s*\)$/), await source.inputValue());
     await page.evaluate(() => document.querySelector('math-field').setValue('\\frac{1}{2}'));
     check('Show as Spoken text shows the words', await shows('speech', /^one half$/), await source.inputValue());
-    check('Show as Nemeth braille shows braille cells', await shows('braille', /^⠹⠂⠌⠆⠼$/), await source.inputValue());
+    // The box may mark a line break before the fraction line; Copy takes the cells alone.
+    check('Show as Nemeth braille shows braille cells', await shows('braille', /^⠹⠂\u200b?⠌⠆⠼$/), await source.inputValue());
     check(
       'the Nemeth maps load from the extension origin',
       extensionRequests.some((url) => url.endsWith('/sre/mathmaps/nemeth.json')),

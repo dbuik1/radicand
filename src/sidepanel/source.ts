@@ -28,7 +28,7 @@ import { bindPart } from './part-visibility';
 import { createImageCopyControl } from './equation-image';
 import { brailleText, onSpeechStyleChange, spokenText } from './speech';
 import { whenQuiet } from './when-quiet';
-import { prettyMathml, tidyTypst } from './source-display';
+import { brailleBreaks, prettyMathml, tidyTypst } from './source-display';
 
 interface DisplayMeta {
   /** The option's name in "Show as". */
@@ -191,7 +191,8 @@ export function createSourceView(editor: EditorController): HTMLElement {
       if (ticket !== generation) return;
       if (format === 'latex' && document.activeElement === textarea) return;
       copyText = format === 'typst' ? tidyTypst(text) : text;
-      const shown = format === 'mathml' ? prettyMathml(text) : copyText;
+      const shown =
+        format === 'mathml' ? prettyMathml(text) : format === 'braille' ? brailleBreaks(text) : copyText;
       if (textarea.value !== shown) textarea.value = shown;
     };
     if (fromSpeechEngine(format) && !engineAllowed) {
@@ -226,6 +227,7 @@ export function createSourceView(editor: EditorController): HTMLElement {
     textarea.classList.toggle('source__input--readonly', !editable);
     textarea.classList.toggle('source__input--prose', format === 'speech');
     textarea.classList.toggle('source__input--braille', format === 'braille');
+    textarea.classList.toggle('source__input--markup', format === 'mathml');
     textarea.setAttribute('aria-label', meta.boxName);
     copyBtn.setAttribute('aria-label', `Copy as ${meta.name}`);
     readOnlyHint.hidden = editable;
