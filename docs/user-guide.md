@@ -239,7 +239,7 @@ circle $\pi r^2$* – and read out as words; `\$` is a plain dollar sign.
 *Save formula* adds it to the list.
 
 **Empty slots in a formula.** Select part of the LaTeX in the form
-and press *Make empty slot* to turn it into an empty slot. The formula
+and press *Insert empty slot* to turn it into an empty slot. The formula
 then comes back as a template you fill in with Tab.
 
 **Insert.** Three ways:
@@ -297,7 +297,7 @@ formula from its tab or from the **Ctrl+/** search instead of typing it.
 **Add or edit.** *Add shortcut* opens a form with the trigger, the LaTeX it
 inserts, and an optional name and keywords. A trigger is two or more
 letters, and cannot be a LaTeX command or a trigger already used by another
-shortcut or by the library. *Make empty slot* turns the selected part of the LaTeX
+shortcut or by the library. *Insert empty slot* turns the selected part of the LaTeX
 into an empty slot you fill in with Tab. In the list, press **Enter** on a
 shortcut to insert it, or *Edit* to change or delete it. *Undo delete*
 brings back the last one you deleted.

@@ -244,6 +244,7 @@ export function buildLibraryPanel(
       add: () => library.addSeededEntries(STARTER_PACK),
       missing: () => library.countMissingEntries(STARTER_PACK),
       alreadyAdded: 'The starter formulae are already in your library',
+      addOnlyWhenEmpty: true,
     },
     nextStep: 'Insert one from the list.',
     planImport: (imported) => ({

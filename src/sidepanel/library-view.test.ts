@@ -335,6 +335,17 @@ describe('library view', () => {
     expect(panel.element.querySelector<HTMLElement>('.library-panel__intro')!.hidden).toBe(true);
   });
 
+  it('offers the starter set only while the library is empty', async () => {
+    const { library, view } = await freshModules();
+    library.addLibraryEntry({ name: 'Quadratic formula', body: 'x' });
+    const { editor } = stubEditor();
+    const panel = view.buildLibraryPanel(editor).element;
+    document.body.appendChild(panel);
+    const tools = () =>
+      [...panel.querySelectorAll<HTMLButtonElement>('.library-panel__tools button')].filter((b) => !b.hidden);
+    expect(tools().map((b) => b.textContent)).not.toContain('Add starter formulae');
+  });
+
   it('keeps the category filter hidden while no entry has a category', async () => {
     const { library, view } = await freshModules();
     library.addLibraryEntry({ name: 'Quadratic formula', body: 'x' });

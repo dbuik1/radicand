@@ -209,7 +209,7 @@ describe('library form errors while typing', () => {
   });
 });
 
-describe('library form Make empty slot', () => {
+describe('library form Insert empty slot', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
@@ -227,7 +227,7 @@ describe('library form Make empty slot', () => {
     document.body.appendChild(form);
     const body = form.querySelector('textarea')!;
     const blankOut = [...form.querySelectorAll('button')].find(
-      (b) => b.textContent === 'Make empty slot',
+      (b) => b.textContent === 'Insert empty slot',
     )!;
     const error = (): string =>
       document.getElementById(body.getAttribute('aria-describedby')!)!.textContent ?? '';
@@ -261,7 +261,7 @@ describe('library form Make empty slot', () => {
 describe('previewLatex', () => {
   it('draws an empty slot as the square the field shows', async () => {
     const { previewLatex } = await import('./library-form');
-    expect(previewLatex('\\sqrt{\\placeholder{}}')).toBe('\\sqrt{□}');
+    expect(previewLatex('\\sqrt{\\placeholder{}}')).toBe('\\sqrt{\\class{preview-slot}{□}}');
   });
 
   it('shows sample letters in a type style whose whole argument is a slot', async () => {
@@ -270,6 +270,6 @@ describe('previewLatex', () => {
     expect(previewLatex('\\text{\\placeholder{}}')).toBe('\\text{Aa}');
     expect(previewLatex('\\mathbf{\\placeholder{}}')).toBe('\\mathbf{Aa}');
     expect(previewLatex('\\mathbb{\\placeholder{}}')).toBe('\\mathbb{A}');
-    expect(previewLatex('\\mathbf{x+\\placeholder{}}')).toBe('\\mathbf{x+□}');
+    expect(previewLatex('\\mathbf{x+\\placeholder{}}')).toBe('\\mathbf{x+\\class{preview-slot}{□}}');
   });
 });

@@ -57,7 +57,8 @@ export interface LibraryFormOptions {
  * an empty box, so each one is drawn as the square the field shows. A slot
  * that is the whole argument of a type style would show only that square,
  * the same for every style, so it shows sample letters in the style instead:
- * "Aa", or "A" where the alphabet has capitals only.
+ * "Aa", or "A" where the alphabet has capitals only. The square carries a
+ * class so it can sit in a quieter colour than the maths around it.
  */
 export function previewLatex(latex: string): string {
   return latex
@@ -69,7 +70,7 @@ export function previewLatex(latex: string): string {
       /\\(mathbb|mathcal|mathfrak|mathscr)\{\s*\\placeholder(?:\[[^\]]*\])?\{\}\s*\}/g,
       '\\$1{A}',
     )
-    .replace(/\\placeholder(\[[^\]]*\])?\{\}/g, '□');
+    .replace(/\\placeholder(\[[^\]]*\])?\{\}/g, '\\class{preview-slot}{□}');
 }
 
 /** Normalise a body for storage: `#?` becomes a real placeholder. */
@@ -150,8 +151,8 @@ export interface RadioGroup<V extends string> {
 export function radioGroup<V extends string>(options: {
   name: string;
   legend: string;
-  /** A line under the legend, read with the group. */
-  hint?: { id: string; text: string };
+  /** A line under the legend, read with the group: text, or text and elements. */
+  hint?: { id: string; text: string | readonly (string | Node)[] };
   /** `warning`: a line under the choice saying what it destroys. */
   choices: readonly { value: V; label: string; warning?: string }[];
 }): RadioGroup<V> {
@@ -165,7 +166,8 @@ export function radioGroup<V extends string>(options: {
     const hint = document.createElement('p');
     hint.className = 'field__hint';
     hint.id = options.hint.id;
-    hint.textContent = options.hint.text;
+    if (typeof options.hint.text === 'string') hint.textContent = options.hint.text;
+    else hint.append(...options.hint.text);
     field.setAttribute('aria-describedby', hint.id);
     field.appendChild(hint);
   }
@@ -341,7 +343,7 @@ export function createFormShell(options: FormShellOptions): {
 }
 
 export interface LatexEditor {
-  /** The labelled field: textarea, its error line and "Make empty slot". */
+  /** The labelled field: textarea, its error line and "Insert empty slot". */
   field: HTMLElement;
   input: HTMLTextAreaElement;
   /** The rendered preview; the host places it. */
@@ -389,8 +391,8 @@ export function createLatexEditor(options: {
 
   const blankOut = document.createElement('button');
   blankOut.type = 'button';
-  blankOut.className = 'btn btn--secondary btn--slim';
-  blankOut.textContent = 'Make empty slot';
+  blankOut.className = 'btn btn--ghost btn--slim library-form__slot';
+  blankOut.textContent = 'Insert empty slot';
   blankOut.addEventListener('click', () => {
     const { selectionStart, selectionEnd } = input;
     if (selectionStart === null || selectionEnd === null || selectionStart === selectionEnd) {
