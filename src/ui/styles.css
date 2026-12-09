@@ -1202,8 +1202,8 @@ details[open] > .disclosure__summary::before {
 
 /* The Symbols search's results are part of the page: they flow with it,
    one hairline between rows, rather than a framed box scrolling inside a
-   scrolling page. Ten at most, so the list always ends in view of its
-   count. */
+   scrolling page. A short list is ten rows at most, so it ends in view of
+   its count; "Show all" lets the page grow with the rest. */
 .symbol-search__list {
   max-height: none;
   overflow: visible;
@@ -1268,6 +1268,18 @@ details[open] > .disclosure__summary::before {
    which would vanish into it, is dropped. */
 :root[data-theme='high-contrast'] .symbol-list__option--active::before {
   display: none;
+}
+
+/* "Show all N" ends a list cut short. It is a choice of what to list, not
+   a symbol, so it has no glyph or command: its words sit where the names
+   do, in the accent colour of a link until it is the selected row. */
+.symbol-list__show-all {
+  padding-inline-start: calc(8px + 28px + var(--space-2));
+  font-weight: 600;
+}
+
+.symbol-list__show-all:not(.symbol-list__option--active) {
+  color: var(--color-accent);
 }
 
 .symbol-list__glyph {

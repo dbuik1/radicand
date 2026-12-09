@@ -68,6 +68,13 @@ describe('symbol search ranking', () => {
     expect(engine.search('integral').total).toBeGreaterThan(8);
   });
 
+  it('leads "arrow" with the arrows written most, and lists every match on request', async () => {
+    const engine = (await loadSearchEngine())!;
+    const arrows = engine.search('arrow');
+    expect(arrows.entries.slice(0, 4).map((entry) => entry.u)).toEqual(['→', '←', '↔', '⇒']);
+    expect(engine.search('arrow', true).entries).toHaveLength(arrows.total);
+  });
+
   it('shows two entries a row would draw alike as one row', async () => {
     const engine = (await loadSearchEngine())!;
     const { entries } = engine.search('integral');
@@ -201,6 +208,26 @@ describe('symbol search combobox', () => {
     expect(input.getAttribute('aria-activedescendant')).toBe(options[1]?.id);
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     expect(input.getAttribute('aria-activedescendant')).toBe(options[0]?.id);
+  });
+
+  it('ends a list cut short in a "Show all" option that lists the rest', async () => {
+    const { editor } = stubEditor();
+    document.body.appendChild(createSymbolSearch(editor));
+    const input = document.getElementById('symbol-search-input') as HTMLInputElement;
+
+    await type(input, 'arrow');
+    const options = Array.from(document.querySelectorAll('[role="option"]'));
+    const more = options.at(-1)!;
+    expect(more.textContent).toMatch(/^Show all \d+$/);
+    const total = Number(more.textContent!.slice('Show all '.length));
+    expect(options).toHaveLength(9);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(input.getAttribute('aria-activedescendant')).toBe(more.id);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await vi.waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(total));
+    // The highlight carries on from the first row that was not shown before.
+    expect(input.getAttribute('aria-activedescendant')).toBe('symbol-search-option-8');
   });
 
   it('Escape closes the list, then clears the query, then returns to the field', async () => {

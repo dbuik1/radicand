@@ -52,9 +52,10 @@ export interface SymbolEntry extends ListEntry {
 interface SearchEngine {
   /**
    * The best matches – all of them up to SHOW_ALL_UP_TO, otherwise the
-   * first MAX_RESULTS – and how many matched in all.
+   * first MAX_RESULTS, or every one when `all` is set – and how many
+   * matched in all.
    */
-  search(query: string): { entries: SymbolEntry[]; total: number };
+  search(query: string, all?: boolean): { entries: SymbolEntry[]; total: number };
 }
 
 const MAX_RESULTS = 8;
@@ -106,8 +107,20 @@ const SHORTCUTS: OwnEntries<Shortcut> = {
  */
 function commonness(entry: SymbolEntry, keyed: ReadonlySet<string>): number {
   const words = displayName(entry).split(/[\s,]+/).length;
-  return (keyed.has(entry.c) ? 2 : 1) / (1 + 0.15 * (words - 1));
+  return ((keyed.has(entry.c) ? 2 : 1) * (WRITTEN_MOST[entry.c] ?? 1)) / (1 + 0.15 * (words - 1));
 }
+
+/**
+ * Keyed symbols that are written far more often than their neighbours on
+ * the same key row, raised further still: "arrow" leads with →, then ←, ↔
+ * and ⇒, ahead of ↑ and ↓, whose shorter names would otherwise win.
+ */
+const WRITTEN_MOST: Readonly<Record<string, number>> = {
+  '\\to': 2.2,
+  '\\leftarrow': 1.8,
+  '\\leftrightarrow': 2,
+  '\\Rightarrow': 1.5,
+};
 
 /** Built-in entries indexed per task while the search index builds. */
 const INDEX_SLICE = 64;
@@ -186,7 +199,7 @@ export function loadSearchEngine(): Promise<SearchEngine | null> {
       const boosts = indexEntries.map((entry) => commonness(entry, keyed));
 
       return {
-        search: (query: string) => {
+        search: (query: string, all = false) => {
           const found = mini.search(query, {
             prefix: true,
             fuzzy: 0.15,
@@ -218,15 +231,15 @@ export function loadSearchEngine(): Promise<SearchEngine | null> {
               if (commands.has(looks)) continue;
               commands.add(looks);
               total++;
-              if (entries.length < SHOW_ALL_UP_TO) entries.push(entry);
+              if (all || entries.length < SHOW_ALL_UP_TO) entries.push(entry);
             } else {
               total++;
-              if (entries.length >= SHOW_ALL_UP_TO) continue;
+              if (!all && entries.length >= SHOW_ALL_UP_TO) continue;
               const entry = hits.get(id)?.();
               if (entry !== undefined) entries.push(entry);
             }
           }
-          if (total > SHOW_ALL_UP_TO) entries.length = Math.min(entries.length, MAX_RESULTS);
+          if (!all && total > SHOW_ALL_UP_TO) entries.length = Math.min(entries.length, MAX_RESULTS);
           return { entries, total: Math.max(total, entries.length) };
         },
       };
@@ -369,6 +382,8 @@ function createSearchCombobox(
   let results: SymbolEntry[] = [];
   /** How many matched in all; the list shows every match up to ten, else the best eight. */
   let total = 0;
+  /** The query whose results are listed, for "Show all" to search again. */
+  let listedQuery = '';
   let activeIndex = 0;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let announceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -399,11 +414,19 @@ function createSearchCombobox(
     syncShowing();
   };
 
+  // A list cut short ends in one more option, "Show all N", so the rest
+  // are a keypress away; it is an option like the rows above it, so the
+  // list stays a listbox that arrow keys and Enter move through.
+  const showAllId = `${prefix}-option-all`;
+  const hasShowAll = (): boolean => total > results.length;
+  const rowCount = (): number => results.length + (hasShowAll() ? 1 : 0);
+
   const setActive = (index: number): void => {
-    if (results.length === 0) return;
-    activeIndex = ((index % results.length) + results.length) % results.length;
+    const rows = rowCount();
+    if (rows === 0) return;
+    activeIndex = ((index % rows) + rows) % rows;
     setActiveOption(listbox, activeIndex);
-    input.setAttribute('aria-activedescendant', optionId(activeIndex));
+    input.setAttribute('aria-activedescendant', activeIndex < results.length ? optionId(activeIndex) : showAllId);
   };
 
   const close = (): void => {
@@ -445,7 +468,8 @@ function createSearchCombobox(
     setEmpty(false);
     results.forEach((entry, index) => {
       // The user's own hit has no single glyph: render the saved LaTeX
-      // itself. At most SHOW_ALL_UP_TO rows, so eager rendering is fine here.
+      // itself. Rows render eagerly: a short list is ten at most, and the
+      // user's own entries are few even in a full list.
       const { own } = entry;
       const option = createOption({
         id: optionId(index),
@@ -459,9 +483,35 @@ function createSearchCombobox(
       option.addEventListener('mouseenter', () => setActive(index));
       listbox.appendChild(option);
     });
+    if (hasShowAll()) {
+      const more = document.createElement('li');
+      more.id = showAllId;
+      more.className = 'symbol-list__option symbol-list__show-all';
+      more.setAttribute('role', 'option');
+      more.setAttribute('aria-selected', 'false');
+      more.textContent = `Show all ${total}`;
+      more.setAttribute('aria-label', `Show all ${total} results`);
+      more.addEventListener('mousedown', (event) => event.preventDefault());
+      more.addEventListener('click', () => void showAll());
+      more.addEventListener('mouseenter', () => setActive(results.length));
+      listbox.appendChild(more);
+    }
     count.textContent = resultCount(results.length, total);
     setListOpen(true);
     setActive(0);
+  };
+
+  // Every match, with the highlight on the first row that was not shown
+  // before, so the reader carries on from where the short list ended.
+  const showAll = async (): Promise<void> => {
+    const engine = await loadSearchEngine();
+    if (engine === null || input.value.trim() !== listedQuery) return;
+    const firstNew = results.length;
+    ({ entries: results, total } = engine.search(listedQuery, true));
+    render();
+    setActive(firstNew);
+    clearTimeout(announceTimer);
+    announce(resultCount(results.length, total));
   };
 
   const runSearch = async (): Promise<void> => {
@@ -480,6 +530,7 @@ function createSearchCombobox(
       return;
     }
     ({ entries: results, total } = engine.search(query));
+    listedQuery = query;
     render();
     clearTimeout(announceTimer);
     announceTimer = setTimeout(() => {
@@ -521,10 +572,14 @@ function createSearchCombobox(
         return;
       }
       case 'Enter': {
+        if (listbox.hidden) return;
         const entry = results[activeIndex];
-        if (!listbox.hidden && entry) {
+        if (entry) {
           event.preventDefault();
           insertEntry(entry, afterEnter() === 'field');
+        } else if (activeIndex === results.length && hasShowAll()) {
+          event.preventDefault();
+          void showAll();
         }
         return;
       }
