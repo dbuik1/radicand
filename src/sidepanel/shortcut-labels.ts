@@ -46,6 +46,12 @@ export const SAVE_SHORTCUT_LABEL = isMacPlatform() ? 'Option+S' : 'Alt+S';
 export const PRIMARY_MODIFIER_LABEL = isMacPlatform() ? 'Cmd' : 'Ctrl';
 export const PRIMARY_MODIFIER_KEY = isMacPlatform() ? 'Meta' : 'Control';
 
+/**
+ * Redo in the field: MathLive binds Ctrl+Y and Ctrl+Shift+Z on PC keyboards
+ * and only Cmd+Shift+Z on a Mac (Cmd+Y is the browser's History there).
+ */
+export const REDO_SHORTCUT_LABEL = isMacPlatform() ? 'Cmd+Shift+Z' : 'Ctrl+Y or Ctrl+Shift+Z';
+
 /** Add a matrix row / column: Ctrl on every keyboard, a Mac's included. */
 export const MATRIX_SHORTCUT_LABEL = 'Ctrl+Enter / Ctrl+Shift+Enter';
 

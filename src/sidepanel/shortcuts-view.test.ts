@@ -23,8 +23,18 @@ describe('keyboard shortcuts reference', () => {
         'Find a command',
         'Choose from the command list',
         'Insert the highlighted command',
+        'Undo',
+        'Redo',
       ]),
     );
     expect(list.querySelector('a')?.textContent).toContain('Change shortcuts in Chrome');
+  });
+
+  it('lists both redo keys on a PC keyboard', () => {
+    const list = buildShortcutHints();
+    const redo = Array.from(list.querySelectorAll('.shortcut-list__row')).find(
+      (row) => row.querySelector('.shortcut-list__desc')?.textContent === 'Redo',
+    );
+    expect(redo?.textContent).toContain('Ctrl+Y or Ctrl+Shift+Z');
   });
 });

@@ -10,6 +10,7 @@ import {
   MATRIX_SHORTCUT_LABEL,
   PANEL_SHORTCUT_LABEL,
   PRIMARY_MODIFIER_LABEL,
+  REDO_SHORTCUT_LABEL,
   SAVE_SHORTCUT_LABEL,
   SEARCH_SHORTCUT_LABEL,
   SETTINGS_SHORTCUT_LABEL,
@@ -147,6 +148,7 @@ export function buildShortcutHints(): HTMLElement {
         ['Bold / italic', `${mod}+B / ${mod}+I`],
         ['Add a matrix row / column', MATRIX_SHORTCUT_LABEL],
         ['Undo', `${mod}+Z`],
+        ['Redo', REDO_SHORTCUT_LABEL],
       ]),
       buildShortcutsLink(),
     );

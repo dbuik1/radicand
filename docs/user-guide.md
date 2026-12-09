@@ -75,7 +75,8 @@ into a fraction's top and down into its bottom. **Backspace** deletes one
 piece at a time, and deleting a structure that still has content inside it
 keeps that content in place.
 
-**Undo.** **Ctrl+Z** (**Cmd+Z**) undoes, including an automatic completion.
+**Undo and redo.** **Ctrl+Z** (**Cmd+Z**) undoes, including an automatic
+completion. **Ctrl+Y** or **Ctrl+Shift+Z** (**Cmd+Shift+Z**) redoes.
 
 ## 3. Put in a symbol
 
@@ -321,7 +322,8 @@ else is off.
 
 The *Keyboard shortcuts* button at the end of the Shortcuts tab lists these
 inside the panel, with the live bindings if you have changed them. On a Mac read Cmd for Ctrl and Option for
-Alt, except in the matrix keys, which are Ctrl on every keyboard.
+Alt, except in the matrix keys, which are Ctrl on every keyboard. Redo on a
+Mac is Cmd+Shift+Z.
 
 Panel
 
@@ -348,6 +350,7 @@ In the equation
 | Bold / italic | Ctrl+B / Ctrl+I |
 | Add a matrix row / column | Ctrl+Enter / Ctrl+Shift+Enter |
 | Undo | Ctrl+Z |
+| Redo | Ctrl+Y or Ctrl+Shift+Z |
 
 The first two panel shortcuts are registered with Chrome and can be
 changed at `chrome://extensions/shortcuts`; the *Change shortcuts in
