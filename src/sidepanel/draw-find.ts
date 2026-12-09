@@ -18,8 +18,9 @@
  * one Tab stop with roving tabindex like the palette grid; the status line
  * is the aria-live region, so what sighted users read is what gets
  * announced (with a visually-hidden suffix where the announcement needs a
- * fact the layout carries some other way). It is handed back separately so
- * the workspace can seat it in the mode header, under the title.
+ * fact the layout carries some other way). It sits under the controls, as
+ * the heading of the candidate list, so a line of text arriving mid-drawing
+ * never moves the surface under the pen.
  */
 import type { EditorController } from './editor';
 import { addRecent } from './recent';
@@ -49,7 +50,7 @@ function loadRecogniser(): Promise<DrawRecogniser | null> {
 export interface DrawToFind {
   /** The draw region: surface, controls and candidates. */
   region: HTMLElement;
-  /** The live status line, for the mode header. */
+  /** The live status line, inside the region above the candidates. */
   status: HTMLElement;
   /** Warm the recogniser and size the canvas – call when the mode shows. */
   open: () => void;
@@ -118,10 +119,13 @@ export function createDrawToFind(
   searchInsteadBtn.type = 'button';
   searchInsteadBtn.className = 'btn btn--secondary btn--slim draw-find__search-instead';
   searchInsteadBtn.title = `Search symbols by name (${SEARCH_SHORTCUT_LABEL})`;
+  // The key is in the tooltip and the keyboard shortcuts list; drawn on
+  // the button it would push the row onto a second line in a side panel.
   const searchInsteadKey = document.createElement('kbd');
+  searchInsteadKey.className = 'visually-hidden';
   searchInsteadKey.setAttribute('aria-hidden', 'true');
   searchInsteadKey.textContent = SEARCH_SHORTCUT_LABEL;
-  searchInsteadBtn.append('Search instead', searchInsteadKey);
+  searchInsteadBtn.append('Search instead ', searchInsteadKey);
   // The surface cannot be drawn on from the keyboard, so its description
   // ends with the way to search by name instead.
   searchInsteadBtn.id = 'draw-search-instead';
@@ -158,7 +162,7 @@ export function createDrawToFind(
   listbox.setAttribute('aria-label', 'Drawing matches');
   listbox.hidden = true;
 
-  region.append(surface, controls, listbox);
+  region.append(surface, controls, status, listbox);
 
   // ------------------------------------------------------------- ink state
   const strokes: Stroke[] = [];

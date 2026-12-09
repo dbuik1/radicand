@@ -336,7 +336,7 @@ In the equation
 | --- | --- |
 | Find a command | `\` then letters |
 | Choose from the command list | Arrow Up / Arrow Down |
-| Insert the highlighted command | Enter, Tab or space |
+| Insert the highlighted command | Enter, Tab or Space |
 | Dismiss the command list | Escape |
 | Build a fraction | `/` |
 | Next empty slot | Tab |
