@@ -27,14 +27,20 @@ const COVERAGE = path.join(ROOT, 'src/assets/fonts/STIXTwoMath-subset.json');
 const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
 
 /**
- * Subscript letters STIX Two Math lacks, read from src/sidepanel/glyph.ts:
- * writeGlyph draws each as its base letter in a <sub>, so a glyph drawn
- * through it needs the letter instead.
+ * A table of characters writeGlyph draws as others, read from
+ * src/sidepanel/glyph.ts: subscript letters STIX Two Math lacks become
+ * their base letters in a <sub>, and small Greek letters become their
+ * mathematical italic forms, so a glyph drawn through it needs those.
  */
-function subscriptLetters() {
-  const table = read('src/sidepanel/glyph.ts').match(/const SUBSCRIPT_LETTERS[^=]*=\s*\{([^}]*)\}/);
-  if (!table) throw new Error('src/sidepanel/glyph.ts no longer declares SUBSCRIPT_LETTERS');
+function glyphTable(name) {
+  const table = read('src/sidepanel/glyph.ts').match(new RegExp(`const ${name}[^=]*=\\s*\\{([^}]*)\\}`));
+  if (!table) throw new Error(`src/sidepanel/glyph.ts no longer declares ${name}`);
   return Object.fromEntries([...table[1].matchAll(/(\S)\s*:\s*'(.)'/gu)].map((pair) => [pair[1], pair[2]]));
+}
+
+/** What writeGlyph draws for each character it changes. */
+function glyphChanges() {
+  return { ...glyphTable('SUBSCRIPT_LETTERS'), ...glyphTable('ITALIC_LETTERS') };
 }
 
 /**
@@ -71,11 +77,11 @@ const SOURCES = [
 
 /** Every code point the panel draws in the maths face, sorted. */
 export function neededCodepoints() {
-  const letters = subscriptLetters();
+  const letters = glyphChanges();
   const points = new Set();
   for (const source of SOURCES) {
-    // Only a module that draws through writeGlyph lowers subscript letters;
-    // anywhere else the face itself must hold them.
+    // Only a module that draws through writeGlyph changes characters;
+    // anywhere else the face itself must hold them as written.
     const lowers = /\bwriteGlyph\(/.test(read(source.drawnBy));
     for (const char of source.text().join('')) {
       const drawn = (lowers && letters[char]) || char;
