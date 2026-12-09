@@ -1165,19 +1165,17 @@ details[open] > .disclosure__summary::before {
   cursor: pointer;
 }
 
-/* One selected-row mark for every list of options – the `\` finder, the
-   symbol search and the Draw candidates: the accent tint behind the row and
+/* One selected-row mark for every list of options – the `\` finder and the
+   symbol search: the accent tint behind the row and
    a short accent bar at its start. It stays quieter than the filled main
    button, so the row reads as a choice, not as an action. */
-.symbol-list__option--active,
-.draw-find__option--best {
+.symbol-list__option--active {
   position: relative;
   color: var(--color-tint-text);
   background: var(--color-accent-tint);
 }
 
-.symbol-list__option--active::before,
-.draw-find__option--best::before {
+.symbol-list__option--active::before {
   content: '';
   position: absolute;
   left: 0;
@@ -1191,8 +1189,7 @@ details[open] > .disclosure__summary::before {
 /* The high-contrast theme has no tints – its tint token resolves to the
    accent itself – so there the fill alone marks the row, and the bar,
    which would vanish into it, is dropped. */
-:root[data-theme='high-contrast'] .symbol-list__option--active::before,
-:root[data-theme='high-contrast'] .draw-find__option--best::before {
+:root[data-theme='high-contrast'] .symbol-list__option--active::before {
   display: none;
 }
 
@@ -1428,14 +1425,20 @@ details[open] > .disclosure__summary::before {
 
 .draw-find__controls {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: stretch;
   gap: var(--space-2);
 }
 
-/* The route to the text search ends the region, at its natural width. */
-.draw-find__search-instead {
-  align-self: flex-start;
+/* The three share one row at every panel width: each starts at its label's
+   width and gives up the same share when the row is short, so at 320px a
+   label breaks onto two lines inside its button instead of one button
+   dropping onto a row of its own. */
+.draw-find__controls > .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--space-2);
+  line-height: 1.2;
+  text-wrap: balance;
 }
 
 /* The status line sits under the controls. With nothing to say, or while
@@ -1462,12 +1465,12 @@ details[open] > .disclosure__summary::before {
   font-weight: 600;
 }
 
-/* The candidates are a row of glyph tiles, the Symbols keys' shape, so
-   all five sit in view under the surface; the caption under them names
-   the chosen one. */
+/* The candidates are Symbols keys: the same columns, face, size and edge,
+   so a match reads as the key it inserts. The chosen tile takes the
+   selected category's tint with an accent edge. */
 .draw-find__list {
   display: grid;
-  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   gap: var(--space-2);
   margin: var(--space-1) 0 0;
   padding: 0;
@@ -1475,11 +1478,10 @@ details[open] > .disclosure__summary::before {
 }
 
 .draw-find__option {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
+  min-height: 44px;
   color: var(--color-text);
   background: var(--color-key-bg);
   border: 1px solid var(--color-border);
@@ -1494,29 +1496,19 @@ details[open] > .disclosure__summary::before {
 
 .draw-find__glyph {
   font-family: var(--font-math);
-  font-size: 1.5rem;
+  font-size: 1.3125rem;
   line-height: 1;
 }
 
-/* On a tile the shared selected-row bar lies along the bottom edge, as the
-   selected tab's does. */
 .draw-find__option--best {
   color: var(--color-tint-text);
   background: var(--color-accent-tint);
   border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 0.5px var(--color-accent);
 }
 
 .draw-find__option--best:hover {
   background: var(--color-accent-tint);
-}
-
-.draw-find__option--best::before {
-  top: auto;
-  right: 12px;
-  bottom: 4px;
-  left: 12px;
-  width: auto;
-  height: 3px;
 }
 
 /* The chosen tile's name, then its command in the muted code face. */

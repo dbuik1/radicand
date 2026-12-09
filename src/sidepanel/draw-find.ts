@@ -1,11 +1,11 @@
 /**
  * Draw-to-find: sketch a symbol with a pointer and insert one of the
  * closest matches – for when you know what a symbol looks like but not its
- * name. The Draw tab of the workspace shows a drawing surface, Undo stroke
- * and Clear drawing buttons and a row of ranked candidate tiles; the text
- * search remains the keyboard-equivalent route to every symbol, and a
- * "Search instead" control at the end of the region hands over to it at
- * any time, ink or no ink.
+ * name. The Draw tab of the workspace shows a drawing surface, one row of
+ * Undo stroke, Clear drawing and Search instead under it, and a row of
+ * ranked candidate tiles; the text search remains the keyboard-equivalent
+ * route to every symbol, and Search instead hands over to it at any time,
+ * ink or no ink.
  *
  * The recogniser and its prototype drawings (src/sidepanel/draw/, distilled
  * from the Detexify dataset) live in a module worker that starts on first
@@ -130,7 +130,7 @@ export function createDrawToFind(
   // ends with the way to search by name instead.
   searchInsteadBtn.id = 'draw-search-instead';
   surface.setAttribute('aria-describedby', searchInsteadBtn.id);
-  controls.append(undoBtn, clearBtn);
+  controls.append(undoBtn, clearBtn, searchInsteadBtn);
 
   // The visible status line doubles as the live region: what sighted users
   // read is what screen readers hear, once per completed stroke. A
@@ -176,10 +176,7 @@ export function createDrawToFind(
   captionCmd.className = 'draw-find__cmd';
   caption.append(captionName, captionCmd);
 
-  // Search instead closes the region: under the ink controls while the
-  // surface is blank, under the matches once there are some, where it is
-  // the way on when none of them is the symbol.
-  region.append(surface, controls, status, listbox, caption, searchInsteadBtn);
+  region.append(surface, controls, status, listbox, caption);
 
   // ------------------------------------------------------------- ink state
   const strokes: Stroke[] = [];
