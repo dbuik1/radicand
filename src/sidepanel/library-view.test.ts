@@ -18,8 +18,10 @@ function stubEditor() {
     getValue: () => '',
     focus,
   };
+  // Rows insert through insertEntry; one spy stands for both inserts.
   const editor = {
     insert,
+    insertEntry: insert,
     focus,
     element,
     isEmpty: () => false,
@@ -54,7 +56,8 @@ describe('library view', () => {
     document.body.appendChild(panel);
 
     const insertBtn = panel.querySelector<HTMLButtonElement>('.library-row__insert')!;
-    expect(insertBtn.getAttribute('aria-label')).toBe('Pythagoras');
+    expect(insertBtn.getAttribute('aria-label')).toBe('Insert formula, Pythagoras');
+    expect(insertBtn.querySelector('.library-row__verb')!.textContent).toBe('Insert formula');
     // The row is the name over its preview, with the trigger in its own
     // right-hand slot – never folded into the name.
     expect(insertBtn.querySelector('.library-row__text .library-row__name')!.textContent).toBe(
@@ -85,7 +88,7 @@ describe('library view', () => {
     // The row rebuilt with the new name.
     expect(
       panel.querySelector('.library-row__insert')!.getAttribute('aria-label'),
-    ).toBe('New name');
+    ).toBe('Insert formula, New name');
   });
 
   it('requires a second press to delete, then offers a working undo', async () => {
@@ -101,7 +104,7 @@ describe('library view', () => {
       button.textContent!.startsWith('Delete'),
     )!;
     // Both states of the confirmation name what is deleted.
-    expect(del.textContent).toBe('Delete "Keep me"');
+    expect(del.textContent).toBe('Delete “Keep me”');
     del.click();
     expect(library.getLibraryEntries()).toHaveLength(1); // armed, not deleted
     expect(del.textContent).toContain('Keep me');
@@ -133,7 +136,7 @@ describe('library view', () => {
     document.body.appendChild(panel);
 
     const insertBtn = panel.querySelector<HTMLButtonElement>(
-      '.library-row__insert[aria-label="Second"]',
+      '.library-row__insert[aria-label="Insert formula, Second"]',
     )!;
     insertBtn.focus();
     insertBtn.click();
@@ -159,10 +162,10 @@ describe('library view', () => {
     document.body.appendChild(panel.element);
     const names = () =>
       [...panel.element.querySelectorAll('.library-row__insert')].map((button) =>
-        button.getAttribute('aria-label'),
+        button.querySelector('.library-row__name')!.textContent,
       );
     expect(names()).toEqual(['Second', 'First']);
-    panel.element.querySelector<HTMLButtonElement>('.library-row__insert[aria-label="First"]')!.click();
+    panel.element.querySelector<HTMLButtonElement>('.library-row__insert[aria-label="Insert formula, First"]')!.click();
     expect(names()).toEqual(['Second', 'First']); // unchanged while in use
     panel.reorder();
     expect(names()).toEqual(['First', 'Second']);
@@ -228,6 +231,24 @@ describe('library view', () => {
     });
   });
 
+  it('finds a name written with a typographic apostrophe from a typed straight one', async () => {
+    const { library, view } = await freshModules();
+    const status = document.createElement('div');
+    status.id = 'sr-status';
+    document.body.appendChild(status);
+    library.addLibraryEntry({ name: 'Gauss’s law', body: 'x' });
+    library.addLibraryEntry({ name: 'Mean', body: 'y' });
+    const { editor } = stubEditor();
+    document.body.appendChild(view.buildLibraryPanel(editor).element);
+
+    const filter = document.querySelector<HTMLInputElement>('#library-filter')!;
+    filter.value = "gauss's";
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(status.textContent).toBe('1 of 2 formulae'), {
+      timeout: 2000,
+    });
+  });
+
   it('offers a category filter only once an entry has a category, combined with the search', async () => {
     const { library, view } = await freshModules();
     library.addLibraryEntry({ name: 'Quadratic formula', body: 'x', category: 'Algebra' });
@@ -268,6 +289,54 @@ describe('library view', () => {
     expect(panel.querySelectorAll('.library-row')).toHaveLength(1);
   });
 
+  it('heads rows by category while every category shows, uncategorised last', async () => {
+    const { library, view } = await freshModules();
+    library.addLibraryEntry({ name: 'Mean', body: 'z', category: 'Statistics' });
+    library.addLibraryEntry({ name: 'Loose', body: 'w' });
+    library.addLibraryEntry({ name: 'Quadratic formula', body: 'x', category: 'Algebra' });
+    const { editor } = stubEditor();
+    const panel = view.buildLibraryPanel(editor).element;
+    document.body.appendChild(panel);
+
+    const list = panel.querySelector('.library-panel__list')!;
+    const sequence = () =>
+      [...list.children].map((child) =>
+        child.matches('.library-panel__group')
+          ? `# ${child.textContent}`
+          : child.querySelector('.library-row__name')!.textContent,
+      );
+    expect(sequence()).toEqual(['# Algebra', 'Quadratic formula', '# Statistics', 'Mean', '# No category', 'Loose']);
+
+    // One category chosen: its rows alone, with no heading over them.
+    const select = panel.querySelector<HTMLSelectElement>('#library-category')!;
+    select.value = 'statistics';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(sequence()).toEqual(['Mean']);
+  });
+
+  it('opens empty with what fills it, Save as the one filled button, and two other ways in', async () => {
+    const { view } = await freshModules();
+    const { editor } = stubEditor();
+    const save = document.createElement('button');
+    save.className = 'btn btn--secondary';
+    const panel = view.buildLibraryPanel(editor, { leading: save });
+    document.body.appendChild(panel.status);
+    document.body.appendChild(panel.element);
+    expect(panel.status.textContent).toBe('No formulae yet');
+    expect(panel.element.querySelector<HTMLElement>('.library-panel__intro')!.hidden).toBe(false);
+    expect(save.classList.contains('btn--primary')).toBe(true);
+    const ways = [...panel.element.querySelectorAll<HTMLButtonElement>('.library-panel__empty-view button')];
+    expect(ways.map((b) => b.textContent)).toEqual(['Add starter formulae', 'Import formulae…']);
+    expect(ways.every((b) => b.classList.contains('btn--secondary'))).toBe(true);
+
+    ways[0]!.click();
+    // Once the list has entries, Save takes the outline: the main copy
+    // button stays the one filled button above the tabs.
+    expect(save.classList.contains('btn--secondary')).toBe(true);
+    expect(save.classList.contains('btn--primary')).toBe(false);
+    expect(panel.element.querySelector<HTMLElement>('.library-panel__intro')!.hidden).toBe(true);
+  });
+
   it('keeps the category filter hidden while no entry has a category', async () => {
     const { library, view } = await freshModules();
     library.addLibraryEntry({ name: 'Quadratic formula', body: 'x' });
@@ -292,7 +361,51 @@ describe('library view', () => {
     const rows = panel.querySelectorAll('.library-row');
     expect(rows).toHaveLength(1);
     expect(rows[0]!.querySelector('.library-row__insert')!.getAttribute('aria-label')).toBe(
-      'Std dev',
+      'Insert formula, Std dev',
+    );
+  });
+
+  it('exports the library as a Markdown document beside the JSON backup', async () => {
+    const { library, view } = await freshModules();
+    const { editor } = stubEditor();
+    const panel = view.buildLibraryPanel(editor).element;
+    document.body.appendChild(panel);
+    const exportButton = (): HTMLButtonElement =>
+      [...panel.querySelectorAll<HTMLButtonElement>('.library-panel__tools-actions button')].find(
+        (button) => button.textContent === 'Export as Markdown',
+      )!;
+    // Nothing to export while the library is empty.
+    expect(exportButton().hidden).toBe(true);
+
+    library.addLibraryEntry({ name: 'Pythagoras', body: 'a^2+b^2=c^2', category: 'Geometry' });
+    await flush();
+    const button = exportButton();
+    expect(button.hidden).toBe(false);
+    // Next to the JSON export, which stays the backup format.
+    expect(button.previousElementSibling?.textContent).toBe('Export as JSON');
+
+    const blobs: Blob[] = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (blob: Blob) => {
+        blobs.push(blob);
+        return 'blob:radicand';
+      },
+      revokeObjectURL: () => {},
+    });
+    const downloads: string[] = [];
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloads.push(this.download);
+      });
+    button.click();
+    click.mockRestore();
+
+    expect(downloads).toEqual(['radicand-formulae.md']);
+    expect(blobs[0]!.type).toBe('text/markdown');
+    expect(await blobs[0]!.text()).toBe(
+      '# Formulae\n\n## Geometry\n\n### Pythagoras\n\n$$\na^2+b^2=c^2\n$$\n',
     );
   });
 

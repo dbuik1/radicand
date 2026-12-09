@@ -7,21 +7,31 @@
  * or errors – so the editor is fully usable before SRE finishes.
  *
  * The string produced here is the **single source of truth** for spoken
- * output, driving the Read aloud button.
+ * output, driving the Read aloud button. Once SRE is ready it is also handed
+ * to MathLive ({@link shareSpeechRules}), so the field's own announcements
+ * and spoken formula names use the same speech style.
  *
- * Performance: SRE is heavy, so it is loaded via a dynamic `import()` and only
- * the first time speech is actually requested. SRE's English locale maps are
- * bundled locally and loaded from the extension origin – no network.
+ * Performance: SRE is heavy, so it is loaded via a dynamic `import()`: when
+ * speech is first requested or about to be, or once the user pauses (never
+ * while keys are arriving). SRE's English locale maps are bundled locally and
+ * loaded from the extension origin – no network.
  *
  * Integration notes:
  * - The SRE surface used here is `setupEngine({ locale, domain, style,
- *   markup, json })`, `engineReady()` and `toSpeech(mathml)`.
- * - We drive SRE directly rather than via MathLive's optional global-`SRE`
- *   hook, which keeps the integration robust and decoupled.
+ *   markup, json })`, `engineSetup()`, `engineReady()` and `toSpeech(mathml)`.
+ * - SRE is one engine shared by everything on the page. MathLive calls
+ *   `setupEngine(textToSpeechRulesOptions)` before each utterance, without
+ *   waiting, so those options must always equal the ones set here; and the
+ *   engine's own state, not only a cache, decides whether it needs setting
+ *   up again.
+ * - The same engine makes Nemeth braille ({@link brailleText}). It is in
+ *   braille mode only inside one synchronous run, and every speech setup
+ *   names its modality, so speech never comes out as braille.
  */
 import type { Settings } from '../types';
 import { assetUrl } from './runtime';
 import { getSettings, onSettingsChange } from './settings';
+import { browserLanguage, chooseVoice, currentVoices, voicesReady } from './voices';
 
 /** The SRE surface we use, from the ambient declaration in src/types. */
 type SreModule = typeof import('speech-rule-engine');
@@ -47,6 +57,9 @@ export function speechEngineOptions(settings: Settings): Record<string, string> 
 
   return {
     locale: 'en',
+    // Named outright: a setup that leaves it out keeps whatever modality the
+    // engine had, so speech after braille would come out as braille rules.
+    modality: 'speech',
     domain,
     style,
     markup: 'none', // plain text, ready for text-to-speech
@@ -96,6 +109,48 @@ const SRE_MATHMAPS_PATH = 'sre/mathmaps';
 let srePromise: Promise<SreModule | null> | null = null;
 let configuredKey = '';
 
+/**
+ * The part of `MathfieldElement` that chooses how the field turns maths into
+ * words: its built-in rules (`'mathlive'`) or SRE (`'sre'`).
+ */
+export interface SpeechRulesHost {
+  textToSpeechRules: string;
+  textToSpeechRulesOptions: Record<string, unknown>;
+  /** Any value but `''` makes MathLive add SSML markup to the options. */
+  textToSpeechMarkup: string;
+  /** Plays what the field's own speak commands say (Alt+Ctrl+Arrow keys). */
+  speakHook: (text: string) => void;
+}
+
+let rulesHost: SpeechRulesHost | null = null;
+const styleListeners = new Set<() => void>();
+
+/**
+ * Let MathLive speak through SRE with the user's speech style once SRE is
+ * ready. Until then, and if SRE never loads, MathLive keeps its own rules.
+ */
+export function shareSpeechRules(host: SpeechRulesHost): void {
+  rulesHost = host;
+  // MathLive's own hook lets the browser pick any voice, a remote one
+  // included; the field's speak commands go through the local voice too.
+  host.speakHook = (text) => void speakText(sanitiseSpeech(text));
+}
+
+/**
+ * Subscribe to changes in how maths becomes words: SRE taking over from
+ * MathLive's rules, or a new speech style. Returns an unsubscribe function.
+ */
+export function onSpeechStyleChange(listener: () => void): () => void {
+  styleListeners.add(listener);
+  return () => styleListeners.delete(listener);
+}
+
+/** Whether SRE is set up with exactly these options right now. */
+function engineMatches(sre: SreModule, options: Record<string, string>): boolean {
+  const actual = sre.engineSetup();
+  return ['locale', 'modality', 'domain', 'style', 'markup'].every((key) => actual[key] === options[key]);
+}
+
 /** Lazily import SRE once. Resolves to `null` if the import fails. */
 function loadSre(): Promise<SreModule | null> {
   if (!srePromise) {
@@ -123,10 +178,26 @@ function loadSre(): Promise<SreModule | null> {
 async function ensureEngine(sre: SreModule, settings: Settings): Promise<void> {
   const options = speechEngineOptions(settings);
   const key = JSON.stringify(options);
-  if (key === configuredKey) return;
-  await sre.setupEngine(options);
-  await sre.engineReady();
-  configuredKey = key;
+  // Set before the engine changes: an utterance from the field in between
+  // then sets up the new style too, never the old one over it.
+  if (rulesHost) {
+    rulesHost.textToSpeechRulesOptions = { ...options };
+    rulesHost.textToSpeechMarkup = '';
+  }
+  let changed = false;
+  if (key !== configuredKey || !engineMatches(sre, options)) {
+    await sre.setupEngine(options);
+    await sre.engineReady();
+    changed = key !== configuredKey;
+    configuredKey = key;
+  }
+  if (rulesHost && rulesHost.textToSpeechRules !== 'sre') {
+    // MathLive looks for the engine as a global named SRE.
+    (globalThis as { SRE?: SreModule }).SRE = sre;
+    rulesHost.textToSpeechRules = 'sre';
+    changed = true;
+  }
+  if (changed && rulesHost) for (const listener of styleListeners) listener();
 }
 
 // Speech follows the settings wherever they change – in this window or,
@@ -144,12 +215,12 @@ onSettingsChange((settings) => {
 });
 
 /**
- * Generate a spoken-text string for the given MathML.
+ * The spoken text for the given MathML, in the user's speech style.
  *
  * Tries SRE first; on any failure (not loaded, engine error) calls `fallback`
  * – MathLive's built-in spoken text – so callers always get a usable string.
  */
-async function generateSpeech(
+export async function spokenText(
   mathml: string,
   fallback: () => string,
 ): Promise<string> {
@@ -166,6 +237,57 @@ async function generateSpeech(
   return sanitiseSpeech(fallback());
 }
 
+/** Resolves once SRE has the Nemeth locale maps. */
+let nemethLoaded: Promise<unknown> | null = null;
+
+/** Every character of Nemeth output is a braille cell or a space. */
+const BRAILLE_ONLY = /^[\u2800-\u28FF\s]+$/;
+
+/**
+ * The Nemeth braille for the given MathML, as Unicode braille cells.
+ *
+ * The engine is the one that speaks, so it is in braille mode only inside
+ * one synchronous run: switch, translate, switch back. Nothing else on the
+ * page can run in between, so neither Read aloud nor the field's own
+ * announcements can catch it in braille. The Nemeth maps load first, while
+ * the engine stays set up for speech. Rejects when SRE is unavailable or the
+ * result is not braille.
+ */
+export async function brailleText(mathml: string): Promise<string> {
+  const sre = await loadSre();
+  if (!sre) throw new Error('Speech Rule Engine is unavailable');
+  await ensureEngine(sre, getSettings());
+  const braille = {
+    ...speechEngineOptions(getSettings()),
+    locale: 'nemeth',
+    modality: 'braille',
+    domain: 'default',
+    style: 'default',
+  };
+  if (!nemethLoaded) {
+    // Naming the locale starts its fetch; setting speech straight back
+    // leaves the engine speaking while the maps arrive.
+    void sre.setupEngine(braille);
+    void sre.setupEngine(speechEngineOptions(getSettings()));
+    nemethLoaded = sre.engineReady().catch((error: unknown) => {
+      nemethLoaded = null;
+      throw error;
+    });
+  }
+  await nemethLoaded;
+  // Read after the wait: the speech style may have changed meanwhile.
+  const speech = speechEngineOptions(getSettings());
+  let cells: string;
+  try {
+    void sre.setupEngine(braille);
+    cells = sre.toSpeech(mathml).trim();
+  } finally {
+    void sre.setupEngine(speech);
+  }
+  if (!BRAILLE_ONLY.test(cells)) throw new Error('Speech Rule Engine returned no braille');
+  return cells;
+}
+
 /**
  * Whether an utterance started here is currently playing, and its change
  * subscribers – drives the single Read aloud / Stop reading toggle in the panel.
@@ -179,10 +301,12 @@ const speakingListeners = new Set<(speaking: boolean) => void>();
 
 /**
  * What the engine reported for the current utterance: audio began
- * (`start`), played to the end (`end`), or could not play (`error`). A
- * user's own Stop is not reported here – the caller already knows.
+ * (`start`), played to the end (`end`), or could not play (`error`); or
+ * that nothing was sent because this computer has no local voice
+ * (`no-voice`). A user's own Stop is not reported here – the caller
+ * already knows.
  */
-export type SpeechEvent = 'start' | 'end' | 'error';
+export type SpeechEvent = 'start' | 'end' | 'error' | 'no-voice';
 const eventListeners = new Set<(event: SpeechEvent) => void>();
 
 function setSpeaking(next: boolean): void {
@@ -220,22 +344,36 @@ export async function speakAloud(
   mathml: string,
   fallback: () => string,
 ): Promise<string> {
-  const text = await generateSpeech(mathml, fallback);
-  if (!text) return text;
-  if (typeof speechSynthesis === 'undefined') {
+  const text = await spokenText(mathml, fallback);
+  if (text) await speakText(text);
+  return text;
+}
+
+/**
+ * Play spoken text through a voice that runs on this computer, at the
+ * user's rate. Remote voices send the text over the network, so when no
+ * local voice exists nothing is sent and `no-voice` is reported instead.
+ */
+async function speakText(text: string): Promise<void> {
+  if (typeof speechSynthesis === 'undefined' || !speechSynthesis) {
     // No engine at all: the caller asked for audio and none can play.
     emitSpeechEvent('error');
-    return text;
+    return;
+  }
+  const settings = getSettings();
+  const voice = chooseVoice(await voicesReady(), settings.speechVoice, browserLanguage());
+  if (!voice) {
+    emitSpeechEvent('no-voice');
+    return;
   }
 
   speechSynthesis.cancel();
   // The TTS-only rewrite goes to the utterance, never to the returned text.
   const utterance = new SpeechSynthesisUtterance(ttsPronunciation(text));
-  utterance.lang = 'en-GB';
-  // Pin an English voice when one is available. Without this the platform may
-  // fall back to a non-English default that mis-says lone letters (e.g. "a").
-  const voice = preferredEnglishVoice();
-  if (voice) utterance.voice = voice;
+  // Always pinned: with no voice set the browser may choose a remote one.
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  utterance.rate = settings.speechRate;
   // Track playback for the Read aloud toggle. `end` fires on natural completion
   // AND after cancel(); `error` covers engines that reject instead. Only the
   // current utterance may flip the state back off or report its lifecycle:
@@ -260,22 +398,6 @@ export async function speakAloud(
   });
   setSpeaking(true);
   speechSynthesis.speak(utterance);
-  return text;
-}
-
-/**
- * Pick a locally-installed English voice, preferring en-GB then any English.
- * Returns null if the voice list has not populated yet (it loads
- * asynchronously), in which case the utterance's `lang` still steers selection.
- */
-function preferredEnglishVoice(): SpeechSynthesisVoice | null {
-  if (typeof speechSynthesis === 'undefined') return null;
-  const voices = speechSynthesis.getVoices();
-  return (
-    voices.find((v) => v.lang === 'en-GB') ??
-    voices.find((v) => v.lang?.toLowerCase().startsWith('en')) ??
-    null
-  );
 }
 
 /** Stop any in-progress spoken output. */
@@ -288,10 +410,12 @@ export function stopSpeaking(): void {
 }
 
 /**
- * Warm up SRE in the background after first paint, so the first real speech
- * request is fast. Failure is non-fatal – the fallback covers it.
+ * Load and configure SRE now, so the next Read aloud does not wait on it.
+ * Idempotent. Failure is non-fatal – the fallback covers it.
  */
 export function warmUpSpeech(): void {
+  // Asking for the voice list starts the browser loading it.
+  currentVoices();
   void loadSre().then((sre) => {
     if (sre) void ensureEngine(sre, getSettings()).catch(() => undefined);
   });

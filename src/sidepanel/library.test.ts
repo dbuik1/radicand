@@ -328,7 +328,7 @@ describe('expression library store', () => {
     expect(library.getLibraryEntries().map((entry) => entry.name)).toEqual(['New']);
   });
 
-  it('adds and cleanly removes the starter pack without touching edited entries', async () => {
+  it('adds and cleanly removes the starter formulae without touching edited entries', async () => {
     const { library } = await freshLibrary();
     const { STARTER_PACK } = await import('./library-starter');
     library.addLibraryEntry({ name: 'My own', body: 'z' });

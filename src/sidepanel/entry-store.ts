@@ -63,6 +63,15 @@ export interface EntryExport<E> extends StoredRecord<E> {
   extension: string;
 }
 
+/**
+ * Text folded for matching: lower case, with typographic quotes as their
+ * keyboard forms, so a typed "gauss's" finds “Gauss’s law” and an entry
+ * written with either apostrophe counts as the same entry.
+ */
+export function foldForMatch(text: string): string {
+  return text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+}
+
 /** Helpers a store's `normalise` can lean on for the common fields. */
 export const coerce = {
   optionalText(value: unknown): string | undefined {
@@ -146,8 +155,9 @@ export interface EntryStore<E extends StoredEntry> {
   exportJson(): string;
   /** Parse an exported (or hand-written) file; null when it is not one. */
   parseFile(text: string): E[] | null;
-  /** Merge (or replace with) previously parsed entries. */
   /**
+   * Merge (or replace with) entries `parseFile` returned.
+   *
    * `unavailable` names content a renamed copy must also avoid, beyond the
    * entries already in the store: another store's triggers, for example.
    * With `withoutTrigger`, an entry whose trigger is taken – by the store,
@@ -161,6 +171,8 @@ export interface EntryStore<E extends StoredEntry> {
   ): ImportResult;
   /** Add starter entries (skipping content duplicates), flagged seeded. */
   addSeeded(pack: readonly object[]): number;
+  /** How many of a starter set's entries are not in the list yet, by content. */
+  countMissing(pack: readonly object[]): number;
   /** Remove still-seeded (never edited) entries; the user's own survive. */
   removeSeeded(): number;
   /** Whether any unedited starter entries remain. */
@@ -295,6 +307,23 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
         persistNow();
       }
     });
+  }
+
+  /** A starter set's entries whose content is not in the list yet, flagged seeded. */
+  function unseen(pack: readonly object[]): E[] {
+    const contents = new Set(entries.map(contentKey));
+    const now = Date.now();
+    const fresh: E[] = [];
+    for (const fields of pack) {
+      const entry = normalise(
+        { ...fields, id: makeId(), created: now, modified: now, uses: 0, seeded: true },
+        makeId,
+      );
+      if (entry === null || contents.has(contentKey(entry))) continue;
+      contents.add(contentKey(entry));
+      fresh.push(entry);
+    }
+    return fresh;
   }
 
   function commit(next: E[], kind: EntryChangeKind = 'content'): void {
@@ -508,23 +537,12 @@ export function createEntryStore<E extends StoredEntry>(config: EntryStoreConfig
 
     addSeeded(pack) {
       assertWritable();
-      const contents = new Set(entries.map(contentKey));
-      let added = 0;
-      const now = Date.now();
-      const next = [...entries];
-      for (const fields of pack) {
-        const entry = normalise(
-          { ...fields, id: makeId(), created: now, modified: now, uses: 0, seeded: true },
-          makeId,
-        );
-        if (entry === null || contents.has(contentKey(entry))) continue;
-        contents.add(contentKey(entry));
-        next.push(entry);
-        added++;
-      }
-      if (added > 0) commit(next);
-      return added;
+      const fresh = unseen(pack);
+      if (fresh.length > 0) commit([...entries, ...fresh]);
+      return fresh.length;
     },
+
+    countMissing: (pack) => unseen(pack).length,
 
     removeSeeded() {
       assertWritable();

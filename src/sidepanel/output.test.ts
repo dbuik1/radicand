@@ -13,6 +13,7 @@ function fakeEditor(values: Partial<Record<string, string>>): EditorController {
     getSpokenText: () => values.spoken ?? '',
     setLatex: () => {},
     insert: () => {},
+    insertEntry: () => false,
     isEmpty: () => false,
     focus: () => {},
     onChange: () => () => {},
@@ -54,6 +55,34 @@ describe('buildPayload with tidy brackets', () => {
   it('copies the LaTeX as written when the setting is off', async () => {
     await updateSettings({ tidyBrackets: false });
     expect(buildPayload(fenced, 'latex').plain).toBe('\\left(x\\right)');
+  });
+});
+
+describe('buildPayload with LaTeX delimiters', () => {
+  const editor = fakeEditor({ latex: '\\left(x\\right)', mathml: '<math><mi>x</mi></math>' });
+
+  afterEach(async () => {
+    await updateSettings({ latexWrap: DEFAULT_SETTINGS.latexWrap });
+  });
+
+  it('copies bare LaTeX by default', () => {
+    expect(DEFAULT_SETTINGS.latexWrap).toBe('none');
+    expect(buildPayload(editor, 'latex').plain).toBe('(x)');
+  });
+
+  it.each([
+    ['dollar', '$(x)$'],
+    ['paren', '\\((x)\\)'],
+    ['bracket', '\\[(x)\\]'],
+    ['double-dollar', '$$(x)$$'],
+  ] as const)('wraps tidied LaTeX for %s', async (latexWrap, expected) => {
+    await updateSettings({ latexWrap });
+    expect(buildPayload(editor, 'latex').plain).toBe(expected);
+  });
+
+  it('leaves MathML unwrapped', async () => {
+    await updateSettings({ latexWrap: 'double-dollar' });
+    expect(buildPayload(editor, 'mathml').plain).toBe('<math><mi>x</mi></math>');
   });
 });
 

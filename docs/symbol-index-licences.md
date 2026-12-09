@@ -66,7 +66,7 @@ template list, seeded by consulting the publicly documented KaTeX
 supported-functions catalogue (MIT) for coverage, with descriptions written
 for this project.
 
-## Expression-library starter pack
+## Library starter formulae
 
 The optional starter formulae (`src/sidepanel/library-starter.ts` – the
 quadratic formula, standard deviation, Maxwell's equations and so on) were

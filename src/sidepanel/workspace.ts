@@ -28,6 +28,7 @@ import { createSettingsView } from './settings-view';
 import { buildShortcutHints } from './shortcuts-view';
 import { buildCustomShortcutsPanel } from './custom-shortcuts-view';
 import { bindPart, bindToSettings } from './part-visibility';
+import { clearResult } from './a11y';
 
 export type WorkspaceMode =
   | 'symbols'
@@ -82,10 +83,15 @@ type TabMode = 'symbols' | 'drawing' | 'library' | 'customShortcuts';
 const isTabMode = (mode: WorkspaceMode): mode is TabMode =>
   TABS.some((tab) => tab.mode === mode);
 
-/** The label on the button that closes a view opened over a tab. */
+/**
+ * The name of the button that closes a view opened over a tab. On screen
+ * it reads "Close", beside the view's heading, which names what closes:
+ * "Close keyboard shortcuts" in full would not fit one line with its
+ * heading in a 400px panel.
+ */
 const CLOSE_LABELS: Partial<Record<OpenableMode, string>> = {
   settings: 'Close settings',
-  shortcuts: 'Close shortcut list',
+  shortcuts: 'Close keyboard shortcuts',
 };
 
 /** A built mode: its content plus the hooks the shell drives. */
@@ -122,7 +128,9 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
   const root = document.createElement('section');
   root.id = 'workspace';
   root.className = 'workspace';
-  root.setAttribute('aria-label', 'Tools');
+  // The guide and Settings call this area the tabs. The tab list inside is
+  // left unnamed so a screen reader does not say the same name twice.
+  root.setAttribute('aria-label', 'Tabs');
   root.tabIndex = -1;
 
   let current: WorkspaceMode = 'symbols';
@@ -136,7 +144,6 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
   const tablist = document.createElement('div');
   tablist.className = 'tabs';
   tablist.setAttribute('role', 'tablist');
-  tablist.setAttribute('aria-label', 'Tools');
   const tabButtons = new Map<TabMode, HTMLButtonElement>();
   for (const { mode, label } of TABS) {
     const button = document.createElement('button');
@@ -173,7 +180,9 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
   symbols.dataset.mode = 'symbols';
   symbols.setAttribute('role', 'tabpanel');
   symbols.setAttribute('aria-labelledby', 'tab-symbols');
-  symbols.appendChild(createPalette(editor).root);
+  // Draw is offered when a symbol search finds nothing; `open` is defined
+  // below and only called once the panel is built.
+  symbols.appendChild(createPalette(editor, { onDraw: () => open('drawing') }).root);
   root.appendChild(symbols);
 
   // ---------------------------------------------------------- mode shell
@@ -212,7 +221,8 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
       closeBtn.className = 'btn btn--secondary btn--slim mode__close';
-      closeBtn.textContent = closeLabel;
+      closeBtn.textContent = 'Close';
+      closeBtn.setAttribute('aria-label', closeLabel);
       closeBtn.addEventListener('click', () => close('opener'));
       section.appendChild(closeBtn);
     }
@@ -227,7 +237,6 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
       });
       return {
         body: draw.region,
-        status: draw.status,
         focus: () => draw.region.querySelector<HTMLElement>('.draw-find__surface')?.focus(),
         onOpen: draw.open,
         onClose: draw.close,
@@ -257,7 +266,7 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
       // and this is where someone looking for shortcuts arrives.
       const keys = document.createElement('button');
       keys.type = 'button';
-      keys.className = 'btn btn--secondary shortcut-list__open';
+      keys.className = 'btn btn--secondary btn--slim shortcut-list__open';
       keys.textContent = 'Keyboard shortcuts';
       keys.addEventListener('click', () => open('shortcuts', keys));
       body.append(panel.element, keys);
@@ -282,8 +291,11 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
       const body = createSettingsView();
       return {
         body,
-        // The first control in the form, whatever the first group is.
-        focus: () => body.querySelector<HTMLElement>('input, select, button')?.focus(),
+        // The section, so its heading is announced and no control is one
+        // keypress from a change; Tab reaches the first group from there.
+        focus: () => {
+          built.get('settings')?.section.focus();
+        },
       };
     },
     shortcuts: () => {
@@ -339,6 +351,9 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
     // a view exists even when the view was opened first.
     if (tab !== 'symbols') ensure(tab);
     const entry = ensure(mode);
+    // A result belongs to the view it came from; one opened after it starts
+    // clean. Closing a view keeps it, since a save reports as its form closes.
+    if (previous !== mode) clearResult();
     show(mode);
     if (previous !== mode) entry.view.onOpen?.();
     // A mode always opens at its top: the scroller is the panel body, which
@@ -349,7 +364,10 @@ export function createWorkspace(editor: EditorController, { onSearch }: Workspac
   };
 
   const showSymbols = (): void => {
-    if (current !== 'symbols') built.get(current as OpenableMode)?.view.onClose?.();
+    if (current !== 'symbols') {
+      built.get(current as OpenableMode)?.view.onClose?.();
+      clearResult();
+    }
     opener = null;
     tab = 'symbols';
     show('symbols');

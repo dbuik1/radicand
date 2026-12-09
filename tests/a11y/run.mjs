@@ -51,6 +51,22 @@ async function openMode(page, mode) {
     mode,
   );
   if (!shown) throw new Error(`"${mode}" did not open`);
+  // Settings is built on first open with most groups closed; open them all
+  // so every check covers every control. Opening a group saves the settings,
+  // which repaints the stored theme over the one under test, so that is put
+  // back and its colour transitions are let finish.
+  if (mode === 'settings') {
+    const theme = await page.evaluate(() => {
+      document.querySelectorAll('.mode--settings details').forEach((d) => { d.open = true; });
+      return document.documentElement.dataset.theme ?? null;
+    });
+    await page.waitForTimeout(50);
+    await page.evaluate((theme) => {
+      if (theme === null) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = theme;
+    }, theme);
+    await page.waitForTimeout(300);
+  }
 }
 
 /** Click the visible button with exactly this text in the open mode. */
@@ -64,6 +80,12 @@ async function clickButton(page, text) {
   }, text);
   if (!clicked) throw new Error(`no visible "${text}" button in the open mode`);
   await page.waitForTimeout(50);
+}
+
+/** In the Shortcuts tab with no shortcuts, open "What the common set adds". */
+async function openCommonSet(page) {
+  await page.click('.mode--customShortcuts .shortcuts-common > summary');
+  await page.waitForSelector('.mode--customShortcuts .shortcuts-common__item', { timeout: 5000 });
 }
 
 /** In the Shortcuts tab with no shortcuts, add the common set. */
@@ -137,6 +159,14 @@ try {
     const page = await openPanel(browser, server.url, theme);
     const axePath = path.resolve(ROOT, 'node_modules/axe-core/axe.min.js');
     await page.addScriptTag({ path: axePath });
+    // axe-core's role table still gives `math` presentational children, so
+    // it reports the equation field (role math, the panel's only one) as
+    // nesting MathLive's focusable textbox. WAI-ARIA 1.2 says children of
+    // `math` are not presentational (w3c/aria#425), and check G fails if
+    // Chrome stops exposing the textbox inside the field.
+    await page.evaluate(() =>
+      axe.configure({ standards: { ariaRoles: { math: { childrenPresentational: false } } } }),
+    );
 
     // Each scan is labelled with the mode on screen, and the label is part of
     // every finding id: the same rule on the same selector in a different
@@ -175,7 +205,7 @@ try {
 
     // Then the Library tab, Settings and the keyboard shortcut list.
     for (const [mode, scanLabel] of [
-      ['library', 'my-library'],
+      ['library', 'library'],
       ['settings', 'settings'],
       ['shortcuts', 'keyboard-shortcuts'],
     ]) {
@@ -184,8 +214,9 @@ try {
     }
 
     // The Shortcuts tab in each of its states: empty (with the common set
-    // shown), the list once the set is added, and the add form.
+    // opened), the list once the set is added, and the add form.
     await openMode(page, 'customShortcuts');
+    await openCommonSet(page);
     scans.push(await scan('custom-shortcuts-empty'));
     await addCommonShortcuts(page);
     scans.push(await scan('custom-shortcuts-list'));
@@ -245,7 +276,7 @@ try {
       findings.push({
         id: `axe-incomplete:${theme}:${item.id}:${target}`,
         severity: 'warning',
-        detail: `${item.id} needs manual review (${target}): ${item.help}`,
+        detail: `${item.id} needs manual review (${target}): ${item.nodes[0]?.any[0]?.message ?? item.help}`,
       });
     }
     await page.close();
@@ -449,7 +480,7 @@ try {
     findings.push({
       id: 'keyboard:missing-symbol-search',
       severity: 'violation',
-      detail: 'Symbol search box not found in tab order',
+      detail: 'Find a symbol box not found in tab order',
     });
   }
 
@@ -545,8 +576,12 @@ try {
   // counts as visible only where the focused outline or box-shadow differs
   // from that element's own resting one – a decorative shadow that is there
   // all along is not a focus indicator.
-  for (const theme of themes) {
-    const focusPage = await openPanel(browser, server.url, theme);
+  // Forced colours (Windows High Contrast) drops every box-shadow, so the
+  // walk runs once more with it on; the emulation must start after the page
+  // has loaded, or the page renders unforced.
+  for (const theme of [...themes, 'forced-colors']) {
+    const focusPage = await openPanel(browser, server.url, theme === 'forced-colors' ? 'light' : theme);
+    if (theme === 'forced-colors') await focusPage.emulateMedia({ forcedColors: 'active' });
     const resting = await focusPage.evaluate((selectors) => {
       document.activeElement?.blur?.();
       const styles = {};
@@ -632,11 +667,89 @@ try {
     await focusPage.close();
   }
 
+  // The equation field in forced colours: its frame is drawn at rest, focus
+  // adds a Highlight ring on it, and the radical sign stays visible in both
+  // states – a fill in a non-system colour is forced to Canvas and vanishes.
+  const forcedPage = await openPanel(browser, server.url, 'light');
+  await forcedPage.emulateMedia({ forcedColors: 'active' });
+  const readField = () =>
+    forcedPage.evaluate(() => {
+      const probe = document.createElement('span');
+      document.body.append(probe);
+      const system = (keyword) => {
+        probe.style.color = keyword;
+        return getComputedStyle(probe).color;
+      };
+      const canvas = system('Canvas');
+      const highlight = system('Highlight');
+      probe.remove();
+      const radical = document.querySelector('.radical');
+      const style = getComputedStyle(radical);
+      const outlined = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+      const bordered = ['Top', 'Right', 'Bottom', 'Left'].every(
+        (side) => style[`border${side}Style`] !== 'none' && parseFloat(style[`border${side}Width`]) > 0,
+      );
+      return {
+        canvas,
+        highlight,
+        focused: radical.matches(':focus-within'),
+        frame: outlined
+          ? `outline ${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`
+          : bordered
+            ? `border ${style.borderTopStyle} ${style.borderTopWidth} ${style.borderTopColor}`
+            : 'none',
+        ringColour: outlined ? style.outlineColor : style.borderTopColor,
+        stroke: getComputedStyle(radical.querySelector('.radical__sign path')).stroke,
+        bar: getComputedStyle(radical, '::after').borderTopColor,
+      };
+    });
+  await forcedPage.evaluate(() => document.activeElement?.blur?.());
+  const forcedRest = await readField();
+  for (let i = 0; i < 20; i++) {
+    await forcedPage.keyboard.press('Tab');
+    if (await forcedPage.evaluate(() => document.activeElement?.id === 'equation-editor')) break;
+  }
+  const forcedFocus = await readField();
+  const unseen = (colour, canvas) => colour === canvas || colour === 'rgba(0, 0, 0, 0)';
+  const forcedProblems = [
+    forcedRest.frame === 'none' && 'the field has no frame at rest',
+    unseen(forcedRest.stroke, forcedRest.canvas) && `the radical stroke is ${forcedRest.stroke} at rest, the Canvas colour`,
+    !forcedFocus.focused && 'Tab never reached the field',
+    forcedFocus.frame === 'none' && 'the focused field has no frame',
+    forcedFocus.frame === forcedRest.frame && `focus leaves the frame unchanged (${forcedRest.frame})`,
+    forcedFocus.ringColour !== forcedFocus.highlight &&
+      `the focus ring is ${forcedFocus.ringColour}, not Highlight (${forcedFocus.highlight})`,
+    forcedFocus.stroke !== forcedFocus.highlight &&
+      `the focused radical stroke is ${forcedFocus.stroke}, not Highlight (${forcedFocus.highlight})`,
+    forcedFocus.bar !== forcedFocus.highlight &&
+      `the focused radical bar is ${forcedFocus.bar}, not Highlight (${forcedFocus.highlight})`,
+  ].filter(Boolean);
+  if (forcedProblems.length > 0) {
+    findings.push({
+      id: 'focus-visible:forced-colors:equation-field',
+      severity: 'violation',
+      detail: `In forced colours ${forcedProblems.join('; ')}`,
+    });
+  } else {
+    console.log(`  Forced colours: the field is framed (${forcedRest.frame}) and focus draws ${forcedFocus.frame}`);
+  }
+  await forcedPage.close();
+
   // =========================================================================
   // Check D: target size, WCAG 2.5.8 (light theme)
   // =========================================================================
-  console.log('\n[D] Target size (WCAG 2.5.8)...');
+  console.log('\n[D] Target size (WCAG 2.5.8 and the panel\'s own tiers)...');
   const targetPage = await openPanel(browser, server.url, 'light');
+
+  // The tiers PRODUCT.md and the stylesheet header state: main buttons,
+  // symbol keys and text fields 44px; tabs, slim buttons, summaries and
+  // compact selects 36px; every other target at least 24px (SC 2.5.8). A
+  // target takes the floor of the first tier its selector matches.
+  const TARGET_TIERS = [
+    [44, '.btn:not(.btn--slim), .palette__btn, .field__control, .library-panel__filter, .library-panel__sort'],
+    [36, '.btn--slim, .palette__tab, .tabs__tab, summary, .format-select__control, .matrix-picker__field input'],
+    [24, '*'],
+  ];
 
   // Measure only elements that are actually rendered (checkVisibility handles
   // display:none ancestors, e.g. hidden tab panels, which children's own
@@ -644,7 +757,7 @@ try {
   // states, we activate each palette tab (and the matrix picker popover) and
   // measure while visible.
   const measureVisibleTargets = () =>
-    targetPage.evaluate(() => {
+    targetPage.evaluate((tiers) => {
       const interactive = Array.from(
         document.querySelectorAll('button, select, input, a, [role="tab"], summary'),
       );
@@ -656,29 +769,31 @@ try {
         if (el.classList.contains('skip-link') && document.activeElement !== el) continue;
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 && rect.height === 0) continue; // not rendered
-        if (rect.width < 24 || rect.height < 24) {
+        const floor = tiers.find(([, selector]) => el.matches(selector))[0];
+        if (rect.width < floor || rect.height < floor) {
           const shortSelector = `${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).split(' ')[0] : ''}`;
           small.push({
             selector: shortSelector,
+            floor,
             width: Math.round(rect.width),
             height: Math.round(rect.height),
           });
         }
       }
       return small;
-    });
+    }, TARGET_TIERS);
 
   const smallById = new Map();
   const record = (targets) => {
     for (const target of targets) {
       const id = `target-size:${target.selector}`;
       if (!smallById.has(id)) {
-        smallById.set(id, `${target.selector}: ${target.width}x${target.height}px (min 24x24)`);
+        smallById.set(id, `${target.selector}: ${target.width}x${target.height}px (min ${target.floor}x${target.floor})`);
       }
     }
   };
 
-  // Initial (Recent tab) state, then every palette tab, then the matrix picker.
+  // Initial (Recent category) state, then every category, then the matrix picker.
   record(await measureVisibleTargets());
   const tabCount = await targetPage.evaluate(() => document.querySelectorAll('[role="tab"]').length);
   for (let i = 0; i < tabCount; i++) {
@@ -705,7 +820,7 @@ try {
   }
   await targetPage.evaluate(() => document.activeElement?.blur());
   // Open the Draw tab, draw a ∀ so the candidate rows (and the now-enabled
-  // Undo/Clear) are measured; Search instead is measured with them.
+  // Undo stroke and Clear drawing) are measured; Search instead is measured with them.
   await openMode(targetPage, 'drawing');
   await drawForAll(targetPage);
   await targetPage.waitForSelector('.draw-find__option', { timeout: 10000 });
@@ -729,9 +844,9 @@ try {
   }
 
   if (smallById.size > 0) {
-    console.log(`  Found ${smallById.size} distinct targets below 24x24px`);
+    console.log(`  Found ${smallById.size} distinct targets below their tier's floor`);
   } else {
-    console.log(`  All interactive targets meet 24x24px minimum`);
+    console.log('  Every target meets its tier: 44px, 36px or the 24px minimum');
   }
 
   // =========================================================================
@@ -793,7 +908,7 @@ try {
     ['Keyboard shortcuts', 'shortcuts'],
     ['Library', 'library'],
     // Empty first (the common set's grid), then the list, then the form.
-    ['Shortcuts', 'customShortcuts'],
+    ['Shortcuts', 'customShortcuts', openCommonSet],
     ['Shortcuts list', 'customShortcuts', addCommonShortcuts],
     ['Shortcuts form', 'customShortcuts', (page) => clickButton(page, 'Add shortcut')],
   ];
@@ -927,7 +1042,12 @@ try {
   ];
   for (const [pathName, activate] of copyPaths) {
     await liveRegionPage.evaluate(() => document.querySelector('math-field')?.setValue('x+1'));
-    await liveRegionPage.waitForTimeout(3200); // any earlier confirmation has idled
+    // Any earlier confirmation has idled, so the one seen below is new.
+    await liveRegionPage.waitForFunction(
+      () => document.querySelector('.actions-bar__status')?.textContent === '',
+      undefined,
+      { timeout: 15000 },
+    );
     await liveRegionPage.evaluate(() => document.querySelector('math-field')?.focus());
     await activate();
     let seen = [];
@@ -1012,7 +1132,7 @@ try {
     const form = style('.library-form');
     const preview = style('.library-form__preview');
     const row = style('.library-row__insert');
-    const list = style('.library-panel__list');
+    const list = style('.library-panel__list-host');
     const name = document.querySelector('.library-row__name');
     const previewLine = document.querySelector('.library-row__preview');
     return {
@@ -1095,14 +1215,16 @@ try {
   // A tab keeps focus when it is selected; Tab moves on into its panel.
   await liveRegionPage.focus('#tab-customShortcuts');
   await liveRegionPage.keyboard.press('Tab');
-  await expectShortcutFocus('open', 'Add shortcut');
+  await expectShortcutFocus('open', 'Add common shortcuts');
+  await liveRegionPage.keyboard.press('Tab');
+  await expectShortcutFocus('open-add', 'Add shortcut');
   await liveRegionPage.keyboard.press('Enter');
   await liveRegionPage.waitForTimeout(100);
   await expectShortcutFocus('add', 'Trigger');
   await liveRegionPage.keyboard.type('vareps');
   await liveRegionPage.keyboard.press('Tab');
   await liveRegionPage.keyboard.type('\\varepsilon');
-  await liveRegionPage.keyboard.press('Tab'); // Blank out selection
+  await liveRegionPage.keyboard.press('Tab'); // Insert empty slot
   await liveRegionPage.keyboard.press('Tab');
   await expectShortcutFocus('tab-to-name', 'Name (optional)');
   await liveRegionPage.keyboard.type('Epsilon');
@@ -1129,6 +1251,121 @@ try {
   if (shortcutFocusOk.length > 0) {
     console.log(`  The Shortcuts tab keeps keyboard focus through: ${shortcutFocusOk.join(', ')}`);
   }
+
+  // A failed Save is spoken once – by #sr-alert, not again by the field's
+  // error line – and typing in a fresh field speaks nothing.
+  const watchLiveRegions = () =>
+    liveRegionPage.evaluate(() => {
+      window.__spoken = [];
+      const regions = document.querySelectorAll(
+        '#sr-status, #sr-alert, [role="status"], [role="alert"], [aria-live]',
+      );
+      window.__liveObserver?.disconnect();
+      window.__liveObserver = new MutationObserver((records) => {
+        for (const record of records) {
+          const region = record.target.nodeType === Node.ELEMENT_NODE
+            ? record.target
+            : record.target.parentElement;
+          const owner = region.closest('#sr-status, #sr-alert, [role="status"], [role="alert"], [aria-live]');
+          const text = owner?.textContent.trim() ?? '';
+          if (text !== '') window.__spoken.push(`${owner.id || owner.className}: ${text}`);
+        }
+      });
+      regions.forEach((region) =>
+        window.__liveObserver.observe(region, { childList: true, characterData: true, subtree: true }),
+      );
+    });
+  const spoken = () => liveRegionPage.evaluate(() => [...new Set(window.__spoken)]);
+  await openMode(liveRegionPage, 'customShortcuts');
+  await clickButton(liveRegionPage, 'Add shortcut');
+  await liveRegionPage.waitForTimeout(100);
+  await watchLiveRegions();
+  await liveRegionPage.keyboard.press('Enter'); // save the empty form
+  await liveRegionPage.waitForTimeout(300);
+  const failedSave = await spoken();
+  if (failedSave.length !== 1) {
+    findings.push({
+      id: 'announce:form-failed-save',
+      severity: 'violation',
+      detail: `One failed Save in the shortcut form spoke ${failedSave.length} times: ${JSON.stringify(failedSave)}`,
+    });
+  } else {
+    console.log(`  A failed Save is spoken once: "${failedSave[0]}"`);
+  }
+  await liveRegionPage.keyboard.press('Escape');
+  await liveRegionPage.waitForTimeout(100);
+  await clickButton(liveRegionPage, 'Add shortcut');
+  await liveRegionPage.waitForTimeout(100);
+  await watchLiveRegions();
+  await liveRegionPage.keyboard.type('a');
+  await liveRegionPage.waitForTimeout(300);
+  const typing = await spoken();
+  if (typing.length > 0) {
+    findings.push({
+      id: 'announce:form-typing',
+      severity: 'violation',
+      detail: `Typing one letter in a fresh Trigger field spoke: ${JSON.stringify(typing)}`,
+    });
+  } else {
+    console.log('  Typing in a fresh Trigger field speaks nothing');
+  }
+
+  // An error line differs from a hint by more than colour, and the field
+  // it describes is marked, in each theme and in forced colours.
+  await liveRegionPage.keyboard.press('Enter'); // fail on "a"
+  await liveRegionPage.waitForTimeout(100);
+  const errorMarks = () =>
+    liveRegionPage.evaluate(() => {
+      const input = document.querySelector('.mode--customShortcuts input[aria-invalid="true"]');
+      const field = input?.closest('.library-form__field');
+      const error = field?.querySelector('.field__error');
+      if (!input || !field || !error || error.textContent === '') return null;
+      // The Trigger field carries no hint of its own; a hint in the same
+      // field stands in for the comparison and is taken away after.
+      const own = field.querySelector('.field__hint');
+      const hint = own ?? document.createElement('p');
+      if (!own) {
+        hint.className = 'field__hint';
+        hint.textContent = 'Hint';
+        field.append(hint);
+      }
+      const e = getComputedStyle(error);
+      const fontWeight = getComputedStyle(hint).fontWeight;
+      if (!own) hint.remove();
+      return {
+        bar: parseFloat(e.borderInlineStartWidth) >= 2 && e.borderInlineStartStyle === 'solid',
+        weight: Number(e.fontWeight) > Number(fontWeight),
+        border: parseFloat(getComputedStyle(input).borderTopWidth) >= 2,
+      };
+    });
+  const markSetups = [
+    ['light', async () => {}],
+    ['dark', () => liveRegionPage.evaluate(() => { document.documentElement.dataset.theme = 'dark'; })],
+    ['forced colours', () => liveRegionPage.emulateMedia({ forcedColors: 'active' })],
+  ];
+  const marked = [];
+  for (const [setup, apply] of markSetups) {
+    await apply();
+    const marks = await errorMarks();
+    const missing = marks === null
+      ? ['no error shown']
+      : Object.entries(marks).filter(([, ok]) => !ok).map(([mark]) => mark);
+    if (missing.length > 0) {
+      findings.push({
+        id: `form-error:marks:${setup}`,
+        severity: 'violation',
+        detail: `In ${setup}, a form error lacks its non-colour marks: ${missing.join(', ')}`,
+      });
+    } else {
+      marked.push(setup);
+    }
+  }
+  await liveRegionPage.emulateMedia({ forcedColors: 'none' });
+  await liveRegionPage.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  if (marked.length > 0) {
+    console.log(`  Form errors carry a bar, weight and a marked field in: ${marked.join(', ')}`);
+  }
+  await liveRegionPage.keyboard.press('Escape');
 
   // =========================================================================
   // Check G: names and headings (light theme)
@@ -1169,9 +1406,8 @@ try {
   }
 
   // The field as Chrome exposes it: `math` named "Equation", with MathLive's
-  // focusable textbox exposed inside it. The allow-listed nested-interactive
-  // entries are safe only while Chrome keeps that textbox in the tree, since
-  // axe-core still treats `math` children as presentational.
+  // focusable textbox exposed inside it. Check A's axe override for `math`
+  // children is safe only while Chrome keeps that textbox in the tree.
   const cdp = await namesPage.context().newCDPSession(namesPage);
   const { root } = await cdp.send('DOM.getDocument');
   const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: 'math-field' });
@@ -1239,6 +1475,65 @@ try {
   }
 
   await namesPage.close();
+
+  // =========================================================================
+  // Check H: Settings as it first opens (light theme)
+  // =========================================================================
+  // Opened by keyboard with its groups as they start: focus lands on the
+  // section rather than on a control one keypress from a change, the form
+  // stays within two screens, and "Show everything" keeps focus once it
+  // turns inert, so Escape still closes Settings.
+  console.log('\n[H] Settings on first open...');
+  const settingsPage = await openPanel(browser, server.url, 'light');
+  await settingsPage.focus('#settings-trigger');
+  await settingsPage.keyboard.press('Enter');
+  await settingsPage.waitForSelector('.mode--settings:not([hidden])', { timeout: 5000 });
+  const opened = await settingsPage.evaluate(() => {
+    const section = document.querySelector('.mode--settings');
+    return {
+      focus: document.activeElement === section ? 'section' : document.activeElement?.id || document.activeElement?.tagName,
+      height: Math.round(section.getBoundingClientRect().height),
+      viewport: window.innerHeight,
+    };
+  });
+  if (opened.focus !== 'section') {
+    findings.push({
+      id: 'focus:settings-open',
+      severity: 'violation',
+      detail: `Opening Settings puts focus on ${opened.focus}; expected the Settings section`,
+    });
+  }
+  if (opened.height > 2 * opened.viewport) {
+    findings.push({
+      id: 'layout:settings-height',
+      severity: 'violation',
+      detail: `Settings opens ${opened.height}px tall, more than twice the ${opened.viewport}px viewport`,
+    });
+  }
+  console.log(`  Settings opens on ${opened.focus}, ${opened.height}px tall in a ${opened.viewport}px viewport`);
+
+  await settingsPage.evaluate(() => {
+    document.querySelector('details[data-group="interface"]').open = true;
+  });
+  await settingsPage.focus('#set-part-source');
+  await settingsPage.keyboard.press('Space');
+  await settingsPage.focus('#set-parts-restore');
+  await settingsPage.keyboard.press('Enter');
+  await settingsPage.waitForTimeout(300);
+  const afterRestore = await settingsPage.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+  await settingsPage.keyboard.press('Escape');
+  await settingsPage.waitForTimeout(100);
+  const closedByEscape = await settingsPage.evaluate(() => document.querySelector('.mode--settings').hidden);
+  if (afterRestore !== 'set-parts-restore' || !closedByEscape) {
+    findings.push({
+      id: 'focus:settings-show-every-piece',
+      severity: 'violation',
+      detail: `After "Show everything", focus is on ${afterRestore} and Escape ${closedByEscape ? 'closes' : 'does not close'} Settings`,
+    });
+  } else {
+    console.log('  "Show everything" keeps focus, and Escape closes Settings');
+  }
+  await settingsPage.close();
 
   // =========================================================================
   // Load known-issues, filter, and report
@@ -1317,7 +1612,7 @@ try {
   // Count by theme
   const byTheme = {};
   for (const f of findings) {
-    const match = f.id.match(/:(light|dark|high-contrast):/);
+    const match = f.id.match(/:(light|dark|high-contrast|forced-colors):/);
     if (match) {
       const theme = match[1];
       byTheme[theme] = (byTheme[theme] || 0) + 1;

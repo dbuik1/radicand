@@ -21,6 +21,7 @@ function stubEditor(): EditorController & { inserted: string[] } {
     getSpokenText: () => '',
     setLatex: () => {},
     insert: (latex: string) => inserted.push(latex),
+    insertEntry: () => false,
     isEmpty: () => true,
     focus: () => {},
     onChange: () => () => {},
@@ -106,6 +107,27 @@ describe('symbol palette layout', () => {
     );
     fraction!.click();
     expect(editor.inserted).toContain('\\frac{#?}{#?}');
+  });
+
+  it('offers Cases and Aligned in Layout with the grids the e2e spec edits', async () => {
+    const { readFileSync } = await import('node:fs');
+    const spec = readFileSync('tests/e2e/specs/layout-templates.spec.mjs', 'utf8');
+    const specLatex = (name: string): string =>
+      // The spec's string literal, unescaped once as JavaScript would.
+      JSON.parse(`"${new RegExp(`const ${name} = '([^']*)'`).exec(spec)![1]!}"`) as string;
+
+    const layoutTab = tabs(root).find((t) => t.textContent === 'Layout')!;
+    layoutTab.click();
+    const panel = document.getElementById(layoutTab.getAttribute('aria-controls')!)!;
+    for (const [label, name] of [
+      ['Cases (piecewise)', 'CASES'],
+      ['Aligned equations', 'ALIGNED'],
+    ] as const) {
+      const key = buttons(panel).find((b) => b.getAttribute('aria-label') === label);
+      expect(key, label).toBeDefined();
+      key!.click();
+      expect(editor.inserted.at(-1)).toBe(specLatex(name));
+    }
   });
 });
 
@@ -306,8 +328,8 @@ describe('symbol palette stored category', () => {
     expect(selectedTab()).toBe('Functions');
   });
 
-  // Library is a workspace mode now, so it has no tab to land on.
-  it('falls back to Recent for a stored category with no tab', async () => {
+  // Library is not a palette category, so a stored 'Library' falls back.
+  it('falls back to Recent for a stored category that does not exist', async () => {
     await updateSettings({ paletteCategory: 'Library' });
     document.body.appendChild(createPalette(stubEditor()).root);
     expect(selectedTab()).toBe('Recent');

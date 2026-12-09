@@ -5,10 +5,10 @@
  * shortcut (which Chrome turns into a toolbar click) open the surface the user
  * chose in Settings – the side panel natively, a pop-out window or a tab from
  * the action.onClicked handler. Handle the custom toggle-symbols command that
- * shows or hides the symbols workspace. The panel itself hosts all editor
+ * shows or hides the four tabs. The panel itself hosts all editor
  * logic; the worker never touches a host page.
  */
-import { SETTINGS_STORAGE_KEY, getSettingsStorageArea } from './settings-storage';
+import { SETTINGS_STORAGE_KEY, getSettingsStorageArea, migrateSettingsRecord } from './settings-storage';
 import { createEditorTab, createPopoutWindow, readDefaultSurface } from './surface';
 import type { Surface } from './types';
 
@@ -107,7 +107,7 @@ function openSidePanel(windowId: number | undefined): void {
 }
 
 /**
- * Flip the persisted flag for the symbol palette (`parts.symbols`, whose
+ * Flip the persisted flag for the four tabs (`parts.symbols`, whose
  * pre-`parts` name was `symbolsOpen`; an absent value counts as shown, the
  * default). The panel reads the settings from storage and reacts to changes,
  * so this both sets the initial state when opening and toggles it live when
@@ -119,17 +119,16 @@ function toggleSymbols(): void {
   storage
     .get(SETTINGS_STORAGE_KEY)
     .then((stored) => {
-      const settings = (stored[SETTINGS_STORAGE_KEY] ?? {}) as Record<string, unknown>;
+      // Read in the current shape first, so an older record's flag is
+      // flipped with its current meaning.
+      const settings = (migrateSettingsRecord(stored[SETTINGS_STORAGE_KEY]) ?? {}) as Record<string, unknown>;
       const parts = (settings.parts ?? {}) as Record<string, unknown>;
-      const shown =
-        typeof parts.symbols === 'boolean'
-          ? parts.symbols
-          : settings.symbolsOpen !== false;
+      const shown = parts.symbols !== false;
       return storage.set({
         [SETTINGS_STORAGE_KEY]: { ...settings, parts: { ...parts, symbols: !shown } },
       });
     })
-    .catch((error: unknown) => console.error('Failed to toggle the symbols:', error));
+    .catch((error: unknown) => console.error('Failed to toggle the tabs:', error));
 }
 
 // Custom keyboard shortcut handlers (see the `commands` entry in the manifest).

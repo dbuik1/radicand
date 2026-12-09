@@ -7,7 +7,7 @@
  * scrolling body: the tabbed workspace, the collapsed source disclosure and
  * a link back to the field.
  */
-import { announce } from './a11y';
+import { MathfieldElement } from 'mathlive';
 import { createActionsBar } from './actions-bar';
 import { createEditor } from './editor';
 import { installDraft } from './draft';
@@ -21,29 +21,17 @@ import { installSlashFractionHint } from './slash-hint';
 import { installStaticMathStyles } from './static-maths';
 import { getCachedAppearance, loadSettings, onSettingsChange } from './settings';
 import { applyAppearance } from './appearance';
-import { warmUpSpeech } from './speech';
+import { shareSpeechRules, warmUpSpeech } from './speech';
+import { whenQuiet } from './when-quiet';
 import { loadLibrary } from './library';
 import { loadShortcuts } from './shortcuts';
 import { editorTriggers } from './triggers';
 import { addRecent } from './recent';
 import { installLibrarySaveShortcut } from './library-capture';
-import { createQuickSearch, installSymbolSearchShortcut } from './symbol-search';
+import { createQuickSearch, installSymbolSearchShortcut, loadSearchEngine } from './symbol-search';
 import type { QuickSearch } from './symbol-search';
 import { createWorkspace } from './workspace';
 import type { Workspace } from './workspace';
-
-/**
- * Run `fn` once the browser is idle (or after `timeout` ms, whichever comes
- * first). Used to push non-urgent background work (speech warm-up) well clear
- * of first paint and the user's first keystrokes, without ever skipping it.
- */
-function whenIdle(fn: () => void, timeout = 2000): void {
-  if (typeof requestIdleCallback === 'function') {
-    requestIdleCallback(fn, { timeout });
-  } else {
-    setTimeout(fn, timeout);
-  }
-}
 
 async function boot(): Promise<void> {
   const mount = document.getElementById('editor-mount');
@@ -110,8 +98,21 @@ async function boot(): Promise<void> {
   const body = document.createElement('div');
   body.className = 'panel-body';
   mount.appendChild(body);
-  workspace = createWorkspace(editor, { onSearch: openQuickSearch });
+  // Marks the body while anything has scrolled under the tab bar, which
+  // then shows an edge (styles.css).
+  body.addEventListener('scroll', () => body.toggleAttribute('data-scrolled', body.scrollTop > 0), {
+    passive: true,
+  });
+  workspace =createWorkspace(editor, { onSearch: openQuickSearch });
   body.appendChild(workspace.root);
+  // What sticks under the tab bar (a list's filter, its group headings)
+  // sticks at the bar's height, which follows the text size.
+  const tabBar = workspace.root.querySelector<HTMLElement>('.tabs');
+  if (tabBar && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() =>
+      mount.style.setProperty('--tabs-height', `${tabBar.hidden ? 0 : tabBar.offsetHeight}px`),
+    ).observe(tabBar);
+  }
   // The hairline belongs to the source disclosure below it: with the source
   // switched off there is nothing under the line to separate.
   const divider = document.createElement('hr');
@@ -162,10 +163,14 @@ async function boot(): Promise<void> {
   installLibrarySaveShortcut(() => workspace?.capture.open());
   // And Alt+, to Settings.
   installSettingsShortcut(() => workspace?.open('settings'));
-  // And Ctrl+/ (Cmd+/ on a Mac) to the quick search, which sits under the
-  // field beside the `\` finder.
-  quickSearch = createQuickSearch(editor);
-  fieldWrap.appendChild(quickSearch.root);
+  // And Ctrl+/ (Cmd+/ on a Mac) to the quick search. It opens over the
+  // workspace, anchored at the top of the scrolling body under the tab bar,
+  // so the copy buttons and the tab labels stay whole while it is open.
+  quickSearch = createQuickSearch(editor, { onDraw: () => workspace?.open('drawing') });
+  const quickAnchor = document.createElement('div');
+  quickAnchor.className = 'quick-search-anchor';
+  quickAnchor.appendChild(quickSearch.root);
+  mount.insertBefore(quickAnchor, body);
   installSymbolSearchShortcut(quickSearch);
   // First-use discoverability for the slash-fraction feature: its hint
   // offers the Settings control that turns the feature off.
@@ -173,6 +178,9 @@ async function boot(): Promise<void> {
     openSettings: (from) => {
       workspace?.open('settings', from);
       const control = document.getElementById('set-slash-fraction');
+      // The control is unreachable while its group is closed.
+      const group = control?.closest('details');
+      if (group) group.open = true;
       control?.scrollIntoView({ block: 'nearest' });
       control?.focus();
     },
@@ -180,8 +188,8 @@ async function boot(): Promise<void> {
 
   void installDraft(editor);
 
+  // The field's own focus announcement says where the user is.
   editor.focus();
-  announce('Radicand ready. Equation field focused.');
 
   // The source view sits below the workspace (collapsed unless the user's
   // persisted preference reopens it). Built a frame later so first paint
@@ -190,10 +198,12 @@ async function boot(): Promise<void> {
     body.insertBefore(createSourceView(editor), back); // optional source/preview
   });
 
-  // Warm SRE up when the browser is idle, well clear of first paint and the
-  // user's first keystrokes. The built-in MathLive fallback covers the gap
-  // until SRE is ready, and speech.ts follows every later settings change.
-  whenIdle(() => warmUpSpeech());
+  // The speech engine and the symbol search index each load once the user
+  // pauses, never while keys are arriving. Read aloud and the search box
+  // load theirs at once if used first. Once loaded, the field's own
+  // announcements and spoken formula names follow the speech style too.
+  shareSpeechRules(MathfieldElement);
+  whenQuiet([warmUpSpeech, () => void loadSearchEngine()]);
 }
 
 if (document.readyState === 'loading') {

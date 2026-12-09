@@ -78,7 +78,6 @@ function showSlashFractionHint(
   dismissBtn.type = 'button';
   dismissBtn.className = 'slash-hint__action';
   dismissBtn.textContent = 'Dismiss';
-  dismissBtn.setAttribute('aria-label', 'Dismiss this hint');
 
   let dismissed = false;
   const remove = (): void => {

@@ -9,17 +9,24 @@
  * actions.
  *
  * Copy and Read aloud are pieces of interface the user can switch off, and
- * the bar itself goes once both are off. The result line goes with the Copy
- * buttons, since it is their confirmation; Alt+C still copies with the
- * buttons gone, and says so through the live region.
+ * the toolbar itself goes once both are off. The result line under it is
+ * not part of either: it shows the result of every committing step – a
+ * copy by Alt+C, a save, an import, a delete – so it stays mounted whatever
+ * is switched off, and takes no room while it is empty.
  */
-import { announce } from './a11y';
+import { announce, report } from './a11y';
 import type { EditorController } from './editor';
 import { createCopyControls, createCopyStatus } from './output';
 import { bindPart, bindToSettings, isPartShown } from './part-visibility';
-import { onSpeakingChange, onSpeechEvent, speakAloud, stopSpeaking } from './speech';
+import { onSpeakingChange, onSpeechEvent, speakAloud, stopSpeaking, warmUpSpeech } from './speech';
+
+/** Shown and spoken when this computer has no voice that reads offline. */
+const NO_VOICE_MESSAGE = "No voice installed. Add one in your system’s speech settings.";
 
 export function createActionsBar(editor: EditorController): HTMLElement {
+  const zone = document.createElement('div');
+  zone.className = 'actions';
+
   const bar = document.createElement('div');
   bar.className = 'actions-bar';
   bar.setAttribute('role', 'toolbar');
@@ -35,7 +42,7 @@ export function createActionsBar(editor: EditorController): HTMLElement {
   // "Stop reading, pressed", stating the state twice.
   const speakBtn = document.createElement('button');
   speakBtn.type = 'button';
-  speakBtn.className = 'btn btn--secondary';
+  speakBtn.className = 'btn btn--quiet';
   speakBtn.textContent = 'Read aloud';
   bindPart('speak', speakBtn);
   let speaking = false;
@@ -46,28 +53,32 @@ export function createActionsBar(editor: EditorController): HTMLElement {
       return;
     }
     if (editor.isEmpty()) {
-      announce('Nothing to read. The equation is empty.', 'assertive');
+      report('Nothing to read. The equation is empty.', 'error');
       return;
     }
     void speakAloud(editor.getValue('mathml'), () => editor.getSpokenText());
   });
+  // Pointing at or tabbing to Read aloud signals speech is about to be
+  // wanted, so the engine starts loading before the press.
+  speakBtn.addEventListener('pointerenter', warmUpSpeech, { once: true });
+  speakBtn.addEventListener('focus', warmUpSpeech, { once: true });
   onSpeakingChange((next) => {
     speaking = next;
     speakBtn.textContent = next ? 'Stop reading' : 'Read aloud';
   });
   // Announced from the engine's own events, so "Speaking equation" means
-  // audio is playing, not merely requested, and a failed or finished
-  // utterance is heard rather than only seen as the label swapping back.
+  // audio is playing, not merely requested. A finished utterance is heard
+  // and a failed one is shown as well, so neither is only the label
+  // swapping back.
   onSpeechEvent((event) => {
     if (event === 'start') announce('Speaking equation');
     else if (event === 'end') announce('Finished speaking');
-    else announce('Speech could not play on this device.', 'assertive');
+    else if (event === 'no-voice') report(NO_VOICE_MESSAGE, 'error');
+    else report('Speech could not play. Check that sound is on and a voice is installed.', 'error');
   });
 
-  const status = createCopyStatus(editor);
-  bindPart('copy', status);
-
-  bar.append(copyControls, speakBtn, status);
+  bar.append(copyControls, speakBtn);
+  zone.append(bar, createCopyStatus(editor));
 
   const buttons = [
     ...copyControls.querySelectorAll<HTMLButtonElement>(':scope > button'),
@@ -80,7 +91,7 @@ export function createActionsBar(editor: EditorController): HTMLElement {
     roving.refresh();
   });
 
-  return bar;
+  return zone;
 }
 
 /**

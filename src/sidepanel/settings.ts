@@ -11,7 +11,7 @@
  * (e.g. unit tests, plain `vite preview`) so the rest of the app behaves
  * identically.
  */
-import type { OutputFormat, Settings } from '../types';
+import type { DisplayFormat, OutputFormat, Settings } from '../types';
 import { report } from './a11y';
 import { DEFAULT_SURFACE, normaliseSurface } from '../surface';
 import { DEFAULT_INTERFACE_PARTS, normaliseInterfaceParts } from './interface-parts';
@@ -19,6 +19,7 @@ import {
   SETTINGS_STORAGE_KEY as STORAGE_KEY,
   getSettingsStorageArea as getStorageArea,
   hasSettingsStorage as hasChromeStorage,
+  migrateSettingsRecord,
 } from '../settings-storage';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -29,14 +30,18 @@ export const DEFAULT_SETTINGS: Settings = {
   equationScale: 1,
   speechRuleSet: 'clearspeak',
   speechVerbosity: 'medium',
+  speechVoice: '',
+  speechRate: 1,
   commandDelay: 100,
   slashFraction: true,
   slashHintShown: false,
   autoFit: true,
   tidyBrackets: true,
+  latexWrap: 'none',
   parts: { ...DEFAULT_INTERFACE_PARTS },
   defaultSurface: DEFAULT_SURFACE,
   sourceOpen: false,
+  settingsGroupsOpen: {},
   paletteCategory: 'Recent',
 };
 
@@ -110,6 +115,12 @@ function normaliseFormat(value: unknown, fallback: OutputFormat): OutputFormat {
   return fallback;
 }
 
+/** Coerce a stored Show as value onto the formats the source box offers. */
+function normaliseDisplayFormat(value: unknown): DisplayFormat {
+  if (value === 'asciimath' || value === 'typst' || value === 'speech' || value === 'braille') return value;
+  return normaliseFormat(value, 'latex');
+}
+
 /**
  * Snap a stored font scale from an older version's steps onto the current
  * scale (root 18px × multiplier → 16 / 18 / 20 / 22 / 24 px), so the
@@ -135,15 +146,33 @@ function normaliseEnum<T extends string>(
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
+/** Keep only the boolean entries of a stored group open-state map. */
+function normaliseOpenGroups(value: unknown): Record<string, boolean> {
+  if (value === null || typeof value !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean'),
+  );
+}
+
+/** Speaking rates Read aloud accepts, as multiples of normal speed. */
+export const SPEECH_RATE_MIN = 0.5;
+export const SPEECH_RATE_MAX = 2;
+
+/** A stored rate clamped to the offered range, to one decimal place. */
+function normaliseSpeechRate(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_SETTINGS.speechRate;
+  const clamped = Math.min(SPEECH_RATE_MAX, Math.max(SPEECH_RATE_MIN, value));
+  return Math.round(clamped * 10) / 10;
+}
+
 /** Coerce stored data back into a valid Settings object, tolerating gaps. */
 function normalise(raw: unknown): Settings {
   // `defaultFormat` is the pre-split legacy key; fall back to it for copy.
-  const r = (raw ?? {}) as Partial<Settings> & {
+  const r = (migrateSettingsRecord(raw) ?? {}) as Partial<Settings> & {
     defaultFormat?: Settings['copyFormat'];
-    symbolsOpen?: boolean;
   };
   return {
-    displayFormat: normaliseFormat(r.displayFormat, DEFAULT_SETTINGS.displayFormat),
+    displayFormat: normaliseDisplayFormat(r.displayFormat),
     copyFormat: normaliseFormat(r.copyFormat ?? r.defaultFormat, DEFAULT_SETTINGS.copyFormat),
     theme: normaliseEnum(
       r.theme,
@@ -168,6 +197,8 @@ function normalise(raw: unknown): Settings {
       ['terse', 'medium', 'verbose'],
       DEFAULT_SETTINGS.speechVerbosity,
     ),
+    speechVoice: typeof r.speechVoice === 'string' ? r.speechVoice : DEFAULT_SETTINGS.speechVoice,
+    speechRate: normaliseSpeechRate(r.speechRate),
     commandDelay:
       typeof r.commandDelay === 'number' && r.commandDelay >= 0
         ? r.commandDelay
@@ -178,10 +209,15 @@ function normalise(raw: unknown): Settings {
     autoFit: typeof r.autoFit === 'boolean' ? r.autoFit : DEFAULT_SETTINGS.autoFit,
     tidyBrackets:
       typeof r.tidyBrackets === 'boolean' ? r.tidyBrackets : DEFAULT_SETTINGS.tidyBrackets,
-    // `symbolsOpen` is the pre-`parts` key for the symbol palette's flag.
-    parts: normaliseInterfaceParts(r.parts, r.symbolsOpen),
+    latexWrap: normaliseEnum(
+      r.latexWrap,
+      ['none', 'dollar', 'paren', 'bracket', 'double-dollar'],
+      DEFAULT_SETTINGS.latexWrap,
+    ),
+    parts: normaliseInterfaceParts(r.parts),
     defaultSurface: normaliseSurface(r.defaultSurface),
     sourceOpen: typeof r.sourceOpen === 'boolean' ? r.sourceOpen : DEFAULT_SETTINGS.sourceOpen,
+    settingsGroupsOpen: normaliseOpenGroups(r.settingsGroupsOpen),
     paletteCategory:
       typeof r.paletteCategory === 'string' && r.paletteCategory.length > 0
         ? r.paletteCategory
@@ -200,30 +236,50 @@ function normalise(raw: unknown): Settings {
 let earlyPatch: Partial<Settings> = {};
 let loadResolved = false;
 
+/**
+ * Set when the stored settings could not be read. Until a stored value
+ * arrives from elsewhere, nothing is written: the defaults in memory would
+ * replace the user's settings on every computer the profile syncs to.
+ */
+let loadProblem: string | null = null;
+
+/** Read the stored record, taking over one left in local storage by an older version. */
+async function readPersisted(storage: chrome.storage.StorageArea): Promise<unknown> {
+  const stored = await storage.get(STORAGE_KEY);
+  let persisted: unknown = stored[STORAGE_KEY];
+
+  // One-time migration: if sync has no settings but local does, use local and copy to sync.
+  if (!persisted) {
+    try {
+      const local = await chrome.storage.local.get(STORAGE_KEY);
+      if (local[STORAGE_KEY]) {
+        persisted = local[STORAGE_KEY];
+        await storage.set({ [STORAGE_KEY]: normalise(persisted) });
+        await chrome.storage.local.remove(STORAGE_KEY);
+      }
+    } catch (error) {
+      console.error('Failed to migrate settings from local to sync:', error);
+    }
+  }
+  return persisted;
+}
+
 /** Load settings once at startup. Subsequent reads use {@link getSettings}. */
 export async function loadSettings(): Promise<Settings> {
   if (hasChromeStorage()) {
     const before = current;
     const storage = getStorageArea();
-    const stored = await storage.get(STORAGE_KEY);
-    let persisted: unknown = stored[STORAGE_KEY];
-
-    // One-time migration: if sync has no settings but local does, use local and copy to sync.
-    if (!persisted) {
-      try {
-        const local = await chrome.storage.local.get(STORAGE_KEY);
-        if (local[STORAGE_KEY]) {
-          persisted = local[STORAGE_KEY];
-          await storage.set({ [STORAGE_KEY]: normalise(persisted) });
-          await chrome.storage.local.remove(STORAGE_KEY);
-        }
-      } catch (error) {
-        console.error('Failed to migrate settings from local to sync:', error);
-      }
+    try {
+      const persisted = await readPersisted(storage);
+      current = normalise({ ...((persisted as Partial<Settings>) ?? {}), ...earlyPatch });
+    } catch (error) {
+      console.error('Failed to load settings:', error);
+      // The changes made so far stay in memory; nothing is replayed later.
+      loadProblem = 'Your settings couldn’t be loaded. Close Radicand and open it again.';
+      report(loadProblem, 'error');
     }
-
-    current = normalise({ ...((persisted as Partial<Settings>) ?? {}), ...earlyPatch });
     loadResolved = true;
+    earlyPatch = {};
 
     cacheAppearance(current);
     // The caller may already have built the UI from in-memory defaults (to
@@ -244,6 +300,8 @@ export async function loadSettings(): Promise<Settings> {
           ...((changes[STORAGE_KEY].newValue as Partial<Settings>) ?? {}),
           ...unwritten,
         });
+        // A stored value has now been read, so writing is safe again.
+        loadProblem = null;
         // Skip re-notification when the value hasn't actually changed – this
         // would otherwise notify twice in the context that made the change.
         if (JSON.stringify(next) === JSON.stringify(current)) return;
@@ -275,7 +333,7 @@ let saveFailed = false;
 /** Write the current settings to storage now, reporting (never throwing) failure. */
 function persistNow(): void {
   persistTimer = undefined;
-  if (!hasChromeStorage()) return;
+  if (!hasChromeStorage() || loadProblem !== null) return;
   const carried = unwritten;
   getStorageArea()
     .set({ [STORAGE_KEY]: current })

@@ -40,7 +40,7 @@ export async function ctrlCCopiesTheSelectionWithoutDollarSigns(page) {
   if (copied !== '+b') throw new Error(`expected +b, got ${JSON.stringify(copied)}`);
 }
 
-/** What Ctrl+C now copies still pastes back into the field as maths. */
+/** LaTeX copied with Ctrl+C pastes back into the field as maths. */
 export async function copiedLatexPastesBackAsMaths(page) {
   const copied = await copyFromField(page, '\\frac{a}{b}+x^2');
   const latex = await page.evaluate((text) => {
@@ -53,4 +53,13 @@ export async function copiedLatexPastesBackAsMaths(page) {
     return window.__mf.getValue('latex');
   }, copied);
   if (latex !== '\\frac{a}{b}+x^2') throw new Error(`pasting ${copied} gave ${JSON.stringify(latex)}`);
+}
+
+/** The Copy buttons' delimiters never reach Ctrl+C, whole equation or selection. */
+export async function ctrlCIgnoresTheCopyDelimiters(page) {
+  await page.evaluate(() => window.__updateSettings({ latexWrap: 'double-dollar' }));
+  const whole = await copyFromField(page, 'x^2');
+  if (whole !== 'x^2') throw new Error(`expected x^2, got ${JSON.stringify(whole)}`);
+  const part = await copyFromField(page, 'a+b', ['End', 'Shift+ArrowLeft', 'Shift+ArrowLeft']);
+  if (part !== '+b') throw new Error(`expected +b, got ${JSON.stringify(part)}`);
 }

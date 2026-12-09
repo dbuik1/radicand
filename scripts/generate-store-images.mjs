@@ -5,8 +5,9 @@
  * Every image is one plate in a series. A large radical sign runs up the
  * left edge and its bar across the top, so the content is the radicand; the
  * number in the crook of the sign (where a root's index goes) is the plate
- * number. Text is in Inter, the panel's own face; maths is in the bundled
- * STIX Two Math.
+ * number. Text is in Inter, the panel's own face; maths is in the full
+ * STIX Two Math from scripts/data/. The panel bundles only a subset, which
+ * lacks the maths italic letters MathML specimens are set in.
  *
  * The panel shots come from the built extension in `dist/` loaded into
  * Chromium, so run `npm run build` first. Nothing is fetched.
@@ -29,8 +30,9 @@ const fontFile = (pattern) => {
   if (!name) throw new Error(`no built font matching ${pattern}`);
   return readFileSync(path.join(DIST, 'assets', name)).toString('base64');
 };
+const STIX = readFileSync(path.join(ROOT, 'scripts', 'data', 'STIXTwoMath-Regular.woff2')).toString('base64');
 const FONTS = `
-  @font-face { font-family: 'STIX Two Math'; src: url(data:font/woff2;base64,${fontFile(/^STIXTwoMath.*\.woff2$/)}) format('woff2'); }
+  @font-face { font-family: 'STIX Two Math'; src: url(data:font/woff2;base64,${STIX}) format('woff2'); }
   @font-face { font-family: 'Inter'; font-weight: 100 900; src: url(data:font/woff2;base64,${fontFile(/^Inter-latin-(?!ext).*\.woff2$/)}) format('woff2'); }
 `;
 

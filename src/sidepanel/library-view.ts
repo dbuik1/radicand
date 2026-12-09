@@ -3,23 +3,27 @@
  * (entry-list-view.ts), each row the name over a one-line preview with any
  * trigger at the right. What only the library has: Save to library above
  * the list, a sort order, and a category filter once a formula has a
- * category.
+ * category. With every category shown, rows sit under category headings,
+ * formulae with none last; within a category the sort order holds.
  *
  * A use count moving (an insert) does not reorder the list: the "Recently
  * used" order catches up when the tab is next opened, so a run of inserts
  * never moves a row under the user's hands.
  */
 import type { EditorController } from './editor';
-import { announce, report } from './a11y';
-import { createEntryListView } from './entry-list-view';
+import { report } from './a11y';
+import { button, createEntryListView } from './entry-list-view';
 import type { EntryListView } from './entry-list-view';
-import { createLibraryForm } from './library-form';
+import { createLibraryForm, savedFormulaReport } from './library-form';
 import * as library from './library';
 import type { LibraryEntry } from './library';
 import { STARTER_PACK } from './library-starter';
 import { hasNameMaths, renderName, spokenName } from './name-maths';
-import { triggerProblem } from './triggers';
+import { fromLibrary, insertUserEntry, triggerProblem } from './triggers';
 import { categoriesOf, categoryKey } from './library-filter';
+import { foldForMatch } from './entry-store';
+import { libraryMarkdown } from './library-markdown';
+import { getSettings } from './settings';
 
 type SortOrder = 'used' | 'name' | 'added';
 
@@ -83,12 +87,15 @@ export function buildLibraryPanel(
   categorySelect.hidden = true;
   categoryLabel.hidden = true;
 
+  /** Heading rank per category key, alphabetical as the filter lists them. */
+  let categoryRank = new Map<string, { label: string; rank: number }>();
   let categorySignature = '';
   let categoriesFor: readonly LibraryEntry[] | null = null;
   const syncCategories = (all: readonly LibraryEntry[]): void => {
     if (all === categoriesFor) return;
     categoriesFor = all;
     const categories = categoriesOf(all);
+    categoryRank = new Map(categories.map((c, rank) => [c.key, { label: c.label, rank }]));
     const signature = categories.map((c) => `${c.key}\0${c.label}`).join('\n');
     if (currentCategory !== null && !categories.some((c) => c.key === currentCategory)) {
       currentCategory = null;
@@ -115,6 +122,20 @@ export function buildLibraryPanel(
     categoryLabel.hidden = !offered;
   };
 
+  // While the library is empty: what fills it, the Save button (filled
+  // then) and the two other ways in.
+  const emptyIntro = document.createElement('p');
+  emptyIntro.className = 'library-panel__intro';
+  emptyIntro.textContent = 'Formulae you save appear here.';
+  const emptyView = document.createElement('div');
+  emptyView.className = 'library-panel__empty-view';
+  const emptyButtons = document.createElement('div');
+  emptyButtons.className = 'library-form__buttons';
+  const emptyStarter = button('Add starter formulae');
+  const emptyImport = button('Import formulae…');
+  emptyButtons.append(emptyStarter, emptyImport);
+  emptyView.append(emptyButtons);
+
   const view: LibraryPanel = createEntryListView<LibraryEntry>({
     id: 'library',
     noun: { one: 'formula', many: 'formulae' },
@@ -131,8 +152,14 @@ export function buildLibraryPanel(
       removeSeeded: library.removeSeededEntries,
     },
     exportFileName: 'radicand-formulae.json',
-    displayName: (entry) => `"${entry.name}"`,
-    spokenName: (entry) => `"${spokenName(entry.name)}"`,
+    documentExport: {
+      label: 'Export as Markdown',
+      fileName: 'radicand-formulae.md',
+      type: 'text/markdown',
+      build: (entries) => libraryMarkdown(entries, getSettings().tidyBrackets),
+    },
+    displayName: (entry) => `“${entry.name}”`,
+    spokenName: (entry) => `“${spokenName(entry.name)}”`,
     row: (entry) => {
       // Name over a one-line preview, the trigger at the right; the
       // button's accessible name is the name, with any maths in it as words.
@@ -153,27 +180,40 @@ export function buildLibraryPanel(
         trigger.textContent = `\\${entry.trigger}`;
         content.push(trigger);
       }
+      // The whole row inserts; the verb says so, as a button-shaped label
+      // inside the one button rather than a second control per row.
+      const verb = document.createElement('span');
+      verb.className = 'library-row__verb';
+      verb.setAttribute('aria-hidden', 'true');
+      verb.textContent = 'Insert formula';
+      content.push(verb);
       return {
         content,
-        label: spokenName(entry.name),
+        // Starts with the visible verb, so speech input can name it.
+        label: `Insert formula, ${spokenName(entry.name)}`,
         // The rendered name speaks for itself; a tooltip would show words.
         ...(hasNameMaths(entry.name) ? {} : { title: entry.name }),
-        search: `${entry.name} ${spokenName(entry.name)} ${entry.keywords ?? ''} ${entry.trigger ?? ''}`.toLowerCase(),
+        search: foldForMatch(`${entry.name} ${spokenName(entry.name)} ${entry.keywords ?? ''} ${entry.trigger ?? ''}`),
         previews: [{ target: preview, latex: entry.body }],
       };
     },
-    insert: (entry, focusField) => {
-      editor.insert(entry.body, { focus: focusField });
-      library.recordLibraryUse(entry.id);
-      announce(`Inserted ${spokenName(entry.name)}`);
-    },
+    insert: (entry, focusField) => insertUserEntry(editor, fromLibrary(entry), focusField),
     order: (entries) => sorted(entries, currentSort),
     matches: (entry) => currentCategory === null || categoryKey(entry) === currentCategory,
+    group: (entry) => {
+      if (currentCategory !== null) return null;
+      const key = categoryKey(entry);
+      return key === null
+        ? { label: 'No category', rank: categoryRank.size }
+        : (categoryRank.get(key) ?? null);
+    },
+    emptyView,
+    emptyIntro,
     extraControls: [sortLabel, sort, categoryLabel, categorySelect],
     ...(options.leading ? { leading: options.leading } : {}),
     editForm: (entry, hooks) =>
       createLibraryForm({
-        title: `Edit "${entry.name}"`,
+        title: `Edit “${entry.name}”`,
         initial: {
           name: entry.name,
           body: entry.body,
@@ -192,24 +232,20 @@ export function buildLibraryPanel(
             keywords: fields.keywords ?? '',
             category: fields.category ?? '',
           });
-          report(`Saved "${spokenName(fields.name)}"`);
+          report(savedFormulaReport(fields.name, fields.trigger, 'the list'));
         },
         // A save rebuilds the row, so its button is found again by id.
         onClose: () => hooks.close(),
-        ...(hooks.deleteButton ? { extraControls: [hooks.deleteButton] } : {}),
+        extraControls: [hooks.deleteButton],
       }),
     starter: {
       addLabel: 'Add starter formulae',
       removeLabel: 'Remove starter formulae',
-      add: () => {
-        const added = library.addSeededEntries(STARTER_PACK);
-        report(
-          added === 0
-            ? 'The starter formulae are already in your library'
-            : `Added ${added} starter ${added === 1 ? 'formula' : 'formulae'}`,
-        );
-      },
+      add: () => library.addSeededEntries(STARTER_PACK),
+      missing: () => library.countMissingEntries(STARTER_PACK),
+      alreadyAdded: 'The starter formulae are already in your library',
     },
+    nextStep: 'Insert one from the list.',
     planImport: (imported) => ({
       parts: [],
       run: (strategy) => {
@@ -231,6 +267,12 @@ export function buildLibraryPanel(
     beforeRebuild: syncCategories,
     onEscape: options.onEscape ?? ((): void => editor.focus()),
   });
+
+  emptyStarter.addEventListener('click', () => {
+    view.addStarter();
+    view.focus();
+  });
+  emptyImport.addEventListener('click', () => view.chooseFile(emptyImport));
 
   categorySelect.addEventListener('change', () => {
     currentCategory = categorySelect.value === '' ? null : categorySelect.value;

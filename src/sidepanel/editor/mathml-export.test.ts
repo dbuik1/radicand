@@ -18,7 +18,7 @@ describe('styled-letter MathML export', () => {
   });
 
   it('documents the \\mathcal gap that routes calligraphic output to \\mathscr', () => {
-    // MathLive 0.110 exports \mathcal{L} as a bare <mi>L</mi> – the style is
+    // MathLive 0.111 exports \mathcal{L} as a bare <mi>L</mi> – the style is
     // lost entirely. This is why every calligraphic affordance in this
     // product emits \mathscr instead (templates.ts, the style toggles). If
     // this assertion ever fails, MathLive has fixed the export upstream:

@@ -66,6 +66,21 @@ describe('custom shortcuts store', () => {
     expect(shortcuts.getShortcuts().map((s) => s.id)).toEqual(['a']);
   });
 
+  it('gives a seeded norm the double bars the common set ships now, leaving an edited one alone', async () => {
+    const old = '\\left\\|\\placeholder{}\\right\\|';
+    const { shortcuts } = await freshShortcuts({
+      version: 1,
+      entries: [
+        { id: 'a', trigger: 'norm', latex: old, uses: 0, seeded: true },
+        { id: 'b', trigger: 'mynorm', latex: old, uses: 0 },
+      ],
+    });
+    expect(shortcuts.getShortcuts().map((s) => s.latex)).toEqual([
+      '\\left\\lVert\\placeholder{}\\right\\rVert',
+      old,
+    ]);
+  });
+
   it('refuses to store an unusable shortcut', async () => {
     const { shortcuts } = await freshShortcuts();
     expect(() => shortcuts.addShortcut({ trigger: 'a b', latex: 'x' })).toThrow();

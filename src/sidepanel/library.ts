@@ -3,10 +3,10 @@
  * re-insertable from the Library tab, the symbol search and (optionally)
  * `\`-triggers. This module owns the *data* – the views live elsewhere –
  * on the shared entry store (entry-store.ts), which handles persistence,
- * read-only protection, import/export and the starter pack; this file adds
+ * read-only protection, import/export and the starter formulae; this file adds
  * what a library entry is and how two entries count as the same.
  */
-import { coerce, createEntryStore } from './entry-store';
+import { coerce, createEntryStore, foldForMatch } from './entry-store';
 import type { ImportStrategy, StoredEntry } from './entry-store';
 
 export type { ImportStrategy };
@@ -57,7 +57,7 @@ const store = createEntryStore<LibraryEntry>({
   items: 'formulae',
   normalise: normaliseEntry,
   /** Duplicate identity beyond ids: same name (case-folded) and body. */
-  contentKey: (entry) => `${entry.name.trim().toLowerCase()}\0${entry.body}`,
+  contentKey: (entry) => `${foldForMatch(entry.name.trim())}\0${entry.body}`,
   /** An imported duplicate is kept under an " (imported)" name suffix. */
   keepBoth: (entry) => ({ ...entry, name: `${entry.name} (imported)` }),
   triggerOf: (entry) => entry.trigger,
@@ -88,6 +88,7 @@ export const exportLibrary = store.exportJson;
 export const parseLibraryFile = store.parseFile;
 export const importLibraryEntries = store.importEntries;
 export const addSeededEntries: (pack: readonly NewLibraryEntry[]) => number = store.addSeeded;
+export const countMissingEntries: (pack: readonly NewLibraryEntry[]) => number = store.countMissing;
 export const removeSeededEntries = store.removeSeeded;
 export const hasSeededEntries = store.hasSeeded;
 /** The library entry a fully typed `\trigger` confirms to, if any. */

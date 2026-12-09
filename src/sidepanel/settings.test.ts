@@ -21,6 +21,11 @@ describe('settings (no chrome.storage available)', () => {
     expect((await updateSettings({ defaultSurface: 'nonsense' } as never)).defaultSurface).toBe('panel');
   });
 
+  it('keeps a known LaTeX wrap and drops an unknown one', async () => {
+    expect((await updateSettings({ latexWrap: 'paren' })).latexWrap).toBe('paren');
+    expect((await updateSettings({ latexWrap: 'brace' } as never)).latexWrap).toBe('none');
+  });
+
   it('keeps display and copy formats independent', async () => {
     const next = await updateSettings({ displayFormat: 'mathml' });
     expect(next.displayFormat).toBe('mathml');
@@ -41,6 +46,15 @@ describe('settings (no chrome.storage available)', () => {
     // And a value that was never valid falls back to the default.
     const junk = await updateSettings({ copyFormat: 'nonsense' } as never);
     expect(junk.copyFormat).toBe(DEFAULT_SETTINGS.copyFormat);
+  });
+
+  it('keeps every Show as format, which the copy format does not offer', async () => {
+    for (const format of ['asciimath', 'typst', 'speech', 'braille'] as const) {
+      expect((await updateSettings({ displayFormat: format })).displayFormat).toBe(format);
+    }
+    const copy = await updateSettings({ copyFormat: 'braille' } as never);
+    expect(copy.copyFormat).toBe(DEFAULT_SETTINGS.copyFormat);
+    await updateSettings({ displayFormat: DEFAULT_SETTINGS.displayFormat });
   });
 
   it('drops the keys of retired settings when older storage still carries them', async () => {

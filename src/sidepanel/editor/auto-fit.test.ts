@@ -21,7 +21,7 @@ function mountField(available: number, natural: number) {
   document.body.appendChild(field);
   const state = { available, natural };
   const fit = (): number => Number(field.style.getPropertyValue('--equation-fit') || 1);
-  Object.defineProperty(content, 'clientWidth', { get: () => state.available });
+  Object.defineProperty(content, 'clientWidth', { get: () => state.available, configurable: true });
   Object.defineProperty(content, 'scrollWidth', { get: () => state.natural * fit() });
   const changeListeners: (() => void)[] = [];
   const editor = {
@@ -36,6 +36,11 @@ function mountField(available: number, natural: number) {
 
 describe('auto-fit', () => {
   let resize: () => void = () => {};
+  /** Install, then deliver the observer's first callback, as a browser does after layout. */
+  const start = (editor: EditorController): void => {
+    installAutoFit(editor);
+    resize();
+  };
 
   beforeEach(async () => {
     document.body.innerHTML = '';
@@ -59,19 +64,30 @@ describe('auto-fit', () => {
 
   it('shrinks a too-wide equation to the available width', () => {
     const { editor, fit } = mountField(200, 400);
-    installAutoFit(editor);
+    start(editor);
     expect(fit()).toBe(0.5);
+  });
+
+  it('reads no widths while the panel is still being built', () => {
+    const { editor, field } = mountField(200, 400);
+    const content = field.shadowRoot!.querySelector('.ML__content')!;
+    const read = vi.fn(() => 200);
+    Object.defineProperty(content, 'clientWidth', { get: read });
+    installAutoFit(editor);
+    expect(read).not.toHaveBeenCalled();
+    resize();
+    expect(read).toHaveBeenCalled();
   });
 
   it('never enlarges an equation that already fits', () => {
     const { editor, field } = mountField(400, 200);
-    installAutoFit(editor);
+    start(editor);
     expect(field.style.getPropertyValue('--equation-fit')).toBe('');
   });
 
   it('measures the unshrunk width, so a fit never compounds on itself', () => {
     const { editor, fit } = mountField(200, 400);
-    installAutoFit(editor);
+    start(editor);
     resize();
     resize();
     expect(fit()).toBe(0.5);
@@ -79,7 +95,7 @@ describe('auto-fit', () => {
 
   it('follows the content: releases the fit once the equation fits again', () => {
     const { editor, state, fit, change, field } = mountField(200, 400);
-    installAutoFit(editor);
+    start(editor);
     expect(fit()).toBe(0.5);
     state.natural = 100;
     change();
@@ -88,7 +104,7 @@ describe('auto-fit', () => {
 
   it('clears the fit when the setting is turned off, and reapplies when on', async () => {
     const { editor, field, fit } = mountField(200, 400);
-    installAutoFit(editor);
+    start(editor);
     await updateSettings({ autoFit: false });
     expect(field.style.getPropertyValue('--equation-fit')).toBe('');
     await updateSettings({ autoFit: true });
@@ -97,13 +113,13 @@ describe('auto-fit', () => {
 
   it('never shrinks below the readable floor', () => {
     const { editor, fit } = mountField(100, 10000);
-    installAutoFit(editor);
+    start(editor);
     expect(fit()).toBe(MIN_FIT);
   });
 
   it('waits for layout: does nothing while the box has no width', () => {
     const { editor, field } = mountField(0, 400);
-    installAutoFit(editor);
+    start(editor);
     expect(field.style.getPropertyValue('--equation-fit')).toBe('');
   });
 
@@ -117,13 +133,13 @@ describe('auto-fit', () => {
 
     it('says once, with the settled size, that the equation was shrunk to fit', () => {
       const { editor, state } = mountField(300, 600);
-      installAutoFit(editor);
+      start(editor);
       state.natural = 500; // still changing while the message is pending
       resize();
       vi.advanceTimersByTime(FIT_ANNOUNCE_DELAY_MS);
       expect(announce).toHaveBeenCalledTimes(1);
       expect(announce).toHaveBeenCalledWith(
-        'Equation shrunk to 60 % to fit the panel. Turn off automatic shrinking in Settings.',
+        'Equation shrunk to 60% to fit the panel. Turn this off in Settings, under Typing.',
       );
       state.natural = 1000; // shrinks further, but stays engaged: no repeat
       resize();
@@ -133,7 +149,7 @@ describe('auto-fit', () => {
 
     it('says once that the equation is back at its chosen size', () => {
       const { editor, state } = mountField(200, 400);
-      installAutoFit(editor);
+      start(editor);
       vi.advanceTimersByTime(FIT_ANNOUNCE_DELAY_MS);
       state.natural = 100;
       resize();
@@ -144,7 +160,7 @@ describe('auto-fit', () => {
 
     it('stays quiet when the equation always fits', () => {
       const { editor } = mountField(400, 200);
-      installAutoFit(editor);
+      start(editor);
       resize();
       vi.advanceTimersByTime(FIT_ANNOUNCE_DELAY_MS);
       expect(announce).not.toHaveBeenCalled();
@@ -152,7 +168,7 @@ describe('auto-fit', () => {
 
     it('does not announce a shrink that is released before the message is due', () => {
       const { editor, state } = mountField(200, 400);
-      installAutoFit(editor);
+      start(editor);
       state.natural = 100;
       resize();
       vi.advanceTimersByTime(FIT_ANNOUNCE_DELAY_MS);

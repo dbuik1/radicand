@@ -20,36 +20,47 @@
  * focus back to the field. Result counts are announced politely, and every option is
  * named by its description ("For all"), never by its glyph.
  */
-import type { EditorController } from './editor';
+import type { EditorController, UserEntry } from './editor';
 import { SEARCH_SHORTCUT_KEYS } from './shortcut-labels';
-import { createOption, displayName, setActiveOption } from './symbol-list';
+import { createOption, displayName, setActiveOption, shownCommand } from './symbol-list';
 import type { ListEntry } from './symbol-list';
 import { loadSymbolIndex } from './symbol-index';
 import { addRecent } from './recent';
 import { announce } from './a11y';
 import { bindPart, bindToSettings } from './part-visibility';
-import { getLibraryEntries, onLibraryChange, recordLibraryUse } from './library';
+import { getLibraryEntries, onLibraryChange } from './library';
 import type { LibraryEntry } from './library';
 import { spokenName } from './name-maths';
-import { getShortcuts, onShortcutsChange, recordShortcutUse, shortcutLabel } from './shortcuts';
+import { getShortcuts, onShortcutsChange } from './shortcuts';
+import { fromLibrary, fromShortcut, insertUserEntry } from './triggers';
 import type { Shortcut } from './shortcuts';
+import { CATEGORIES } from './palette-categories';
+
+/** Shown and announced when a search finds nothing. */
+const NO_MATCH = 'No matching symbols – try a shorter word';
 
 export interface SymbolEntry extends ListEntry {
   /**
-   * Set on the user's own hits only: the library entry or shortcut id (for
-   * usage recording) and its `\`-trigger. Such a hit's `u` is empty – the
-   * result row renders the saved LaTeX itself in the glyph slot instead.
+   * Set on the user's own hits only: the library formula or shortcut, which
+   * inserts through the same path as its tab's row. Such a hit's `u` is
+   * empty – the result row renders the saved LaTeX itself in the glyph slot
+   * instead.
    */
-  libraryId?: string;
-  shortcutId?: string;
-  trigger?: string;
+  own?: UserEntry & { trigger?: string };
 }
 
 interface SearchEngine {
-  search(query: string): SymbolEntry[];
+  /**
+   * The best matches – all of them up to SHOW_ALL_UP_TO, otherwise the
+   * first MAX_RESULTS, or every one when `all` is set – and how many
+   * matched in all.
+   */
+  search(query: string, all?: boolean): { entries: SymbolEntry[]; total: number };
 }
 
 const MAX_RESULTS = 8;
+/** Up to this many matches all show: paging away one or two rows saves nothing. */
+const SHOW_ALL_UP_TO = 10;
 const SEARCH_DEBOUNCE_MS = 150;
 
 /** How a MiniSearch document is built from one of the user's own entries. */
@@ -63,6 +74,10 @@ interface OwnEntries<E extends { id: string }> {
   hit: (entry: E) => SymbolEntry;
 }
 
+function ownHit(own: UserEntry & { trigger?: string }): SymbolEntry {
+  return { c: own.body, u: '', d: `${own.name}; ${own.keywords ?? ''}`, own };
+}
+
 const LIBRARY: OwnEntries<LibraryEntry> = {
   prefix: 'u:',
   get: getLibraryEntries,
@@ -71,13 +86,7 @@ const LIBRARY: OwnEntries<LibraryEntry> = {
     d: `${entry.name}; ${spokenName(entry.name)}; ${entry.keywords ?? ''}`,
     a: entry.category ?? '',
   }),
-  hit: (entry) => ({
-    c: entry.body,
-    u: '',
-    d: `${spokenName(entry.name)}; ${entry.keywords ?? ''}`,
-    libraryId: entry.id,
-    ...(entry.trigger !== undefined ? { trigger: entry.trigger } : {}),
-  }),
+  hit: (entry) => ownHit(fromLibrary(entry)),
 };
 
 // A shortcut is found by its name, its keywords or the trigger letters
@@ -87,14 +96,34 @@ const SHORTCUTS: OwnEntries<Shortcut> = {
   get: getShortcuts,
   onChange: onShortcutsChange,
   doc: (entry) => ({ d: `${entry.name ?? ''}; ${entry.keywords ?? ''}`, a: entry.trigger }),
-  hit: (entry) => ({
-    c: entry.latex,
-    u: '',
-    d: shortcutLabel(entry),
-    shortcutId: entry.id,
-    trigger: entry.trigger,
-  }),
+  hit: (entry) => ownHit(fromShortcut(entry)),
 };
+
+/**
+ * How much a built-in entry's rank is raised: double for a symbol one of the
+ * Symbols keys inserts (the panel's measure of a common one), and a little
+ * less for each word its name runs past one. "integral" then finds ∫ before
+ * the clockwise contour integrals, whose longer names repeat the word.
+ */
+function commonness(entry: SymbolEntry, keyed: ReadonlySet<string>): number {
+  const words = displayName(entry).split(/[\s,]+/).length;
+  return ((keyed.has(entry.c) ? 2 : 1) * (WRITTEN_MOST[entry.c] ?? 1)) / (1 + 0.15 * (words - 1));
+}
+
+/**
+ * Keyed symbols that are written far more often than their neighbours on
+ * the same key row, raised further still: "arrow" leads with →, then ←, ↔
+ * and ⇒, ahead of ↑ and ↓, whose shorter names would otherwise win.
+ */
+const WRITTEN_MOST: Readonly<Record<string, number>> = {
+  '\\to': 2.2,
+  '\\leftarrow': 1.8,
+  '\\leftrightarrow': 2,
+  '\\Rightarrow': 1.5,
+};
+
+/** Built-in entries indexed per task while the search index builds. */
+const INDEX_SLICE = 64;
 
 let enginePromise: Promise<SearchEngine | null> | null = null;
 
@@ -120,8 +149,11 @@ export function loadSearchEngine(): Promise<SearchEngine | null> {
       ]);
       if (indexEntries === null) return null;
       const mini = new MiniSearch({ fields: ['d', 'a'] });
-      mini.addAll(
+      // In slices, each its own task, so a key pressed while the index builds
+      // paints between two slices rather than after the whole index.
+      await mini.addAllAsync(
         indexEntries.map((entry, index) => ({ id: `s:${index}`, d: entry.d, a: entry.a ?? '' })),
+        { chunkSize: INDEX_SLICE },
       );
 
       // The user's own side of the index, kept in step with each store. The
@@ -163,27 +195,53 @@ export function loadSearchEngine(): Promise<SearchEngine | null> {
       track(LIBRARY);
       track(SHORTCUTS);
 
+      const keyed = new Set(CATEGORIES.flatMap((category) => category.items.map((item) => item.latex)));
+      const boosts = indexEntries.map((entry) => commonness(entry, keyed));
+
       return {
-        search: (query: string): SymbolEntry[] =>
-          mini
-            .search(query, {
-              prefix: true,
-              fuzzy: 0.15,
-              boost: { d: 3 }, // colloquial names outrank formal aliases
-              // Keep typo tolerance, but never let a fuzzy match on a boosted
-              // field outrank an exact match ("reals" must find ℝ, not \Re).
-              weights: { fuzzy: 0.2, prefix: 0.75 },
-              combineWith: 'AND',
-              // A gentle nudge for the user's own entries.
-              boostDocument: (docId) => (String(docId).startsWith('s:') ? 1 : 1.4),
-            })
-            .slice(0, MAX_RESULTS)
-            .map((result): SymbolEntry | undefined => {
-              const id = String(result.id);
-              if (id.startsWith('s:')) return indexEntries[Number(id.slice(2))];
-              return hits.get(id)?.();
-            })
-            .filter((entry): entry is SymbolEntry => entry !== undefined),
+        search: (query: string, all = false) => {
+          const found = mini.search(query, {
+            prefix: true,
+            fuzzy: 0.15,
+            boost: { d: 3 }, // colloquial names outrank formal aliases
+            // Keep typo tolerance, but never let a fuzzy match on a boosted
+            // field outrank an exact match ("reals" must find ℝ, not \Re).
+            weights: { fuzzy: 0.2, prefix: 0.75 },
+            combineWith: 'AND',
+            // Common built-ins first; the user's own entries rank as a key's
+            // symbol does.
+            boostDocument: (docId) => {
+              const id = String(docId);
+              return id.startsWith('s:') ? (boosts[Number(id.slice(2))] ?? 1) : 2;
+            },
+          });
+          // Two built-in entries a row would show alike – one glyph, one
+          // command (the integral template and the bare integral sign are
+          // both ∫ \int) – are one choice to the reader: the better-ranked
+          // stands for both, and the count is of rows, not of entries.
+          const commands = new Set<string>();
+          const entries: SymbolEntry[] = [];
+          let total = 0;
+          for (const result of found) {
+            const id = String(result.id);
+            if (id.startsWith('s:')) {
+              const entry = indexEntries[Number(id.slice(2))];
+              if (entry === undefined) continue;
+              const looks = `${entry.u} ${shownCommand(entry.c)}`;
+              if (commands.has(looks)) continue;
+              commands.add(looks);
+              total++;
+              if (all || entries.length < SHOW_ALL_UP_TO) entries.push(entry);
+            } else {
+              total++;
+              if (!all && entries.length >= SHOW_ALL_UP_TO) continue;
+              const entry = hits.get(id)?.();
+              if (entry !== undefined) entries.push(entry);
+            }
+          }
+          if (!all && total > SHOW_ALL_UP_TO) entries.length = Math.min(entries.length, MAX_RESULTS);
+          return { entries, total: Math.max(total, entries.length) };
+        },
       };
     } catch (error) {
       console.error('Symbol search is unavailable:', error);
@@ -200,6 +258,10 @@ export interface SearchCombobox {
   count: HTMLParagraphElement;
   listbox: HTMLUListElement;
   empty: HTMLParagraphElement;
+  /** "Draw instead", shown with the no-matches note when drawing is on offer. */
+  drawInstead: HTMLButtonElement;
+  /** Whether "Draw instead" is showing. */
+  isOfferingDraw: () => boolean;
   /** Close the list and orphan any search still pending or in flight. */
   close: () => void;
   /** Whether the list or the no-matches note is showing. */
@@ -210,6 +272,8 @@ export interface SearchCombobox {
    * box has been refocused and must not close.
    */
   keepFocusFromField: (event: FocusEvent) => boolean;
+  /** Send focus to the equation field on purpose, which the grace above must not undo. */
+  focusField: () => void;
 }
 
 /**
@@ -222,14 +286,25 @@ const COMBOBOX_CLASSES = {
     count: 'symbol-search__count',
     list: 'symbol-search__list',
     empty: 'symbol-search__empty',
+    draw: 'symbol-search__draw',
   },
   'quick-search': {
     input: 'quick-search__input',
     count: 'quick-search__count',
     list: 'quick-search__list',
     empty: 'quick-search__empty',
+    draw: 'quick-search__draw',
   },
 } as const;
+
+/**
+ * "3 results", or "8 of 24 results" when the list shows only the best: the
+ * line says where the list ends and that a longer query narrows it.
+ */
+function resultCount(shown: number, total: number): string {
+  if (total > shown) return `${shown} of ${total} results`;
+  return `${shown} result${shown === 1 ? '' : 's'}`;
+}
 
 /** Longer than MathLive's deferred field focus, shorter than a keypress. */
 const FIELD_REFOCUS_GRACE_MS = 150;
@@ -240,12 +315,16 @@ export interface SearchComboboxOptions {
   /**
    * Where focus goes after Enter inserts: 'stay' keeps it in the box so the
    * next search costs nothing; 'field' hands it to the equation field.
+   * Asked at each Enter, since the Symbols box answers differently when
+   * Ctrl+/ brought the user there from the field.
    */
-  afterEnter: 'stay' | 'field';
-  /** Called when the results list opens or closes. */
+  afterEnter: () => 'stay' | 'field';
+  /** Called when the results list or the no-matches note opens or closes. */
   onListToggle?: (open: boolean) => void;
   /** Called after every insertion, whichever way it was made. */
   onInserted?: () => void;
+  /** Offered with the no-matches note: go and draw the symbol instead. */
+  onDraw?: () => void;
 }
 
 /**
@@ -256,7 +335,7 @@ export interface SearchComboboxOptions {
  */
 function createSearchCombobox(
   editor: EditorController,
-  { prefix, afterEnter, onListToggle, onInserted }: SearchComboboxOptions,
+  { prefix, afterEnter, onListToggle, onInserted, onDraw }: SearchComboboxOptions,
 ): SearchCombobox {
   const classes = COMBOBOX_CLASSES[prefix];
   const label = document.createElement('label');
@@ -276,7 +355,7 @@ function createSearchCombobox(
   input.spellcheck = false;
 
   // A visible "N results" caption above the list (the live announcement
-  // below says the same for screen readers, so this one stays quiet).
+  // below says the same words for screen readers, so this one stays quiet).
   const count = document.createElement('p');
   count.className = classes.count;
   count.hidden = true;
@@ -290,10 +369,23 @@ function createSearchCombobox(
 
   const empty = document.createElement('p');
   empty.className = classes.empty;
-  empty.textContent = 'No matching symbols';
+  empty.textContent = NO_MATCH;
   empty.hidden = true;
 
+  // A search that finds nothing is often a symbol whose name is not known,
+  // which is what Draw is for.
+  const drawInstead = document.createElement('button');
+  drawInstead.type = 'button';
+  drawInstead.className = `btn btn--secondary btn--slim ${classes.draw}`;
+  drawInstead.textContent = 'Draw instead';
+  drawInstead.hidden = true;
+  if (onDraw) drawInstead.addEventListener('click', onDraw);
+
   let results: SymbolEntry[] = [];
+  /** How many matched in all; the list shows every match up to ten, else the best eight. */
+  let total = 0;
+  /** The query whose results are listed, for "Show all" to search again. */
+  let listedQuery = '';
   let activeIndex = 0;
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let announceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -303,21 +395,40 @@ function createSearchCombobox(
 
   const optionId = (index: number): string => `${prefix}-option-${index}`;
 
-  let listOpen = false;
+  // Whether the list or the no-matches note is showing: the owner makes
+  // room for either.
+  let showing = false;
+  const syncShowing = (): void => {
+    const now = !listbox.hidden || !empty.hidden;
+    if (now === showing) return;
+    showing = now;
+    onListToggle?.(now);
+  };
+  const setEmpty = (shown: boolean): void => {
+    empty.hidden = !shown;
+    drawInstead.hidden = !shown || onDraw === undefined;
+    syncShowing();
+  };
   const setListOpen = (open: boolean): void => {
     listbox.hidden = !open;
     count.hidden = !open;
     input.setAttribute('aria-expanded', String(open));
-    if (open === listOpen) return;
-    listOpen = open;
-    onListToggle?.(open);
+    syncShowing();
   };
 
+  // A list cut short ends in one more option, "Show all N", so the rest
+  // are a keypress away; it is an option like the rows above it, so the
+  // list stays a listbox that arrow keys and Enter move through.
+  const showAllId = `${prefix}-option-all`;
+  const hasShowAll = (): boolean => total > results.length;
+  const rowCount = (): number => results.length + (hasShowAll() ? 1 : 0);
+
   const setActive = (index: number): void => {
-    if (results.length === 0) return;
-    activeIndex = ((index % results.length) + results.length) % results.length;
+    const rows = rowCount();
+    if (rows === 0) return;
+    activeIndex = ((index % rows) + rows) % rows;
     setActiveOption(listbox, activeIndex);
-    input.setAttribute('aria-activedescendant', optionId(activeIndex));
+    input.setAttribute('aria-activedescendant', activeIndex < results.length ? optionId(activeIndex) : showAllId);
   };
 
   const close = (): void => {
@@ -327,25 +438,25 @@ function createSearchCombobox(
     clearTimeout(searchTimer);
     clearTimeout(announceTimer);
     setListOpen(false);
-    empty.hidden = true;
+    setEmpty(false);
     input.removeAttribute('aria-activedescendant');
   };
 
   const insertEntry = (entry: SymbolEntry, focusField: boolean): void => {
-    const name = displayName(entry);
-    editor.insert(entry.c, { focus: focusField });
-    // The user's own entries never join Recent (a 12-slot glyph
-    // convenience); their own most-recently-used order is the equivalent.
-    if (entry.libraryId !== undefined) {
-      recordLibraryUse(entry.libraryId);
-    } else if (entry.shortcutId !== undefined) {
-      recordShortcutUse(entry.shortcutId);
-    } else {
-      addRecent({ glyph: entry.u, label: name, latex: entry.c });
-    }
+    // Focus sent to the field on purpose; the refocus grace must not undo it.
+    if (focusField) focusedAt = -Infinity;
     // A queued result-count announcement must not overwrite this one.
     clearTimeout(announceTimer);
-    announce(`Inserted ${name}`);
+    // The user's own entries never join Recent (a 12-slot glyph
+    // convenience); their own most-recently-used order is the equivalent.
+    if (entry.own !== undefined) {
+      insertUserEntry(editor, entry.own, focusField);
+    } else {
+      const name = displayName(entry);
+      editor.insert(entry.c, { focus: focusField });
+      addRecent({ glyph: entry.u, label: name, latex: entry.c });
+      announce(`Inserted ${name}`);
+    }
     if (focusField) close(); // done searching, caret back in view
     onInserted?.();
   };
@@ -354,20 +465,21 @@ function createSearchCombobox(
     listbox.replaceChildren();
     if (results.length === 0) {
       setListOpen(false);
-      empty.hidden = input.value.trim() === '';
+      setEmpty(input.value.trim() !== '');
       input.removeAttribute('aria-activedescendant');
       return;
     }
-    empty.hidden = true;
+    setEmpty(false);
     results.forEach((entry, index) => {
       // The user's own hit has no single glyph: render the saved LaTeX
-      // itself. At most MAX_RESULTS rows, so eager rendering is fine here.
-      const own = entry.libraryId !== undefined || entry.shortcutId !== undefined;
+      // itself. Rows render eagerly: a short list is ten at most, and the
+      // user's own entries are few even in a full list.
+      const { own } = entry;
       const option = createOption({
         id: optionId(index),
         label: displayName(entry),
         ...(own ? { glyphLatex: entry.c } : { glyph: entry.u }),
-        command: own ? (entry.trigger !== undefined ? `\\${entry.trigger}` : '') : entry.c,
+        command: own ? (own.trigger !== undefined ? `\\${own.trigger}` : '') : entry.c,
       });
       // Keep the caret in the maths field: a click must not move focus first.
       option.addEventListener('mousedown', (event) => event.preventDefault());
@@ -375,9 +487,35 @@ function createSearchCombobox(
       option.addEventListener('mouseenter', () => setActive(index));
       listbox.appendChild(option);
     });
-    count.textContent = `${results.length} result${results.length === 1 ? '' : 's'}`;
+    if (hasShowAll()) {
+      const more = document.createElement('li');
+      more.id = showAllId;
+      more.className = 'symbol-list__option symbol-list__show-all';
+      more.setAttribute('role', 'option');
+      more.setAttribute('aria-selected', 'false');
+      more.textContent = `Show all ${total}`;
+      more.setAttribute('aria-label', `Show all ${total} results`);
+      more.addEventListener('mousedown', (event) => event.preventDefault());
+      more.addEventListener('click', () => void showAll());
+      more.addEventListener('mouseenter', () => setActive(results.length));
+      listbox.appendChild(more);
+    }
+    count.textContent = resultCount(results.length, total);
     setListOpen(true);
     setActive(0);
+  };
+
+  // Every match, with the highlight on the first row that was not shown
+  // before, so the reader carries on from where the short list ended.
+  const showAll = async (): Promise<void> => {
+    const engine = await loadSearchEngine();
+    if (engine === null || input.value.trim() !== listedQuery) return;
+    const firstNew = results.length;
+    ({ entries: results, total } = engine.search(listedQuery, true));
+    render();
+    setActive(firstNew);
+    clearTimeout(announceTimer);
+    announce(resultCount(results.length, total));
   };
 
   const runSearch = async (): Promise<void> => {
@@ -385,6 +523,7 @@ function createSearchCombobox(
     const generation = searchGeneration;
     if (query === '') {
       results = [];
+      total = 0;
       render();
       return;
     }
@@ -394,15 +533,14 @@ function createSearchCombobox(
     if (engine === null || generation !== searchGeneration || input.value.trim() !== query) {
       return;
     }
-    results = engine.search(query);
+    ({ entries: results, total } = engine.search(query));
+    listedQuery = query;
     render();
     clearTimeout(announceTimer);
     announceTimer = setTimeout(() => {
       if (input.value.trim() !== query) return;
       announce(
-        results.length === 0
-          ? 'No matching symbols'
-          : `${results.length} matching symbol${results.length === 1 ? '' : 's'}`,
+        results.length === 0 ? NO_MATCH : resultCount(results.length, total),
       );
     }, 400);
   };
@@ -438,10 +576,14 @@ function createSearchCombobox(
         return;
       }
       case 'Enter': {
+        if (listbox.hidden) return;
         const entry = results[activeIndex];
-        if (!listbox.hidden && entry) {
+        if (entry) {
           event.preventDefault();
-          insertEntry(entry, afterEnter === 'field');
+          insertEntry(entry, afterEnter() === 'field');
+        } else if (activeIndex === results.length && hasShowAll()) {
+          event.preventDefault();
+          void showAll();
         }
         return;
       }
@@ -456,6 +598,8 @@ function createSearchCombobox(
     count,
     listbox,
     empty,
+    drawInstead,
+    isOfferingDraw: () => !drawInstead.hidden,
     close,
     isShowingResults: () => !listbox.hidden || !empty.hidden,
     keepFocusFromField: (event: FocusEvent): boolean => {
@@ -465,12 +609,34 @@ function createSearchCombobox(
       setTimeout(() => input.focus(), 0);
       return true;
     },
+    focusField: () => {
+      focusedAt = -Infinity;
+      editor.focus();
+    },
   };
 }
 
+/**
+ * The Symbols box, as the quick search sees it: while the box is on screen,
+ * Ctrl+/ goes to it rather than opening a second "Find a symbol" over it.
+ */
+interface SymbolsBox {
+  isShowing: () => boolean;
+  /** Focus the box with its query selected, in the quick search's manner. */
+  enter: () => void;
+  /** Whether focus is in the box by way of `enter`. */
+  isEntered: () => boolean;
+  /** Clear the box; with `toField`, hand focus back to the equation field. */
+  leave: (toField: boolean) => void;
+}
+
+let symbolsBox: SymbolsBox | null = null;
+
 export interface SymbolSearchOptions {
-  /** Called when the results list opens or closes, so the caller can make room. */
+  /** Called when the results or the no-matches note show or go, so the caller can make room. */
   onListToggle?: (open: boolean) => void;
+  /** Offered when nothing matches: open Draw. */
+  onDraw?: () => void;
 }
 
 /**
@@ -479,40 +645,80 @@ export interface SymbolSearchOptions {
  */
 export function createSymbolSearch(
   editor: EditorController,
-  { onListToggle }: SymbolSearchOptions = {},
+  { onListToggle, onDraw }: SymbolSearchOptions = {},
 ): HTMLElement {
   const root = document.createElement('div');
   root.className = 'symbol-search';
 
+  // Set while the user is here by Ctrl+/ from elsewhere: the box then
+  // behaves as the quick search does – Enter inserts and goes back to the
+  // field, Escape goes straight back – until focus leaves it.
+  let fromShortcut = false;
   const search = createSearchCombobox(editor, {
     prefix: 'symbol-search',
-    afterEnter: 'stay',
+    afterEnter: () => (fromShortcut ? 'field' : 'stay'),
+    onInserted: () => {
+      if (fromShortcut) leave(false);
+    },
     ...(onListToggle ? { onListToggle } : {}),
+    ...(onDraw ? { onDraw } : {}),
   });
   const { input, close } = search;
+  input.setAttribute('aria-keyshortcuts', SEARCH_SHORTCUT_KEYS);
+
+  const leave = (toField: boolean): void => {
+    fromShortcut = false;
+    close();
+    input.value = '';
+    if (toField) search.focusField();
+  };
+  symbolsBox = {
+    // checkVisibility is missing outside a browser (the unit tests' DOM).
+    isShowing: () => !root.hidden && typeof input.checkVisibility === 'function' && input.checkVisibility(),
+    enter: () => {
+      fromShortcut = true;
+      input.scrollIntoView({ block: 'nearest' });
+      input.focus();
+      input.select();
+    },
+    isEntered: () => fromShortcut && document.activeElement === input,
+    leave,
+  };
 
   input.addEventListener('keydown', (event: KeyboardEvent) => {
     switch (event.key) {
       case 'Escape': {
         // Progressive: close the list, then clear the query, then return to
-        // the equation field (the palette's Escape convention).
+        // the equation field (the palette's Escape convention). Reached by
+        // Ctrl+/, it goes straight back, as the quick search does.
         event.preventDefault();
         event.stopPropagation();
-        if (search.isShowingResults()) {
+        if (fromShortcut) {
+          leave(true);
+        } else if (search.isShowingResults()) {
           close();
         } else if (input.value !== '') {
           input.value = '';
         } else {
-          editor.focus();
+          search.focusField();
         }
         return;
       }
       case 'Tab':
+        // Forward Tab reaches "Draw instead" when it is on offer.
+        if (!event.shiftKey && search.isOfferingDraw()) return;
         close();
         return;
       default:
         return;
     }
+  });
+  search.drawInstead.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+    input.focus();
   });
 
   // Close the list when focus genuinely leaves the search (not when it moves
@@ -522,6 +728,9 @@ export function createSymbolSearch(
   root.addEventListener('focusout', (event: FocusEvent) => {
     if (root.contains(event.relatedTarget as Node | null)) return;
     if (search.keepFocusFromField(event)) return;
+    // A visit by Ctrl+/ leaves nothing behind, as the quick search does not.
+    if (fromShortcut) input.value = '';
+    fromShortcut = false;
     close();
   });
 
@@ -536,7 +745,7 @@ export function createSymbolSearch(
   });
 
   root.append(search.label, input);
-  root.append(search.count, search.listbox, search.empty);
+  root.append(search.count, search.listbox, search.empty, search.drawInstead);
   return root;
 }
 
@@ -551,22 +760,35 @@ export interface QuickSearch {
 }
 
 /**
- * The quick search: a search box that opens directly under the equation
- * field, where the `\` finder's list appears, so a symbol can be found by
- * description without leaving the equation. It is transient – a pick inserts
- * at the caret, closes the box and puts focus back in the field; Escape or
- * Tab closes it without inserting, and so does focus leaving it. Always
- * reachable, whichever pieces of the workspace are switched off.
+ * The quick search: a search box that opens over the workspace, under the
+ * copy buttons and the tab bar, so a symbol can be found by description
+ * without leaving the equation. While the Symbols tab's own box is on
+ * screen it opens nothing and sends the user to that box instead, so the
+ * panel never shows two "Find a symbol" boxes. It is transient – a pick
+ * inserts at the caret, closes the box and puts focus back in the field;
+ * Escape or Tab closes it without inserting, and so does focus leaving it.
+ * Always reachable, whichever pieces of the workspace are switched off.
  */
-export function createQuickSearch(editor: EditorController): QuickSearch {
+export function createQuickSearch(
+  editor: EditorController,
+  { onDraw }: { onDraw?: () => void } = {},
+): QuickSearch {
   const root = document.createElement('div');
   root.className = 'quick-search';
   root.hidden = true;
 
   const search = createSearchCombobox(editor, {
     prefix: 'quick-search',
-    afterEnter: 'field',
+    afterEnter: () => 'field',
     onInserted: () => close(false),
+    ...(onDraw
+      ? {
+          onDraw: () => {
+            close(false);
+            onDraw();
+          },
+        }
+      : {}),
   });
   const { input } = search;
   input.setAttribute('aria-keyshortcuts', SEARCH_SHORTCUT_KEYS);
@@ -576,11 +798,19 @@ export function createQuickSearch(editor: EditorController): QuickSearch {
     search.close();
     root.hidden = true;
     input.value = '';
-    if (toField) editor.focus();
+    if (toField) search.focusField();
   }
 
   input.addEventListener('keydown', (event: KeyboardEvent) => {
     if (event.key !== 'Escape' && event.key !== 'Tab') return;
+    // Forward Tab reaches "Draw instead" when it is on offer.
+    if (event.key === 'Tab' && !event.shiftKey && search.isOfferingDraw()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close(true);
+  });
+  search.drawInstead.addEventListener('keydown', (event: KeyboardEvent) => {
+    if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopPropagation();
     close(true);
@@ -592,25 +822,33 @@ export function createQuickSearch(editor: EditorController): QuickSearch {
     close(false);
   });
 
-  root.append(search.label, input, search.count, search.listbox, search.empty);
+  root.append(search.label, input, search.count, search.listbox, search.empty, search.drawInstead);
 
   return {
     root,
     open: () => {
+      if (symbolsBox?.isShowing()) {
+        symbolsBox.enter();
+        return;
+      }
       root.hidden = false;
       input.value = '';
       input.focus();
       root.scrollIntoView({ block: 'nearest' });
     },
-    close,
-    isOpen: () => !root.hidden,
+    close: (toField: boolean) => {
+      if (!root.hidden) close(toField);
+      else if (symbolsBox?.isEntered()) symbolsBox.leave(toField);
+    },
+    isOpen: () => !root.hidden || symbolsBox?.isEntered() === true,
   };
 }
 
 /**
  * Install the panel-wide `Ctrl+/` (`Cmd+/` on a Mac) shortcut: open the
- * quick search under the equation field from anywhere in the panel, or,
- * pressed again while it is open, close it and go back to the field.
+ * quick search (or go to the Symbols box, while that is on screen) from
+ * anywhere in the panel, or, pressed again while it is open, close it and
+ * go back to the field.
  *
  * Matched on `key`, not `code`: `/` sits on different physical keys across
  * layouts, and neither Ctrl nor Cmd changes the character it produces (the
