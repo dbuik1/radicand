@@ -130,12 +130,12 @@ export async function blackboardLettersUseTheKatexAmsFace(page) {
 }
 
 /**
- * The checks above can fail: the serif a face-less image falls back to
- * draws a glyph they tell apart from the face. Drawing the image without
- * its faces does not show this everywhere, since some Chrome builds let
- * an SVG image use faces the page has already loaded.
+ * The checks above can fail: the R of another face is told apart from the
+ * blackboard R. The other face is a bundled one, since a machine with no
+ * system fonts falls back to a face the page has loaded, and a face-less
+ * image can then draw the right glyph anyway.
  */
-export async function aFallbackSerifFailsTheGlyphCheck(page) {
+export async function anotherFaceFailsTheGlyphCheck(page) {
   const boxes = await page.evaluate(async (face) => {
     const inkBox = (font, char) => {
       const canvas = document.createElement("canvas");
