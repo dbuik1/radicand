@@ -20,6 +20,9 @@ import { createCopyControls, createCopyStatus } from './output';
 import { bindPart, bindToSettings, isPartShown } from './part-visibility';
 import { onSpeakingChange, onSpeechEvent, speakAloud, stopSpeaking, warmUpSpeech } from './speech';
 
+/** Shown and spoken when this computer has no voice that reads offline. */
+const NO_VOICE_MESSAGE = "No voice installed. Add one in your system's speech settings.";
+
 export function createActionsBar(editor: EditorController): HTMLElement {
   const zone = document.createElement('div');
   zone.className = 'actions';
@@ -70,6 +73,7 @@ export function createActionsBar(editor: EditorController): HTMLElement {
   onSpeechEvent((event) => {
     if (event === 'start') announce('Speaking equation');
     else if (event === 'end') announce('Finished speaking');
+    else if (event === 'no-voice') report(NO_VOICE_MESSAGE, 'error');
     else report('Speech could not play. Check that sound is on and a voice is installed.', 'error');
   });
 

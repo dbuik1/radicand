@@ -30,6 +30,8 @@ export const DEFAULT_SETTINGS: Settings = {
   equationScale: 1,
   speechRuleSet: 'clearspeak',
   speechVerbosity: 'medium',
+  speechVoice: '',
+  speechRate: 1,
   commandDelay: 100,
   slashFraction: true,
   slashHintShown: false,
@@ -145,6 +147,17 @@ function normaliseOpenGroups(value: unknown): Record<string, boolean> {
   );
 }
 
+/** Speaking rates Read aloud accepts, as multiples of normal speed. */
+export const SPEECH_RATE_MIN = 0.5;
+export const SPEECH_RATE_MAX = 2;
+
+/** A stored rate clamped to the offered range, to one decimal place. */
+function normaliseSpeechRate(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_SETTINGS.speechRate;
+  const clamped = Math.min(SPEECH_RATE_MAX, Math.max(SPEECH_RATE_MIN, value));
+  return Math.round(clamped * 10) / 10;
+}
+
 /** Coerce stored data back into a valid Settings object, tolerating gaps. */
 function normalise(raw: unknown): Settings {
   // `defaultFormat` is the pre-split legacy key; fall back to it for copy.
@@ -177,6 +190,8 @@ function normalise(raw: unknown): Settings {
       ['terse', 'medium', 'verbose'],
       DEFAULT_SETTINGS.speechVerbosity,
     ),
+    speechVoice: typeof r.speechVoice === 'string' ? r.speechVoice : DEFAULT_SETTINGS.speechVoice,
+    speechRate: normaliseSpeechRate(r.speechRate),
     commandDelay:
       typeof r.commandDelay === 'number' && r.commandDelay >= 0
         ? r.commandDelay

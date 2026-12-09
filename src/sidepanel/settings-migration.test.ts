@@ -115,3 +115,30 @@ describe('settings from before the interface parts', () => {
     expect((await loadFrom({ symbolsOpen: true })).loaded.parts.symbolSearch).toBe(true);
   });
 });
+
+describe('speech voice and rate', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('start at the automatic voice and normal speed for a record without them', async () => {
+    const { loaded } = await loadFrom(SAVED_BY_1_2_0);
+    expect(loaded).toMatchObject({ speechVoice: '', speechRate: 1 });
+  });
+
+  it('keep a saved voice and rate', async () => {
+    const { loaded } = await loadFrom({ ...SAVED_BY_1_2_0, speechVoice: 'Daniel', speechRate: 1.7 });
+    expect(loaded).toMatchObject({ speechVoice: 'Daniel', speechRate: 1.7 });
+  });
+
+  it('clamp a rate outside 0.5 to 2 and drop values of the wrong type', async () => {
+    const fast = await loadFrom({ ...SAVED_BY_1_2_0, speechRate: 9 });
+    expect(fast.loaded.speechRate).toBe(2);
+    const slow = await loadFrom({ ...SAVED_BY_1_2_0, speechRate: 0.1 });
+    expect(slow.loaded.speechRate).toBe(0.5);
+    const wrong = await loadFrom({ ...SAVED_BY_1_2_0, speechRate: 'fast', speechVoice: 3 });
+    expect(wrong.loaded).toMatchObject({ speechVoice: '', speechRate: 1 });
+  });
+});

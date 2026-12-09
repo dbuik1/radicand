@@ -28,6 +28,7 @@
 import type { Settings } from '../types';
 import { assetUrl } from './runtime';
 import { getSettings, onSettingsChange } from './settings';
+import { browserLanguage, chooseVoice, currentVoices, voicesReady } from './voices';
 
 /** The SRE surface we use, from the ambient declaration in src/types. */
 type SreModule = typeof import('speech-rule-engine');
@@ -111,6 +112,8 @@ export interface SpeechRulesHost {
   textToSpeechRulesOptions: Record<string, unknown>;
   /** Any value but `''` makes MathLive add SSML markup to the options. */
   textToSpeechMarkup: string;
+  /** Plays what the field's own speak commands say (Alt+Ctrl+Arrow keys). */
+  speakHook: (text: string) => void;
 }
 
 let rulesHost: SpeechRulesHost | null = null;
@@ -122,6 +125,9 @@ const styleListeners = new Set<() => void>();
  */
 export function shareSpeechRules(host: SpeechRulesHost): void {
   rulesHost = host;
+  // MathLive's own hook lets the browser pick any voice, a remote one
+  // included; the field's speak commands go through the local voice too.
+  host.speakHook = (text) => void speakText(sanitiseSpeech(text));
 }
 
 /**
@@ -238,10 +244,12 @@ const speakingListeners = new Set<(speaking: boolean) => void>();
 
 /**
  * What the engine reported for the current utterance: audio began
- * (`start`), played to the end (`end`), or could not play (`error`). A
- * user's own Stop is not reported here – the caller already knows.
+ * (`start`), played to the end (`end`), or could not play (`error`); or
+ * that nothing was sent because this computer has no local voice
+ * (`no-voice`). A user's own Stop is not reported here – the caller
+ * already knows.
  */
-export type SpeechEvent = 'start' | 'end' | 'error';
+export type SpeechEvent = 'start' | 'end' | 'error' | 'no-voice';
 const eventListeners = new Set<(event: SpeechEvent) => void>();
 
 function setSpeaking(next: boolean): void {
@@ -280,21 +288,35 @@ export async function speakAloud(
   fallback: () => string,
 ): Promise<string> {
   const text = await generateSpeech(mathml, fallback);
-  if (!text) return text;
-  if (typeof speechSynthesis === 'undefined') {
+  if (text) await speakText(text);
+  return text;
+}
+
+/**
+ * Play spoken text through a voice that runs on this computer, at the
+ * user's rate. Remote voices send the text over the network, so when no
+ * local voice exists nothing is sent and `no-voice` is reported instead.
+ */
+async function speakText(text: string): Promise<void> {
+  if (typeof speechSynthesis === 'undefined' || !speechSynthesis) {
     // No engine at all: the caller asked for audio and none can play.
     emitSpeechEvent('error');
-    return text;
+    return;
+  }
+  const settings = getSettings();
+  const voice = chooseVoice(await voicesReady(), settings.speechVoice, browserLanguage());
+  if (!voice) {
+    emitSpeechEvent('no-voice');
+    return;
   }
 
   speechSynthesis.cancel();
   // The TTS-only rewrite goes to the utterance, never to the returned text.
   const utterance = new SpeechSynthesisUtterance(ttsPronunciation(text));
-  utterance.lang = 'en-GB';
-  // Pin an English voice when one is available. Without this the platform may
-  // fall back to a non-English default that mis-says lone letters (e.g. "a").
-  const voice = preferredEnglishVoice();
-  if (voice) utterance.voice = voice;
+  // Always pinned: with no voice set the browser may choose a remote one.
+  utterance.voice = voice;
+  utterance.lang = voice.lang;
+  utterance.rate = settings.speechRate;
   // Track playback for the Read aloud toggle. `end` fires on natural completion
   // AND after cancel(); `error` covers engines that reject instead. Only the
   // current utterance may flip the state back off or report its lifecycle:
@@ -319,22 +341,6 @@ export async function speakAloud(
   });
   setSpeaking(true);
   speechSynthesis.speak(utterance);
-  return text;
-}
-
-/**
- * Pick a locally-installed English voice, preferring en-GB then any English.
- * Returns null if the voice list has not populated yet (it loads
- * asynchronously), in which case the utterance's `lang` still steers selection.
- */
-function preferredEnglishVoice(): SpeechSynthesisVoice | null {
-  if (typeof speechSynthesis === 'undefined') return null;
-  const voices = speechSynthesis.getVoices();
-  return (
-    voices.find((v) => v.lang === 'en-GB') ??
-    voices.find((v) => v.lang?.toLowerCase().startsWith('en')) ??
-    null
-  );
 }
 
 /** Stop any in-progress spoken output. */
@@ -351,6 +357,8 @@ export function stopSpeaking(): void {
  * Idempotent. Failure is non-fatal – the fallback covers it.
  */
 export function warmUpSpeech(): void {
+  // Asking for the voice list starts the browser loading it.
+  currentVoices();
   void loadSre().then((sre) => {
     if (sre) void ensureEngine(sre, getSettings()).catch(() => undefined);
   });

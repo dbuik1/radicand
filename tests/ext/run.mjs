@@ -1180,9 +1180,23 @@ try {
     // Read aloud sends the speech engine's own wording to the synthesiser,
     // not the field's fallback text (which says "x squared" as "x  squared"
     // with quoted, capitalised letters).
+    // Headless Chromium has no voices; offer one local and one remote voice
+    // as Chrome lists them on a desktop, so the choice between them is real.
     await page.evaluate(() => {
       window.__spoken = [];
-      speechSynthesis.speak = (utterance) => window.__spoken.push(utterance.text);
+      window.__voices = [
+        { name: 'Google UK English Female', lang: 'en-GB', localService: false, default: true, voiceURI: 'Google UK English Female' },
+        { name: 'Daniel', lang: 'en-GB', localService: true, default: false, voiceURI: 'Daniel' },
+      ];
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) {
+          this.text = text;
+          this.voice = null;
+        }
+        addEventListener() {}
+      };
+      speechSynthesis.getVoices = () => window.__voices;
+      speechSynthesis.speak = (utterance) => window.__spoken.push(utterance);
     });
     const spokenFor = async (latex) => {
       await page.evaluate((value) => {
@@ -1191,7 +1205,7 @@ try {
       }, latex);
       await page.locator('.actions-bar > button.btn--secondary').click();
       await page.waitForFunction(() => window.__spoken.length > 0, null, { timeout: 10000 });
-      const text = await page.evaluate(() => window.__spoken[0]);
+      const text = await page.evaluate(() => window.__spoken[0].text);
       // The button is a toggle: put it back to rest for the next reading.
       await page.locator('.actions-bar > button.btn--secondary').click();
       return text;
@@ -1200,6 +1214,25 @@ try {
     check('Read aloud says a simple fraction in ClearSpeak', half === 'one half', half);
     const quadratic = await spokenFor('x^2+3x');
     check('Read aloud says a power and a product in ClearSpeak', quadratic === 'x squared plus 3 x', quadratic);
+    const voiceUsed = await page.evaluate(() => window.__spoken[0]?.voice?.name);
+    check('Read aloud uses the local voice, never the remote one', voiceUsed === 'Daniel', voiceUsed);
+
+    // With only remote voices, nothing goes to the synthesiser and the
+    // result line says what to install.
+    await page.evaluate(() => {
+      window.__voices = window.__voices.filter((voice) => !voice.localService);
+      window.__spoken.length = 0;
+      document.querySelector('math-field').setValue('x');
+    });
+    await page.locator('.actions-bar > button.btn--secondary').click();
+    const noVoice = await page
+      .waitForFunction(() => /No voice installed/.test(document.querySelector('.actions-bar__status')?.textContent ?? ''), null, { timeout: 5000 })
+      .then(() => true, () => false);
+    check(
+      'with only remote voices Read aloud sends nothing and says so',
+      noVoice && (await page.evaluate(() => window.__spoken.length)) === 0,
+      await page.evaluate(() => document.querySelector('.actions-bar__status')?.textContent),
+    );
 
     // The field's own spoken text – what a screen reader hears as the caret
     // moves – comes from the same engine, in the same style, and follows

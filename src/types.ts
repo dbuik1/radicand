@@ -54,6 +54,13 @@ export interface Settings {
   speechRuleSet: SpeechRuleSet;
   speechVerbosity: SpeechVerbosity;
   /**
+   * `voiceURI` of the local voice Read aloud uses; empty for the automatic
+   * choice. A voice this computer lacks falls back to the automatic one.
+   */
+  speechVoice: string;
+  /** Read aloud's speaking rate, 0.5 to 2 times normal. */
+  speechRate: number;
+  /**
    * Debounce (ms) before a typed `\`-command auto-accepts / auto-boxes its
    * placeholders. Higher gives more time to instead keep typing the argument
    * raw; 0 effectively disables the wait.

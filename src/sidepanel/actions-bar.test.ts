@@ -70,6 +70,15 @@ describe('failures beside the equation', () => {
     expect(alert()).toBe(message);
   });
 
+  it('shows and speaks what to install when no voice runs on this computer', () => {
+    document.body.appendChild(createActionsBar(stubEditor(false)));
+    for (const listener of speechListeners) listener('no-voice');
+    const message = "No voice installed. Add one in your system's speech settings.";
+    expect(line().textContent).toBe(message);
+    expect(line().classList.contains('actions-bar__status--error')).toBe(true);
+    expect(alert()).toBe(message);
+  });
+
   it('shows and speaks why Save to library has nothing to save', () => {
     document.body.appendChild(createActionsBar(stubEditor(true)));
     const host = { show: () => document.createElement('div'), hide: () => {} };

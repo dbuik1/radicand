@@ -26,7 +26,12 @@ const { onSpeechStyleChange, shareSpeechRules, speakAloud, speechEngineOptions, 
 const { getSettings } = await import('./settings');
 
 /** MathLive's static speech settings, as the panel hands them over. */
-const host = { textToSpeechRules: 'mathlive', textToSpeechRulesOptions: {}, textToSpeechMarkup: '' };
+const host = {
+  textToSpeechRules: 'mathlive',
+  textToSpeechRulesOptions: {},
+  textToSpeechMarkup: '',
+  speakHook: (_text: string): void => undefined,
+};
 shareSpeechRules(host);
 
 describe('the field speaks through the same engine as Read aloud', () => {
