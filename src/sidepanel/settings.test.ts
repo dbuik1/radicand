@@ -43,6 +43,15 @@ describe('settings (no chrome.storage available)', () => {
     expect(junk.copyFormat).toBe(DEFAULT_SETTINGS.copyFormat);
   });
 
+  it('keeps every Show as format, which the copy format does not offer', async () => {
+    for (const format of ['asciimath', 'typst', 'speech', 'braille'] as const) {
+      expect((await updateSettings({ displayFormat: format })).displayFormat).toBe(format);
+    }
+    const copy = await updateSettings({ copyFormat: 'braille' } as never);
+    expect(copy.copyFormat).toBe(DEFAULT_SETTINGS.copyFormat);
+    await updateSettings({ displayFormat: DEFAULT_SETTINGS.displayFormat });
+  });
+
   it('drops the keys of retired settings when older storage still carries them', async () => {
     // `compact` and `settingsOpen` are keys of settings that no longer
     // exist; a stored object from before their removal must normalise to

@@ -5,6 +5,15 @@
 /** Output formats the user can copy or view in the source pane. */
 export type OutputFormat = 'mathml' | 'latex';
 
+/** Text formats MathLive writes from the field. */
+export type TextFormat = OutputFormat | 'asciimath' | 'typst';
+
+/**
+ * Formats the source box can show: the text formats, plus the spoken text
+ * and Nemeth braille that Speech Rule Engine produces.
+ */
+export type DisplayFormat = TextFormat | 'speech' | 'braille';
+
 /**
  * Theme options. `system` follows the OS light/dark preference; the explicit
  * values override it. `forced-colors` is always honoured on top.
@@ -42,7 +51,7 @@ export type InterfacePart =
 
 export interface Settings {
   /** Format shown in the source/preview box (and edited there). */
-  displayFormat: OutputFormat;
+  displayFormat: DisplayFormat;
   /** Format written to the clipboard by Copy. */
   copyFormat: OutputFormat;
   /** Colour theme; see {@link Theme}. */

@@ -24,6 +24,9 @@
  *   waiting, so those options must always equal the ones set here; and the
  *   engine's own state, not only a cache, decides whether it needs setting
  *   up again.
+ * - The same engine makes Nemeth braille ({@link brailleText}). It is in
+ *   braille mode only inside one synchronous run, and every speech setup
+ *   names its modality, so speech never comes out as braille.
  */
 import type { Settings } from '../types';
 import { assetUrl } from './runtime';
@@ -206,12 +209,12 @@ onSettingsChange((settings) => {
 });
 
 /**
- * Generate a spoken-text string for the given MathML.
+ * The spoken text for the given MathML, in the user's speech style.
  *
  * Tries SRE first; on any failure (not loaded, engine error) calls `fallback`
  * – MathLive's built-in spoken text – so callers always get a usable string.
  */
-async function generateSpeech(
+export async function spokenText(
   mathml: string,
   fallback: () => string,
 ): Promise<string> {
@@ -226,6 +229,57 @@ async function generateSpeech(
     console.error('SRE speech generation failed; using fallback:', error);
   }
   return sanitiseSpeech(fallback());
+}
+
+/** Resolves once SRE has the Nemeth locale maps. */
+let nemethLoaded: Promise<unknown> | null = null;
+
+/** Every character of Nemeth output is a braille cell or a space. */
+const BRAILLE_ONLY = /^[\u2800-\u28FF\s]+$/;
+
+/**
+ * The Nemeth braille for the given MathML, as Unicode braille cells.
+ *
+ * The engine is the one that speaks, so it is in braille mode only inside
+ * one synchronous run: switch, translate, switch back. Nothing else on the
+ * page can run in between, so neither Read aloud nor the field's own
+ * announcements can catch it in braille. The Nemeth maps load first, while
+ * the engine stays set up for speech. Rejects when SRE is unavailable or the
+ * result is not braille.
+ */
+export async function brailleText(mathml: string): Promise<string> {
+  const sre = await loadSre();
+  if (!sre) throw new Error('Speech Rule Engine is unavailable');
+  await ensureEngine(sre, getSettings());
+  const braille = {
+    ...speechEngineOptions(getSettings()),
+    locale: 'nemeth',
+    modality: 'braille',
+    domain: 'default',
+    style: 'default',
+  };
+  if (!nemethLoaded) {
+    // Naming the locale starts its fetch; setting speech straight back
+    // leaves the engine speaking while the maps arrive.
+    void sre.setupEngine(braille);
+    void sre.setupEngine(speechEngineOptions(getSettings()));
+    nemethLoaded = sre.engineReady().catch((error: unknown) => {
+      nemethLoaded = null;
+      throw error;
+    });
+  }
+  await nemethLoaded;
+  // Read after the wait: the speech style may have changed meanwhile.
+  const speech = speechEngineOptions(getSettings());
+  let cells: string;
+  try {
+    void sre.setupEngine(braille);
+    cells = sre.toSpeech(mathml).trim();
+  } finally {
+    void sre.setupEngine(speech);
+  }
+  if (!BRAILLE_ONLY.test(cells)) throw new Error('Speech Rule Engine returned no braille');
+  return cells;
 }
 
 /**
@@ -282,7 +336,7 @@ export async function speakAloud(
   mathml: string,
   fallback: () => string,
 ): Promise<string> {
-  const text = await generateSpeech(mathml, fallback);
+  const text = await spokenText(mathml, fallback);
   if (!text) return text;
   if (typeof speechSynthesis === 'undefined') {
     // No engine at all: the caller asked for audio and none can play.

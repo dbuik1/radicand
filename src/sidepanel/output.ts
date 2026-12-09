@@ -85,16 +85,18 @@ export async function copyToClipboard(payload: ClipboardPayload): Promise<void> 
 }
 
 /**
- * A labelled `<select>` for choosing a format. Reused for the "Copy as" control
- * here and the "Show as" control in the source view. Keeps itself in sync if
- * the underlying setting changes elsewhere.
+ * A labelled `<select>` for choosing a format, used for "Show as" in the
+ * source view. Keeps itself in sync if the underlying setting changes
+ * elsewhere.
  */
-export function createFormatSelect(options: {
+export function createFormatSelect<T extends string>(options: {
   id: string;
   label: string;
-  formats: readonly OutputFormat[];
-  get: () => OutputFormat;
-  set: (format: OutputFormat) => void;
+  formats: readonly T[];
+  /** The format's name as the option shows it. */
+  name: (format: T) => string;
+  get: () => T;
+  set: (format: T) => void;
 }): HTMLElement {
   const wrap = document.createElement('span');
   wrap.className = 'format-select';
@@ -108,14 +110,13 @@ export function createFormatSelect(options: {
   select.id = options.id;
   select.className = 'format-select__control';
   for (const id of options.formats) {
-    const meta = FORMATS.find((f) => f.id === id);
     const el = document.createElement('option');
     el.value = id;
-    el.textContent = meta?.label ?? id;
+    el.textContent = options.name(id);
     if (id === options.get()) el.selected = true;
     select.appendChild(el);
   }
-  select.addEventListener('change', () => options.set(select.value as OutputFormat));
+  select.addEventListener('change', () => options.set(select.value as T));
 
   onSettingsChange(() => {
     const value = options.get();
@@ -248,17 +249,36 @@ async function copyEquation(
   trigger?: HTMLElement,
   format: OutputFormat = getSettings().copyFormat,
 ): Promise<void> {
+  const meta = FORMATS.find((f) => f.id === format);
+  await copyAndReport(editor, meta?.announceName ?? format, () => buildPayload(editor, format), trigger);
+}
+
+/**
+ * Copy what `build` makes from the equation and report the result, shown
+ * and spoken: "Copied as {name}. Paste into your document." Shared by the
+ * Copy buttons, Alt+C and the source view's Copy, so every copy reads the
+ * same. `trigger`, when given, gets focus back afterwards.
+ */
+export async function copyAndReport(
+  editor: EditorController,
+  name: string,
+  build: () => ClipboardPayload | Promise<ClipboardPayload>,
+  trigger?: HTMLElement,
+): Promise<void> {
   if (editor.isEmpty()) {
     const empty = 'Nothing to copy. The equation is empty.';
     report(empty, 'error');
     return;
   }
 
-  const meta = FORMATS.find((f) => f.id === format);
-
   try {
-    await copyToClipboard(buildPayload(editor, format));
-    const copied = `Copied as ${meta?.announceName ?? format}. Paste into your document.`;
+    const payload = await build();
+    if (!payload.plain) {
+      report(`${name} is not available.`, 'error');
+      return;
+    }
+    await copyToClipboard(payload);
+    const copied = `Copied as ${name}. Paste into your document.`;
     report(copied);
   } catch (error) {
     console.error('Copy failed:', error);
