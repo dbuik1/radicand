@@ -356,7 +356,7 @@
 }
 
 /* ---- High-contrast theme (explicit user choice) -------------------------- */
-/* vs #000000: text/borders 21:1 · accent 14.9:1 (black on accent 14.9:1) ·
+/* vs #000000: text/borders 21:1 · accent and focus 14.9:1 (black on accent 14.9:1) ·
    danger 7.6:1. No surfaces or tints: structure comes from 1px white
    borders; the accent-tint token resolves to the accent itself so selection
    fills stay visible. */
@@ -374,10 +374,11 @@
   --color-accent-active: #ffeb85;
   --color-accent-tint: #ffd60a;
   --color-accent-text: #000000;
-  /* Cyan, not the yellow accent, so the ring shows on accent-filled
-     controls: 16.7:1 on black. The equation field's ring and sign take it
-     too, so focus has one colour here as in the other themes. */
-  --color-focus: #00e5ff;
+  /* The accent, as in the light and dark themes, so focus and selection
+     are one colour on every control and the field: 14.9:1 on black. The
+     ring's 2px offset leaves a black gap that sets it apart from an
+     accent-filled control. */
+  --color-focus: #ffd60a;
   --color-danger: #ff6b6b;
   --color-slider-track: #ffffff;
   --color-kbd-border: #ffffff;
@@ -3108,8 +3109,22 @@ a:not(.skip-link, .shortcut-list__link):hover {
     grid-column: 1 / -1;
   }
 
-  .palette__grid {
+  .palette__grid,
+  .palette__panel:has(> .matrix-sizes) {
     grid-template-columns: repeat(auto-fill, 44px);
+  }
+
+  /* Text, forms and lists stop at a reading width, so a line or a row is
+     never stretched across the window; the keys keep the full width, where
+     more of them fit on a line. */
+  .mode:not(.mode--symbols),
+  .panel-body > .source {
+    width: 100%;
+    max-width: calc(680px + 2 * var(--space-4));
+  }
+
+  .panel-body > .source {
+    max-width: 680px;
   }
 }
 
