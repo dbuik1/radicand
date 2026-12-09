@@ -513,6 +513,7 @@ function buildGrid(
   editor: EditorController,
   items: PaletteItem[],
   label: string,
+  { wholeRows = false }: { wholeRows?: boolean } = {},
 ): HTMLElement {
   const grid = document.createElement('div');
   grid.className = 'palette__grid';
@@ -543,11 +544,39 @@ function buildGrid(
     grid.appendChild(empty);
     return grid;
   }
-  wireRovingTabindex(grid, buttons, {
+  const roving = wireRovingTabindex(grid, buttons, {
     columns: () => measureColumns(buttons),
     onEscape: () => editor.focus(),
   });
+  if (wholeRows) showWholeRows(grid, buttons, roving.reset);
   return grid;
+}
+
+/** The one Recent grid being fitted to whole rows; a refresh replaces it. */
+let wholeRowsObserver: ResizeObserver | undefined;
+
+/**
+ * Show only as many keys as fill whole rows at the grid's current width, so
+ * a list that is a convenience, not a catalogue, never ends in a short row.
+ * A list shorter than one row shows whole. The hidden keys leave `buttons`
+ * (read live by the roving tabindex), so the arrow keys never land on one.
+ */
+function showWholeRows(grid: HTMLElement, buttons: HTMLButtonElement[], reset: () => void): void {
+  if (typeof ResizeObserver === 'undefined') return;
+  const all = [...buttons];
+  const fit = (): void => {
+    const template = getComputedStyle(grid).gridTemplateColumns;
+    if (template === 'none' || template === '') return; // not laid out
+    const columns = template.split(' ').length;
+    const keep = all.length <= columns ? all.length : all.length - (all.length % columns);
+    if (keep === buttons.length) return;
+    all.forEach((btn, index) => (btn.hidden = index >= keep));
+    buttons.splice(0, buttons.length, ...all.slice(0, keep));
+    reset();
+  };
+  wholeRowsObserver?.disconnect();
+  wholeRowsObserver = new ResizeObserver(fit);
+  wholeRowsObserver.observe(grid);
 }
 
 /**
@@ -648,7 +677,7 @@ function buildCategoryTabs(editor: EditorController): HTMLElement {
       panel.appendChild(buildStyleKeys(editor));
     } else {
       const items = index === 0 ? getRecent() : CATEGORIES[index - 1]!.items;
-      panel.appendChild(buildGrid(editor, items, `${name} symbols`));
+      panel.appendChild(buildGrid(editor, items, `${name} symbols`, { wholeRows: index === 0 }));
     }
 
     panels.push(panel);
@@ -661,7 +690,7 @@ function buildCategoryTabs(editor: EditorController): HTMLElement {
   // the symbol just used now sits.
   const refreshRecent = (): void => {
     const held = panels[0]!.contains(document.activeElement);
-    const grid = buildGrid(editor, getRecent(), 'Recent symbols');
+    const grid = buildGrid(editor, getRecent(), 'Recent symbols', { wholeRows: true });
     panels[0]!.firstElementChild!.replaceWith(grid);
     if (held) grid.querySelector<HTMLElement>('button')?.focus();
   };

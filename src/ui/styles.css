@@ -1647,6 +1647,21 @@ details[open] > .disclosure__summary::before {
   gap: var(--space-1);
 }
 
+/* In a narrow panel the nine categories are three rows of three equal
+   cells, spanning the keys' width edge to edge, rather than three ragged
+   rows of different lengths. */
+@media (max-width: 359px) {
+  .palette__tablist {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .palette__tablist > .palette__tab {
+    justify-content: center;
+    padding-inline: var(--space-1);
+  }
+}
+
 /* Quiet text until selected, then a tinted pill in bold: shape and weight
    carry the state, not colour alone (SC 1.4.1). */
 .palette__tab {
@@ -1717,11 +1732,11 @@ details[open] > .disclosure__summary::before {
 }
 
 /* A structure drawn from LaTeX (Cases, Aligned): MathLive's static
-   rendering at about half the key's glyph size, so two rows fit the 44px
-   key. */
+   rendering at about half the key's glyph size, so two rows and the brace
+   around them fit the 44px key and its row stays as tall as the others. */
 .palette__render {
   display: inline-block;
-  font-size: 0.7em;
+  font-size: 0.6em;
   line-height: 1;
   pointer-events: none;
 }
