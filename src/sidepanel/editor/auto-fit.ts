@@ -94,9 +94,16 @@ export function installAutoFit(editor: EditorController): void {
     }
     const needed = Math.max(MIN_FIT, available / naturalWidth);
     if (Math.abs(needed - currentFit) < 0.01) return; // avoid churn
+    const shrinking = needed < currentFit;
     currentFit = needed;
     field.style.setProperty('--equation-fit', String(currentFit));
     scheduleAnnouncement();
+    // Not every part of a layout scales with the font (a matrix's column
+    // gaps), so one shrink can leave the maths a little too wide, and the
+    // field need not change size for the observer to measure again. A
+    // further shrink is checked once laid out; it stops within the churn
+    // margin, and growing never repeats.
+    if (shrinking) requestAnimationFrame(recompute);
   };
 
   // Content changes (typing, palette inserts, undo/redo, …) – deferred a
