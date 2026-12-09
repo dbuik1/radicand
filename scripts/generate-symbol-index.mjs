@@ -464,7 +464,6 @@ const DISPLAY_NAME_OVERRIDES = new Map([
   ['\\prod', 'product sign'],
   ['\\coprod', 'coproduct sign'],
   ['\\hslash', 'planck constant over two pi, slashed'],
-  ['\\oint_{#?}^{#?}', 'contour integral with limits'],
   ['\\backsimeq', 'reverse similar or equal'],
   ['\\eqsim', 'equals or similar'],
   ['\\doteq', 'equals with dot above'],
