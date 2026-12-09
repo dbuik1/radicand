@@ -761,17 +761,18 @@ body {
 }
 
 /* The actions sit directly under the field and outside the scrolling body,
-   so they stay beside the equation they act on. The second row is held for
-   the result line whether or not it has anything to say, so a copy never
-   moves the tabs. The zone is out of the layout once the toolbar is
-   switched off and the result line is empty. */
+   so they stay beside the equation they act on. The second row is one
+   line, held for the result whether or not it has anything to say, so a
+   copy never moves the tabs; the tab bar's own top padding is the gap
+   below it. The zone is out of the layout once the toolbar is switched
+   off and the result line is empty. */
 .actions {
   flex: none;
   display: grid;
   grid-template-rows: auto minmax(var(--status-row), auto);
-  row-gap: 6px;
-  padding: var(--space-3) var(--space-4) var(--space-2);
-  --status-row: calc(var(--font-small) * 1.45);
+  row-gap: var(--space-1);
+  padding: var(--space-3) var(--space-4) 2px;
+  --status-row: 20px;
 }
 
 /* Only the row is held: the line itself, while hidden, is out of the
@@ -832,7 +833,35 @@ body {
   gap: var(--space-2);
   margin: 0;
   font-size: var(--font-small);
-  line-height: 1.45;
+  line-height: var(--status-row);
+}
+
+/* One line: the next step sits beside the result when it fits whole and
+   drops out of sight below the line when it does not (output.ts decides
+   when a result needs the wrapping form below instead). */
+.actions-bar__status-words {
+  min-width: 0;
+  max-height: var(--status-row);
+  overflow: hidden;
+}
+
+.actions-bar__status-lead {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.actions-bar__status-next {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.actions-bar__status--wrap .actions-bar__status-words {
+  max-height: none;
+}
+
+.actions-bar__status--wrap :is(.actions-bar__status-lead, .actions-bar__status-next) {
+  display: inline;
+  white-space: normal;
 }
 
 /* A narrow panel shows the result in the caption size, so the line with
@@ -849,16 +878,12 @@ body {
   width: 18px;
   height: 18px;
   /* Centred on the first line, however many the result wraps to. */
-  margin-top: calc((1.45em - 18px) / 2);
+  margin-top: calc((var(--status-row) - 18px) / 2);
   background: var(--color-done);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center / contain no-repeat;
-}
-
-.actions-bar__status-lead {
-  font-weight: 700;
 }
 
 .actions-bar__status--error {

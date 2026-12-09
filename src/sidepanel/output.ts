@@ -222,18 +222,33 @@ export function createCopyStatus(editor: EditorController): HTMLElement {
     // paragraph beside the mark rather than as two columns.
     const [, first, rest] = /^(.+?\.)\s+(.+)$/s.exec(text) ?? [];
     const words = document.createElement('span');
+    words.className = 'actions-bar__status-words';
+    let lead: HTMLElement = words;
     if (first && rest) {
-      const lead = document.createElement('strong');
+      lead = document.createElement('strong');
       lead.className = 'actions-bar__status-lead';
       lead.textContent = first;
-      words.append(lead, ` ${rest}`);
+      const next = document.createElement('span');
+      next.className = 'actions-bar__status-next';
+      next.textContent = rest;
+      words.append(lead, ' ', next);
     } else {
       words.textContent = text;
     }
     element.replaceChildren(words);
     element.hidden = false;
+    element.classList.remove('actions-bar__status--wrap');
     element.classList.toggle('actions-bar__status--done', kind === 'done');
     element.classList.toggle('actions-bar__status--error', kind === 'error');
+    // The line under the actions is one line tall, so a result never moves
+    // the tabs. A done result whose next step does not fit beside it shows
+    // the result alone (the live region still says both); a result that
+    // does not fit at all, or an error, which is all instruction, wraps
+    // instead and takes the room it needs while it shows.
+    const leadOverflows = lead !== words && lead.getBoundingClientRect().width > words.clientWidth + 1;
+    const cutShort = words.scrollHeight > words.clientHeight + 1;
+    const clipped = leadOverflows || (cutShort && (kind === 'error' || lead === words));
+    element.classList.toggle('actions-bar__status--wrap', clipped);
     timer = setTimeout(idle, Math.max(COPY_STATUS_TIMEOUT_MS, text.length * STATUS_MS_PER_CHARACTER));
   };
 

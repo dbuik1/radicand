@@ -351,10 +351,12 @@ try {
   });
 
   await section('Ctrl+/ and the Escape chain', async () => {
-    // 4b. Ctrl+/ (Cmd+/ on a Mac) opens the quick search under the field from
-    //     anywhere in the panel – including out of MathLive's shadow root and
-    //     out of an open workspace mode – and Enter inserts and returns to
-    //     the field.
+    // 4b. Ctrl+/ (Cmd+/ on a Mac) searches from anywhere in the panel –
+    //     including out of MathLive's shadow root and out of an open
+    //     workspace mode. With the Symbols tab showing it goes to that tab's
+    //     own box rather than opening a second one; over any other tab the
+    //     quick search opens. Either way Enter inserts and returns to the
+    //     field, and Escape returns without inserting.
     const quickState = () =>
       page.evaluate(() => ({
         focused: document.activeElement?.id ?? '',
@@ -367,31 +369,52 @@ try {
     await page.keyboard.press('ControlOrMeta+Slash');
     const fromField = await quickState();
     check(
-      'Ctrl+/ opens the quick search from the equation field',
-      fromField.focused === 'quick-search-input' && fromField.shown && fromField.query === '',
-      `focus ${JSON.stringify(fromField.focused)}, shown: ${fromField.shown}`,
+      'Ctrl+/ with the Symbols tab showing goes to its own search box',
+      fromField.focused === 'symbol-search-input' && !fromField.shown,
+      `focus ${JSON.stringify(fromField.focused)}, quick search shown: ${fromField.shown}`,
     );
     await page.keyboard.press('Escape');
     // MathLive lands focus in its field on a short timer.
     await page.waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD', undefined, { timeout: 2000 }).catch(() => {});
     const afterEscape = await quickState();
     check(
-      'Escape closes the quick search and returns to the field',
+      'Escape from the box Ctrl+/ reached returns to the field',
       !afterEscape.shown && afterEscape.tag === 'MATH-FIELD',
       `shown: ${afterEscape.shown}, focus on ${JSON.stringify(afterEscape.tag)}`,
     );
 
+    // Enter in the Symbols box, reached by Ctrl+/, inserts and goes back to
+    // the field, as the quick search does.
+    const beforeBox = await fieldLatex();
+    await page.keyboard.press('ControlOrMeta+Slash');
+    await page.keyboard.type('empty set');
+    await page.locator('#symbol-search-listbox [role="option"]').first().waitFor({ timeout: 10000 });
+    await page.keyboard.press('Enter');
+    await page
+      .waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD', undefined, { timeout: 2000 })
+      .catch(() => {});
+    const boxInsert = await page.evaluate(() => ({
+      tag: document.activeElement?.tagName ?? '',
+      query: document.getElementById('symbol-search-input')?.value ?? '',
+      latex: document.querySelector('math-field')?.getValue('latex') ?? '',
+    }));
+    check(
+      'Enter in the Symbols box reached by Ctrl+/ inserts and returns to the field',
+      boxInsert.tag === 'MATH-FIELD' && boxInsert.latex !== beforeBox && boxInsert.query === '',
+      `focus on ${JSON.stringify(boxInsert.tag)}, query ${JSON.stringify(boxInsert.query)}`,
+    );
+
     // MathLive re-focuses its field 60 ms after it gains focus: a Ctrl+/
-    // pressed inside that window must still leave the quick search open.
+    // pressed inside that window must still leave the search box focused.
     await page.keyboard.press('ControlOrMeta+Slash');
     await page.keyboard.press('Escape');
     await page.keyboard.press('ControlOrMeta+Slash');
     await page.waitForTimeout(200);
     const afterRefocus = await quickState();
     check(
-      'Ctrl+/ straight after Escape reopens the quick search and it stays open',
-      afterRefocus.focused === 'quick-search-input' && afterRefocus.shown,
-      `focus ${JSON.stringify(afterRefocus.focused)}, shown: ${afterRefocus.shown}`,
+      'Ctrl+/ straight after Escape reaches the search box and it keeps focus',
+      afterRefocus.focused === 'symbol-search-input',
+      `focus ${JSON.stringify(afterRefocus.focused)}`,
     );
     await page.keyboard.press('Escape');
 
@@ -404,6 +427,17 @@ try {
       'Ctrl+/ opens the quick search over another tab',
       fromMode.focused === 'quick-search-input' && fromMode.shown && fromMode.drawing,
       `focus ${JSON.stringify(fromMode.focused)}, drawing shown: ${fromMode.drawing}`,
+    );
+    const placement = await page.evaluate(() => {
+      const quick = document.querySelector('.quick-search').getBoundingClientRect();
+      const tabs = document.querySelector('.tabs').getBoundingClientRect();
+      const copy = document.getElementById('copy-button').getBoundingClientRect();
+      return { top: quick.top, tabsBottom: tabs.bottom, copyBottom: copy.bottom };
+    });
+    check(
+      'the quick search opens below the copy buttons and the tab bar, covering neither',
+      placement.top >= placement.tabsBottom && placement.top >= placement.copyBottom,
+      `top ${placement.top}, tab bar ends ${placement.tabsBottom}, copy button ends ${placement.copyBottom}`,
     );
     const before = await fieldLatex();
     await page.keyboard.type('empty set');
@@ -934,6 +968,20 @@ try {
         }),
     );
     check('every action is on screen in a 360×400 panel', onScreen);
+
+    // The result of a copy shows on the line held for it under the actions,
+    // so it never moves the tabs, at the docked width or the narrowest.
+    await page.evaluate(() => document.querySelector('math-field').setValue('x^2'));
+    for (const width of [400, 320]) {
+      await page.setViewportSize({ width, height: 760 });
+      await page.waitForTimeout(200);
+      const tabsTop = () => page.evaluate(() => document.querySelector('.tabs').getBoundingClientRect().top);
+      const before = await tabsTop();
+      await page.locator('#copy-button').click();
+      await page.locator('.actions-bar__status--done').waitFor({ timeout: 5000 });
+      const after = await tabsTop();
+      check(`a copy result at ${width}px leaves the tabs where they were`, before === after, `${before} → ${after}`);
+    }
     if (viewport) await page.setViewportSize(viewport);
   });
 
