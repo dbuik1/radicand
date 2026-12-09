@@ -240,6 +240,13 @@ it. *Add starter formulae*, in the same place, adds a small set of common
 formulae to build on. The library lives in this browser profile only, so
 export it before moving machines.
 
+**Make a formula sheet.** *Export as Markdown*, in the same place, writes
+`radicand-formulae.md`: each formula's name as a heading over its LaTeX
+between `$$` signs, grouped under a heading per category when you use
+categories. Open it in Obsidian, Typora or a Markdown preview to read or
+print it, or paste it into your notes. It is for reading, not a
+backup: Import formulae reads only the JSON file.
+
 ## 9. Type your own shortcuts
 
 A shortcut is a short `\` trigger of your own that types a longer piece of
