@@ -330,7 +330,8 @@ describe('library view', () => {
     expect(ways.every((b) => b.classList.contains('btn--secondary'))).toBe(true);
 
     ways[0]!.click();
-    expect(save.classList.contains('btn--primary')).toBe(false);
+    // Save keeps its rank once the list has entries.
+    expect(save.classList.contains('btn--primary')).toBe(true);
     expect(panel.element.querySelector<HTMLElement>('.library-panel__intro')!.hidden).toBe(true);
   });
 

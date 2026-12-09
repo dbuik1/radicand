@@ -12,8 +12,7 @@
  */
 import type { EditorController } from './editor';
 import { report } from './a11y';
-import { createLibraryForm } from './library-form';
-import { spokenName } from './name-maths';
+import { createLibraryForm, savedFormulaReport } from './library-form';
 import { addLibraryEntry, getLibraryEntries, isLibraryReadOnly, libraryLoadProblem } from './library';
 
 export interface LibraryCapture {
@@ -82,7 +81,7 @@ export function createLibraryCapture(
         moreOptions: true,
         onSubmit: (fields) => {
           const entry = addLibraryEntry(fields);
-          report(`Saved “${spokenName(entry.name)}” to your library`);
+          report(savedFormulaReport(entry.name, entry.trigger, 'Library'));
         },
         onClose: close,
       }),

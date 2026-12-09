@@ -145,8 +145,8 @@ export interface EntryListConfig<E extends StoredEntry> {
   /** Controls beside the filter: a sort order, an Add button. */
   extraControls?: HTMLElement[];
   /**
-   * Above everything in the list view: the Library's Save button. While
-   * the list is empty it is the view's one filled button.
+   * Above everything in the list view: the Library's Save button, the
+   * view's one filled button whether or not the list has entries.
    */
   leading?: HTMLElement;
   /** Shown in place of the list while there are no entries. */
@@ -162,6 +162,8 @@ export interface EntryListConfig<E extends StoredEntry> {
     /** Reported when the whole set is already there. */
     alreadyAdded: string;
   };
+  /** After entries are added or imported: how to use them, as one sentence. */
+  nextStep?: string;
   /** Inspect a parsed file before the import form opens. */
   planImport: (imported: E[], fileName: string) => ImportPlan;
   /** Called at the start of every rebuild, with every entry. */
@@ -232,6 +234,13 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   filter.className = 'library-panel__filter';
   filter.autocomplete = 'off';
   controls.append(filterLabel, filter, ...(config.extraControls ?? []));
+  // Group headings stick under the filter where it sticks too, so they
+  // need its height, which changes with the text size and the window.
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() =>
+      listView.style.setProperty('--list-controls-height', `${controls.offsetHeight}px`),
+    ).observe(controls);
+  }
 
   const undoBtn = button('Undo delete', 'btn btn--secondary btn--slim');
   undoBtn.hidden = true;
@@ -451,7 +460,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
       else renderPreview(target, latex);
     }
 
-    const edit = button('Edit', 'btn btn--secondary btn--slim library-row__edit');
+    const edit = button('Edit', 'btn btn--ghost btn--slim library-row__edit');
     edit.setAttribute('aria-label', `Edit ${config.spokenName(entry)}`);
     edit.tabIndex = -1;
     edit.addEventListener('click', () => openEdit(entry, edit));
@@ -536,10 +545,12 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     listHost.hidden = shown.length === 0;
     if (empty) empty.hidden = !isEmpty || readOnly;
     if (emptyIntro) emptyIntro.hidden = !isEmpty || readOnly;
+    // One rule in every state: the leading action is the view's filled
+    // button whenever it can act, so it does not change rank as the list
+    // fills. A list it cannot write to takes it down to the outline.
     if (config.leading) {
-      const lead = isEmpty && !readOnly;
-      config.leading.classList.toggle('btn--primary', lead);
-      config.leading.classList.toggle('btn--secondary', !lead);
+      config.leading.classList.toggle('btn--primary', !readOnly);
+      config.leading.classList.toggle('btn--secondary', readOnly);
     }
     exportBtn.hidden = isEmpty;
     if (documentBtn) documentBtn.hidden = isEmpty;
@@ -595,9 +606,10 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   });
 
   // ------------------------------------------------------- starter set
+  const withNextStep = (done: string): string => (config.nextStep ? `${done}. ${config.nextStep}` : done);
   const addStarter = (): void => {
     const added = config.starter.add();
-    report(added === 0 ? config.starter.alreadyAdded : `Added ${count(added)}`);
+    report(added === 0 ? config.starter.alreadyAdded : withNextStep(`Added ${count(added)}`));
   };
   starterBtn.addEventListener('click', () => {
     if (store.hasSeeded()) {
@@ -708,7 +720,9 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
         strategy === 'replace'
           ? `Replaced your ${noun.many}: ${count(result.added)} imported, ${result.removed} removed`
           : `Imported ${count(result.added)}`;
-      report(`${first}${skipped > 0 ? `, skipped ${skipped}` : ''}.${note}`);
+      const done = `${first}${skipped > 0 ? `, skipped ${skipped}` : ''}`;
+      // A note already makes this two sentences; a third would not fit the line.
+      report(note ? `${done}.${note}` : withNextStep(done));
     });
     cancel.addEventListener('click', () => closeForm());
     form.addEventListener('keydown', (event: KeyboardEvent) => {

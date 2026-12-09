@@ -105,6 +105,14 @@ async function boot(): Promise<void> {
   });
   workspace =createWorkspace(editor, { onSearch: openQuickSearch });
   body.appendChild(workspace.root);
+  // What sticks under the tab bar (a list's filter, its group headings)
+  // sticks at the bar's height, which follows the text size.
+  const tabBar = workspace.root.querySelector<HTMLElement>('.tabs');
+  if (tabBar && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() =>
+      body.style.setProperty('--tabs-height', `${tabBar.hidden ? 0 : tabBar.offsetHeight}px`),
+    ).observe(tabBar);
+  }
   // The hairline belongs to the source disclosure below it: with the source
   // switched off there is nothing under the line to separate.
   const divider = document.createElement('hr');

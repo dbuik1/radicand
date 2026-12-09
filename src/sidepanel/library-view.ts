@@ -14,7 +14,7 @@ import type { EditorController } from './editor';
 import { report } from './a11y';
 import { button, createEntryListView } from './entry-list-view';
 import type { EntryListView } from './entry-list-view';
-import { createLibraryForm } from './library-form';
+import { createLibraryForm, savedFormulaReport } from './library-form';
 import * as library from './library';
 import type { LibraryEntry } from './library';
 import { STARTER_PACK } from './library-starter';
@@ -232,7 +232,7 @@ export function buildLibraryPanel(
             keywords: fields.keywords ?? '',
             category: fields.category ?? '',
           });
-          report(`Saved “${spokenName(fields.name)}”`);
+          report(savedFormulaReport(fields.name, fields.trigger, 'the list'));
         },
         // A save rebuilds the row, so its button is found again by id.
         onClose: () => hooks.close(),
@@ -244,6 +244,7 @@ export function buildLibraryPanel(
       add: () => library.addSeededEntries(STARTER_PACK),
       alreadyAdded: 'The starter formulae are already in your library',
     },
+    nextStep: 'Insert one from the list.',
     planImport: (imported) => ({
       parts: [],
       run: (strategy) => {

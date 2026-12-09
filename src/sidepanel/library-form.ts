@@ -21,7 +21,7 @@ import type { LatexSyntaxError, ParserErrorCode } from 'mathlive';
 import { announceFieldError } from './a11y';
 import { getLibraryEntries } from './library';
 import { categoriesOf } from './library-filter';
-import { hasNameMaths, renderName } from './name-maths';
+import { hasNameMaths, renderName, spokenName } from './name-maths';
 import type { NewLibraryEntry } from './library';
 import { triggerProblem } from './triggers';
 
@@ -223,12 +223,13 @@ export function createFieldError(input: HTMLInputElement | HTMLTextAreaElement):
   };
 }
 
-/** How a trigger is used, under every Trigger field. */
-export function triggerHint(): HTMLElement {
-  const hint = document.createElement('p');
-  hint.className = 'field__hint';
-  hint.textContent = 'In the equation, type \\ and the trigger, then Space';
-  return hint;
+/**
+ * The status after a formula is saved: its name, then how to use it – by
+ * its trigger where it has one, otherwise from the list.
+ */
+export function savedFormulaReport(name: string, trigger: string | undefined, list: string): string {
+  const next = trigger ? `Type \\${trigger}, then Space.` : `Insert it from ${list}.`;
+  return `Saved “${spokenName(name)}”. ${next}`;
 }
 
 /** The first field with a problem, for Enter to land on. */
@@ -525,7 +526,7 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   const preview = latex.preview;
   const nameWrap = formField('Name', nameInput, nameHint);
   nameWrap.appendChild(namePreview);
-  const triggerWrap = formField('Trigger (optional)', triggerInput, triggerHint(), triggerError.line);
+  const triggerWrap = formField('Trigger (optional)', triggerInput, triggerError.line);
   const keywordsWrap = formField('Keywords (optional)', keywordsInput);
   const categoryWrap = formField('Category (optional)', categoryInput);
   categoryWrap.appendChild(categoryList);

@@ -1922,6 +1922,26 @@ details[open] > .disclosure__summary::before {
   background: var(--color-active);
 }
 
+/* The lowest rank: no fill and no edge until hovered, in the accent
+   colour and a heavier weight, for a list row's second action, so the
+   row's own content leads and a long list is not a column of outlines. */
+.btn--ghost {
+  font-weight: 600;
+  color: var(--color-accent);
+  background: transparent;
+  border-color: transparent;
+}
+.btn--ghost:hover {
+  background: var(--color-hover);
+}
+.btn--ghost:active {
+  background: var(--color-active);
+}
+.btn--ghost:disabled {
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
 /* Inert but still focusable, so focus is not dropped when it turns inert. */
 .btn--secondary[aria-disabled='true'] {
   color: var(--color-text-muted);
@@ -2556,16 +2576,58 @@ input:user-invalid,
 }
 
 /* A group heading in the list: the common set's or a category's name, in
-   the field-label style, set off by more room above than below. */
+   the field-label style, set off by more room above than below. It stays
+   under the tab bar while its rows scroll beneath it, so the group in view
+   is always named; the next heading slides over it. */
 .library-panel__group {
-  margin: var(--space-3) var(--space-2) var(--space-1);
+  position: sticky;
+  top: var(--tabs-height, 0px);
+  z-index: 1;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) var(--space-2);
   font-size: var(--font-small);
   font-weight: 700;
   color: var(--color-text-muted);
+  background: var(--color-bg);
 }
 
 .library-panel__group:first-child {
-  margin-top: var(--space-1);
+  margin-top: 0;
+}
+
+/* A row brought into view by the keyboard clears the stuck heading. */
+.library-row > button {
+  scroll-margin-top: 2.25rem;
+}
+
+/* The Shortcuts list runs to dozens of rows, so its filter and Add stay
+   under the tab bar too, with the group headings under them: the way to
+   narrow the list is never a scroll away. The filter carries the scroll
+   edge in place of the tab bar while it is stuck. */
+.shortcuts-panel .library-panel__controls {
+  position: sticky;
+  top: var(--tabs-height, 0px);
+  z-index: 2;
+  margin-block: calc(-1 * var(--space-2));
+  padding-block: var(--space-2);
+  background: var(--color-bg);
+  transition: box-shadow var(--motion-fast);
+}
+
+.panel-body[data-scrolled] .shortcuts-panel .library-panel__controls {
+  box-shadow: 0 10px 12px -10px var(--color-scroll-shadow);
+}
+
+.panel-body[data-scrolled]:has(.mode:not([hidden]) .shortcuts-panel > .library-panel__view:not([hidden]) > .library-panel__controls:not([hidden])) .tabs {
+  box-shadow: none;
+}
+
+.shortcuts-panel .library-panel__group {
+  top: calc(var(--tabs-height, 0px) + var(--list-controls-height, 0px) - var(--space-2));
+}
+
+.shortcuts-panel .library-row > button {
+  scroll-margin-top: calc(var(--list-controls-height, 0px) + 2.25rem);
 }
 
 /* An empty list's state: the status line ("No formulae yet") reads as
@@ -2593,8 +2655,7 @@ input:user-invalid,
 .library-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding-inline-end: var(--space-2);
+  gap: var(--space-1);
   /* Rows scrolled out of the list skip layout and paint; the reserved
      height keeps the scrollbar honest before they are laid out. A skipped
      row has no content-based minimum, so it must not shrink in the column. */
@@ -2658,6 +2719,9 @@ input:user-invalid,
 .library-row__edit {
   flex-shrink: 0;
   align-self: center;
+  /* The row reaches into the gutter by this much, so the label's end
+     lines up with the filter's edge above. */
+  padding-inline: var(--space-2);
 }
 
 /* The Library row's "Insert formula": drawn as a slim secondary button,
