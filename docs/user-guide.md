@@ -85,18 +85,20 @@ Under the equation and its buttons are four tabs: **Symbols**, **Draw**,
 them insert at the cursor.
 
 **Search by name or description.** Press **Ctrl+/** (**Cmd+/** on a Mac)
-from anywhere in the panel. A small search box opens directly under the
-equation. Describe what you want: "for all", "open face R", "square root",
-"less than or equal". The top matches appear as you type. **Arrow Down**
-and **Arrow Up** move between them, and **Enter** inserts at the cursor,
-closes the box and puts you back in the equation. **Escape** (or **Ctrl+/**
-again) closes it without inserting. Over 700 symbols and templates are
-indexed and the search runs offline. Anything you have saved to your
-library appears in the same results.
+from anywhere in the panel. With the Symbols tab showing, this takes you
+to its *Find a symbol* box; from any other tab, or from Settings, a search
+box opens over the tab, just under the tab names. Describe what you want:
+"for all", "open face R", "square root", "less than or equal". The top
+matches appear as you type. **Arrow Down** and **Arrow Up** move between
+them, and **Enter** inserts at the cursor and puts you back in the
+equation. **Escape** (or **Ctrl+/** again) takes you back without
+inserting. Over 700 symbols and templates are indexed and the search runs
+offline. Anything you have saved to your library appears in the same
+results.
 
-The *Find a symbol* box in the Symbols tab searches the same way, for
-browsing: **Enter** inserts and keeps you in the box, so you can insert
-several symbols in a row.
+When you go to the *Find a symbol* box yourself, by clicking it or with
+**Tab**, it is for browsing: **Enter** inserts and keeps you in the box,
+so you can insert several symbols in a row.
 
 Pressing `/` on its own, in the equation, builds a fraction. It
 does not open the search. See [section 14](#14-when-something-looks-wrong)

@@ -110,7 +110,7 @@ async function boot(): Promise<void> {
   const tabBar = workspace.root.querySelector<HTMLElement>('.tabs');
   if (tabBar && typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() =>
-      body.style.setProperty('--tabs-height', `${tabBar.hidden ? 0 : tabBar.offsetHeight}px`),
+      mount.style.setProperty('--tabs-height', `${tabBar.hidden ? 0 : tabBar.offsetHeight}px`),
     ).observe(tabBar);
   }
   // The hairline belongs to the source disclosure below it: with the source
@@ -163,10 +163,14 @@ async function boot(): Promise<void> {
   installLibrarySaveShortcut(() => workspace?.capture.open());
   // And Alt+, to Settings.
   installSettingsShortcut(() => workspace?.open('settings'));
-  // And Ctrl+/ (Cmd+/ on a Mac) to the quick search, which sits under the
-  // field beside the `\` finder.
+  // And Ctrl+/ (Cmd+/ on a Mac) to the quick search. It opens over the
+  // workspace, anchored at the top of the scrolling body under the tab bar,
+  // so the copy buttons and the tab labels stay whole while it is open.
   quickSearch = createQuickSearch(editor, { onDraw: () => workspace?.open('drawing') });
-  fieldWrap.appendChild(quickSearch.root);
+  const quickAnchor = document.createElement('div');
+  quickAnchor.className = 'quick-search-anchor';
+  quickAnchor.appendChild(quickSearch.root);
+  mount.insertBefore(quickAnchor, body);
   installSymbolSearchShortcut(quickSearch);
   // First-use discoverability for the slash-fraction feature: its hint
   // offers the Settings control that turns the feature off.

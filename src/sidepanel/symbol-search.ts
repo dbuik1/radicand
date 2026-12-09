@@ -22,7 +22,7 @@
  */
 import type { EditorController, UserEntry } from './editor';
 import { SEARCH_SHORTCUT_KEYS } from './shortcut-labels';
-import { createOption, displayName, setActiveOption } from './symbol-list';
+import { createOption, displayName, setActiveOption, shownCommand } from './symbol-list';
 import type { ListEntry } from './symbol-list';
 import { loadSymbolIndex } from './symbol-index';
 import { addRecent } from './recent';
@@ -197,15 +197,31 @@ export function loadSearchEngine(): Promise<SearchEngine | null> {
               return id.startsWith('s:') ? (boosts[Number(id.slice(2))] ?? 1) : 2;
             },
           });
-          const entries = found
-            .slice(0, MAX_RESULTS)
-            .map((result): SymbolEntry | undefined => {
-              const id = String(result.id);
-              if (id.startsWith('s:')) return indexEntries[Number(id.slice(2))];
-              return hits.get(id)?.();
-            })
-            .filter((entry): entry is SymbolEntry => entry !== undefined);
-          return { entries, total: Math.max(found.length, entries.length) };
+          // Two built-in entries a row would show alike – one glyph, one
+          // command (the integral template and the bare integral sign are
+          // both ∫ \int) – are one choice to the reader: the better-ranked
+          // stands for both, and the count is of rows, not of entries.
+          const commands = new Set<string>();
+          const entries: SymbolEntry[] = [];
+          let total = 0;
+          for (const result of found) {
+            const id = String(result.id);
+            if (id.startsWith('s:')) {
+              const entry = indexEntries[Number(id.slice(2))];
+              if (entry === undefined) continue;
+              const looks = `${entry.u} ${shownCommand(entry.c)}`;
+              if (commands.has(looks)) continue;
+              commands.add(looks);
+              total++;
+              if (entries.length < MAX_RESULTS) entries.push(entry);
+            } else {
+              total++;
+              if (entries.length >= MAX_RESULTS) continue;
+              const entry = hits.get(id)?.();
+              if (entry !== undefined) entries.push(entry);
+            }
+          }
+          return { entries, total: Math.max(total, entries.length) };
         },
       };
     } catch (error) {
@@ -278,8 +294,10 @@ export interface SearchComboboxOptions {
   /**
    * Where focus goes after Enter inserts: 'stay' keeps it in the box so the
    * next search costs nothing; 'field' hands it to the equation field.
+   * Asked at each Enter, since the Symbols box answers differently when
+   * Ctrl+/ brought the user there from the field.
    */
-  afterEnter: 'stay' | 'field';
+  afterEnter: () => 'stay' | 'field';
   /** Called when the results list or the no-matches note opens or closes. */
   onListToggle?: (open: boolean) => void;
   /** Called after every insertion, whichever way it was made. */
@@ -500,7 +518,7 @@ function createSearchCombobox(
         const entry = results[activeIndex];
         if (!listbox.hidden && entry) {
           event.preventDefault();
-          insertEntry(entry, afterEnter === 'field');
+          insertEntry(entry, afterEnter() === 'field');
         }
         return;
       }
@@ -529,6 +547,22 @@ function createSearchCombobox(
   };
 }
 
+/**
+ * The Symbols box, as the quick search sees it: while the box is on screen,
+ * Ctrl+/ goes to it rather than opening a second "Find a symbol" over it.
+ */
+interface SymbolsBox {
+  isShowing: () => boolean;
+  /** Focus the box with its query selected, in the quick search's manner. */
+  enter: () => void;
+  /** Whether focus is in the box by way of `enter`. */
+  isEntered: () => boolean;
+  /** Clear the box; with `toField`, hand focus back to the equation field. */
+  leave: (toField: boolean) => void;
+}
+
+let symbolsBox: SymbolsBox | null = null;
+
 export interface SymbolSearchOptions {
   /** Called when the results or the no-matches note show or go, so the caller can make room. */
   onListToggle?: (open: boolean) => void;
@@ -547,22 +581,52 @@ export function createSymbolSearch(
   const root = document.createElement('div');
   root.className = 'symbol-search';
 
+  // Set while the user is here by Ctrl+/ from elsewhere: the box then
+  // behaves as the quick search does – Enter inserts and goes back to the
+  // field, Escape goes straight back – until focus leaves it.
+  let fromShortcut = false;
   const search = createSearchCombobox(editor, {
     prefix: 'symbol-search',
-    afterEnter: 'stay',
+    afterEnter: () => (fromShortcut ? 'field' : 'stay'),
+    onInserted: () => {
+      if (fromShortcut) leave(false);
+    },
     ...(onListToggle ? { onListToggle } : {}),
     ...(onDraw ? { onDraw } : {}),
   });
   const { input, close } = search;
+  input.setAttribute('aria-keyshortcuts', SEARCH_SHORTCUT_KEYS);
+
+  const leave = (toField: boolean): void => {
+    fromShortcut = false;
+    close();
+    input.value = '';
+    if (toField) editor.focus();
+  };
+  symbolsBox = {
+    // checkVisibility is missing outside a browser (the unit tests' DOM).
+    isShowing: () => !root.hidden && typeof input.checkVisibility === 'function' && input.checkVisibility(),
+    enter: () => {
+      fromShortcut = true;
+      input.scrollIntoView({ block: 'nearest' });
+      input.focus();
+      input.select();
+    },
+    isEntered: () => fromShortcut && document.activeElement === input,
+    leave,
+  };
 
   input.addEventListener('keydown', (event: KeyboardEvent) => {
     switch (event.key) {
       case 'Escape': {
         // Progressive: close the list, then clear the query, then return to
-        // the equation field (the palette's Escape convention).
+        // the equation field (the palette's Escape convention). Reached by
+        // Ctrl+/, it goes straight back, as the quick search does.
         event.preventDefault();
         event.stopPropagation();
-        if (search.isShowingResults()) {
+        if (fromShortcut) {
+          leave(true);
+        } else if (search.isShowingResults()) {
           close();
         } else if (input.value !== '') {
           input.value = '';
@@ -595,6 +659,9 @@ export function createSymbolSearch(
   root.addEventListener('focusout', (event: FocusEvent) => {
     if (root.contains(event.relatedTarget as Node | null)) return;
     if (search.keepFocusFromField(event)) return;
+    // A visit by Ctrl+/ leaves nothing behind, as the quick search does not.
+    if (fromShortcut) input.value = '';
+    fromShortcut = false;
     close();
   });
 
@@ -624,12 +691,14 @@ export interface QuickSearch {
 }
 
 /**
- * The quick search: a search box that opens directly under the equation
- * field, where the `\` finder's list appears, so a symbol can be found by
- * description without leaving the equation. It is transient – a pick inserts
- * at the caret, closes the box and puts focus back in the field; Escape or
- * Tab closes it without inserting, and so does focus leaving it. Always
- * reachable, whichever pieces of the workspace are switched off.
+ * The quick search: a search box that opens over the workspace, under the
+ * copy buttons and the tab bar, so a symbol can be found by description
+ * without leaving the equation. While the Symbols tab's own box is on
+ * screen it opens nothing and sends the user to that box instead, so the
+ * panel never shows two "Find a symbol" boxes. It is transient – a pick
+ * inserts at the caret, closes the box and puts focus back in the field;
+ * Escape or Tab closes it without inserting, and so does focus leaving it.
+ * Always reachable, whichever pieces of the workspace are switched off.
  */
 export function createQuickSearch(
   editor: EditorController,
@@ -641,7 +710,7 @@ export function createQuickSearch(
 
   const search = createSearchCombobox(editor, {
     prefix: 'quick-search',
-    afterEnter: 'field',
+    afterEnter: () => 'field',
     onInserted: () => close(false),
     ...(onDraw
       ? {
@@ -689,20 +758,28 @@ export function createQuickSearch(
   return {
     root,
     open: () => {
+      if (symbolsBox?.isShowing()) {
+        symbolsBox.enter();
+        return;
+      }
       root.hidden = false;
       input.value = '';
       input.focus();
       root.scrollIntoView({ block: 'nearest' });
     },
-    close,
-    isOpen: () => !root.hidden,
+    close: (toField: boolean) => {
+      if (!root.hidden) close(toField);
+      else if (symbolsBox?.isEntered()) symbolsBox.leave(toField);
+    },
+    isOpen: () => !root.hidden || symbolsBox?.isEntered() === true,
   };
 }
 
 /**
  * Install the panel-wide `Ctrl+/` (`Cmd+/` on a Mac) shortcut: open the
- * quick search under the equation field from anywhere in the panel, or,
- * pressed again while it is open, close it and go back to the field.
+ * quick search (or go to the Symbols box, while that is on screen) from
+ * anywhere in the panel, or, pressed again while it is open, close it and
+ * go back to the field.
  *
  * Matched on `key`, not `code`: `/` sits on different physical keys across
  * layouts, and neither Ctrl nor Cmd changes the character it produces (the

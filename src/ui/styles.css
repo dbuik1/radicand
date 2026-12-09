@@ -268,6 +268,10 @@
   --radius-pill: 999px;
   --shadow-field: 0 1px 2px rgb(20 35 60 / 6%), 0 10px 24px -14px rgb(20 35 60 / 28%);
   --shadow-popover: 0 2px 6px rgb(20 35 60 / 10%), 0 16px 32px -12px rgb(20 35 60 / 32%);
+  /* What sets a popover off the page it covers: a hairline in light, where
+     the shadow does the work, and the full border colour where the page is
+     too dark for a shadow to show. */
+  --popover-edge: 1px solid var(--color-divider);
   --target-min: 24px; /* SC 2.5.8 */
 
   /* Motion: background/border 120ms ease-out, chevrons 150ms; all zeroed
@@ -352,6 +356,8 @@
   --color-done: #8fe0b4;
   --color-tint-text: #ffffff;
   --color-scroll-shadow: rgb(0 0 0 / 90%);
+  --popover-edge: 1px solid var(--color-border);
+  --shadow-popover: 0 0 0 4px rgb(0 0 0 / 35%), 0 18px 36px -8px rgb(0 0 0 / 95%);
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23c3cde0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
@@ -393,6 +399,11 @@
   --color-done: #ffffff;
   --color-tint-text: #000000;
   --color-scroll-shadow: transparent;
+  /* No shadow shows on black: a popover has a 2px white edge instead, and
+     a black ring outside it keeps the white lines of whatever it covers
+     from running into that edge. */
+  --popover-edge: 2px solid #ffffff;
+  --shadow-popover: 0 0 0 4px #000000;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
@@ -427,6 +438,8 @@
     --color-done: #8fe0b4;
     --color-tint-text: #ffffff;
     --color-scroll-shadow: rgb(0 0 0 / 90%);
+    --popover-edge: 1px solid var(--color-border);
+    --shadow-popover: 0 0 0 4px rgb(0 0 0 / 35%), 0 18px 36px -8px rgb(0 0 0 / 95%);
     --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5 6 6 10.5 1.5' fill='none' stroke='%23c3cde0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
@@ -1203,11 +1216,12 @@ details[open] > .disclosure__summary::before {
   font-size: 1.125rem;
 }
 
-/* One line per row: the name keeps its line and the command beside it
-   takes only the room left over, cut short, since the name is what the
-   row is called. */
+/* One line per row. The command is shown whole, since a command cut
+   mid-word types as a different one; the name takes the room left and is
+   the part that ends in an ellipsis, its whole text being the option's
+   accessible name. */
 .symbol-list__name {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1223,11 +1237,9 @@ details[open] > .disclosure__summary::before {
 }
 
 .symbol-list__cmd {
-  flex: 1 1 0;
-  min-width: 0;
+  flex: none;
+  margin-inline-start: auto;
   text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
   font-size: var(--font-code);
@@ -1268,13 +1280,12 @@ details[open] > .disclosure__summary::before {
   justify-self: start;
 }
 
-/* ---- The `\` finder and the quick search -------------------------------- */
-/* Both open over the panel, anchored under the field and as wide as the
-   copy row they cover, so the row and the tabs never move while they are
-   open. Each is transient and owns the arrow keys while open, so it covers
-   nothing the user needs at that moment. */
-.command-finder,
-.quick-search {
+/* ---- The `\` finder ------------------------------------------------------ */
+/* It opens over the panel, anchored under the field and as wide as the
+   copy row it covers, so the row and the tabs never move while it is
+   open. Focus stays in the field, where the user is typing the command,
+   so it covers nothing the user needs at that moment. */
+.command-finder {
   position: absolute;
   top: 100%;
   left: 0;
@@ -1286,7 +1297,7 @@ details[open] > .disclosure__summary::before {
 .command-finder:has(> :not([hidden])) {
   padding: var(--space-1);
   background: var(--color-field);
-  border: 1px solid var(--color-divider);
+  border: var(--popover-edge);
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-popover);
 }
@@ -1308,15 +1319,42 @@ details[open] > .disclosure__summary::before {
 }
 
 /* ---- The quick search ----------------------------------------------------- */
-/* Ctrl+/ opens it where the `\` finder's list appears: one surface holding
-   the box, a key hint and the results. */
+/* Ctrl+/ opens it over the workspace, never over the copy buttons or the
+   tab labels: the anchor sits between the actions and the scrolling body,
+   and the surface hangs from it just under the tab bar (or under the
+   actions, while no tab bar shows). One opaque surface holds the box and
+   the results, so nothing under it shows through or peeks past its edge. */
+.quick-search-anchor {
+  position: relative;
+  z-index: 4;
+  flex: none;
+  height: 0;
+}
+
+/* What the open search covers is set back behind a veil in the page's
+   colour, so a control half under its edge reads as out of play rather
+   than cut. A click on the veil leaves the search, which closes it. */
+.quick-search-anchor:has(> .quick-search:not([hidden]))::before {
+  content: '';
+  position: absolute;
+  top: var(--tabs-height, 0px);
+  left: 0;
+  right: 0;
+  height: 100vh;
+  background: color-mix(in srgb, var(--color-bg) 78%, transparent);
+}
+
 .quick-search {
+  position: absolute;
+  top: calc(var(--tabs-height, 0px) + var(--space-2));
+  left: var(--space-4);
+  right: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
   background: var(--color-field);
-  border: 1px solid var(--color-divider);
+  border: var(--popover-edge);
   border-radius: var(--radius-control);
   box-shadow: var(--shadow-popover);
 }

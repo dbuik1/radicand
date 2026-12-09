@@ -7,6 +7,7 @@ import {
   loadSearchEngine,
 } from './symbol-search';
 import type { EditorController } from './editor';
+import { shownCommand } from './symbol-list';
 
 /**
  * Ranking tests run against the real generated index and the real MiniSearch
@@ -65,6 +66,15 @@ describe('symbol search ranking', () => {
     expect(engine.search('integral').entries[0]?.u).toBe('∫');
     // The list holds the best eight and says how many matched in all.
     expect(engine.search('integral').total).toBeGreaterThan(8);
+  });
+
+  it('shows two entries a row would draw alike as one row', async () => {
+    const engine = (await loadSearchEngine())!;
+    const { entries } = engine.search('integral');
+    const looks = entries.map((entry) => `${entry.u} ${shownCommand(entry.c)}`);
+    expect(new Set(looks).size).toBe(looks.length);
+    // The integral template and the bare sign are both ∫ \int.
+    expect(looks.filter((look) => look === '∫ \\int')).toHaveLength(1);
   });
 
   it('returns nothing for gibberish, and caps the result count', async () => {
@@ -395,6 +405,25 @@ describe('the quick search and its Ctrl+/ shortcut', () => {
     quick.open();
     elsewhere.focus();
     expect(quick.isOpen()).toBe(false);
+  });
+
+  it('goes to the Symbols box instead while that box is on screen', async () => {
+    const { quick, editor, insert, focus } = mount();
+    document.body.appendChild(createSymbolSearch(editor));
+    const box = document.getElementById('symbol-search-input') as HTMLInputElement;
+    box.checkVisibility = () => true;
+    box.value = 'left over';
+
+    press(document.body, { ctrlKey: true });
+    expect(quick.root.hidden).toBe(true);
+    expect(document.activeElement).toBe(box);
+    expect(quick.isOpen()).toBe(true);
+
+    // Pressed again, it goes back to the field and leaves the box empty.
+    press(document.body, { ctrlKey: true });
+    expect(focus).toHaveBeenCalled();
+    expect(box.value).toBe('');
+    expect(insert).not.toHaveBeenCalled();
   });
 
   it('leaves a plain / and every other combination alone', () => {
