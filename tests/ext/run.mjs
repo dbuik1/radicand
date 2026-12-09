@@ -929,7 +929,7 @@ try {
     const listed = await row.waitFor({ timeout: 5000 }).then(() => true, () => false);
     check('the name renders its maths in the Library tab', listed);
     const label = listed ? await row.getAttribute('aria-label') : '';
-    check('the name is spoken as words', /^Area /.test(label ?? '') && !(label ?? '').includes('$'), label ?? '');
+    check('the name is spoken as words', /^Insert formula, Area /.test(label ?? '') && !(label ?? '').includes('$'), label ?? '');
     const laidOut = await page.evaluate(() => {
       const maths = document.querySelector('.library-row .ML__latex');
       return maths ? getComputedStyle(maths).display === 'inline-block' : false;
