@@ -53,6 +53,9 @@ export function speechEngineOptions(settings: Settings): Record<string, string> 
 
   return {
     locale: 'en',
+    // Named outright: a setup that leaves it out keeps whatever modality the
+    // engine had, so speech after braille would come out as braille rules.
+    modality: 'speech',
     domain,
     style,
     markup: 'none', // plain text, ready for text-to-speech
@@ -136,7 +139,7 @@ export function onSpeechStyleChange(listener: () => void): () => void {
 /** Whether SRE is set up with exactly these options right now. */
 function engineMatches(sre: SreModule, options: Record<string, string>): boolean {
   const actual = sre.engineSetup();
-  return ['locale', 'domain', 'style', 'markup'].every((key) => actual[key] === options[key]);
+  return ['locale', 'modality', 'domain', 'style', 'markup'].every((key) => actual[key] === options[key]);
 }
 
 /** Lazily import SRE once. Resolves to `null` if the import fails. */
