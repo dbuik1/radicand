@@ -289,6 +289,51 @@ describe('library view', () => {
     expect(panel.querySelectorAll('.library-row')).toHaveLength(1);
   });
 
+  it('heads rows by category while every category shows, uncategorised last', async () => {
+    const { library, view } = await freshModules();
+    library.addLibraryEntry({ name: 'Mean', body: 'z', category: 'Statistics' });
+    library.addLibraryEntry({ name: 'Loose', body: 'w' });
+    library.addLibraryEntry({ name: 'Quadratic formula', body: 'x', category: 'Algebra' });
+    const { editor } = stubEditor();
+    const panel = view.buildLibraryPanel(editor).element;
+    document.body.appendChild(panel);
+
+    const list = panel.querySelector('.library-panel__list')!;
+    const sequence = () =>
+      [...list.children].map((child) =>
+        child.matches('.library-panel__group')
+          ? `# ${child.textContent}`
+          : child.querySelector('.library-row__name')!.textContent,
+      );
+    expect(sequence()).toEqual(['# Algebra', 'Quadratic formula', '# Statistics', 'Mean', '# No category', 'Loose']);
+
+    // One category chosen: its rows alone, with no heading over them.
+    const select = panel.querySelector<HTMLSelectElement>('#library-category')!;
+    select.value = 'statistics';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(sequence()).toEqual(['Mean']);
+  });
+
+  it('opens empty with what fills it, Save as the one filled button, and two other ways in', async () => {
+    const { view } = await freshModules();
+    const { editor } = stubEditor();
+    const save = document.createElement('button');
+    save.className = 'btn btn--secondary';
+    const panel = view.buildLibraryPanel(editor, { leading: save });
+    document.body.appendChild(panel.status);
+    document.body.appendChild(panel.element);
+    expect(panel.status.textContent).toBe('No formulae yet');
+    expect(panel.element.querySelector<HTMLElement>('.library-panel__intro')!.hidden).toBe(false);
+    expect(save.classList.contains('btn--primary')).toBe(true);
+    const ways = [...panel.element.querySelectorAll<HTMLButtonElement>('.library-panel__empty-view button')];
+    expect(ways.map((b) => b.textContent)).toEqual(['Add starter formulae', 'Import formulae…']);
+    expect(ways.every((b) => b.classList.contains('btn--secondary'))).toBe(true);
+
+    ways[0]!.click();
+    expect(save.classList.contains('btn--primary')).toBe(false);
+    expect(panel.element.querySelector<HTMLElement>('.library-panel__intro')!.hidden).toBe(true);
+  });
+
   it('keeps the category filter hidden while no entry has a category', async () => {
     const { library, view } = await freshModules();
     library.addLibraryEntry({ name: 'Quadratic formula', body: 'x' });

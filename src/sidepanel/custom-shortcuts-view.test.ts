@@ -98,7 +98,7 @@ describe('custom shortcuts view', () => {
     expect(alpha.querySelector('.shortcuts-common__glyph')!.innerHTML).not.toBe('');
     expect(alpha.querySelector('.visually-hidden')!.textContent).toBe(', Alpha');
     panel.focus();
-    expect(document.activeElement).toBe(buttonNamed('Add shortcut'));
+    expect(document.activeElement).toBe(buttonNamed('Add common shortcuts'));
   });
 
   it('adds the common set, leaving out triggers that Library formulae use, and takes it back', async () => {
@@ -109,14 +109,17 @@ describe('custom shortcuts view', () => {
     expect(shortcuts.getShortcuts()).toHaveLength(count);
     expect(rows()).not.toContain('dx');
     expect(panel.status.textContent).toBe(`${count} shortcuts`);
-    // Rows run in trigger order, ignoring case.
-    expect(rows().slice(0, 3)).toEqual(['AA', 'abs', 'al']);
+    // The common set keeps its own order, under its group headings.
+    expect(rows().slice(0, 3)).toEqual(['RR', 'NN', 'ZZ']);
+    expect([...root.querySelectorAll('.library-panel__group')].map((h) => h.textContent)).toEqual([
+      ...new Set(common.COMMON_SHORTCUTS.map((entry) => entry.group)),
+    ]);
     expect(root.querySelector('.library-panel__empty-view')!.closest('[hidden]')).not.toBeNull();
 
     buttonNamed('Remove common shortcuts').click();
     expect(shortcuts.getShortcuts()).toHaveLength(0);
     expect(panel.status.textContent).toBe('No shortcuts yet');
-    expect(document.activeElement).toBe(buttonNamed('Add shortcut'));
+    expect(document.activeElement).toBe(buttonNamed('Add common shortcuts'));
   });
 
   it('adds a shortcut from the form, stripping a typed backslash', async () => {
@@ -194,7 +197,15 @@ describe('custom shortcuts view', () => {
     const { root, shortcuts, insert, type, rows } = await mount();
     shortcuts.addShortcut({ trigger: 'eps', latex: '\\varepsilon', name: 'Epsilon' });
     shortcuts.addShortcut({ trigger: 'RR', latex: '\\mathbb{R}', name: 'Real numbers' });
-    root.querySelector<HTMLButtonElement>('.library-row__insert')!.click();
+    shortcuts.addShortcut({ trigger: 'zz', latex: '\\zeta', name: 'Zeta' });
+    // The user's own come first, then the common set under its headings.
+    expect(rows()).toEqual(['zz', 'RR', 'eps']);
+    expect([...root.querySelectorAll('.library-panel__group')].map((h) => h.textContent)).toEqual([
+      'Your shortcuts',
+      'Number sets',
+      'Greek letters',
+    ]);
+    root.querySelectorAll<HTMLButtonElement>('.library-row__insert')[2]!.click();
     expect(insert).toHaveBeenCalledWith('\\varepsilon', { focus: false });
     expect(shortcuts.getShortcuts().find((s) => s.trigger === 'eps')!.uses).toBe(1);
 
@@ -282,7 +293,7 @@ describe('custom shortcuts view', () => {
       await chooseFile(root, fileWith(incoming));
       expect(panel.status.textContent).toBe('');
       expect(root.querySelector('.library-panel__summary')!.textContent).toBe(
-        'shortcuts.json holds 4 shortcuts. 1 uses a trigger you already have.',
+        'shortcuts.json holds 4 shortcuts. One of them uses a trigger you already have.',
       );
       expect(root.querySelector('form .field__hint')!.textContent).toBe(
         '\\dx is a formula’s trigger and will be skipped. Change it in the Library to import it. ' +

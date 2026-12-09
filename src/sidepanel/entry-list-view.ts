@@ -87,6 +87,14 @@ export interface RowContent {
   previews: { target: HTMLElement; latex: string }[];
 }
 
+/** A heading the list groups rows under. */
+export interface RowGroup {
+  /** The heading's text. */
+  label: string;
+  /** Groups show in ascending rank. */
+  rank: number;
+}
+
 /** What a form needs from the view that hosts it. */
 export interface FormHooks {
   /** The edit form's Delete control. */
@@ -128,12 +136,23 @@ export interface EntryListConfig<E extends StoredEntry> {
   order: (entries: readonly E[]) => E[];
   /** A filter beyond the text filter, such as a category. */
   matches?: (entry: E) => boolean;
+  /**
+   * The heading a row sits under, or null for no headings. Headings show
+   * once the rows on screen span two groups or more; within a group the
+   * rows keep `order`.
+   */
+  group?: (entry: E) => RowGroup | null;
   /** Controls beside the filter: a sort order, an Add button. */
   extraControls?: HTMLElement[];
-  /** Above everything in the list view: the Library's Save button. */
+  /**
+   * Above everything in the list view: the Library's Save button. While
+   * the list is empty it is the view's one filled button.
+   */
   leading?: HTMLElement;
   /** Shown in place of the list while there are no entries. */
   emptyView?: HTMLElement;
+  /** While there are no entries, a line above `leading` saying what fills the list. */
+  emptyIntro?: HTMLElement;
   editForm: (entry: E, hooks: FormHooks) => HTMLElement;
   starter: {
     addLabel: string;
@@ -271,7 +290,9 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   tools.append(toolsSummary, toolsActions);
 
   const empty = config.emptyView ?? null;
+  const emptyIntro = config.emptyIntro ?? null;
   listView.append(
+    ...(emptyIntro ? [emptyIntro] : []),
     ...(config.leading ? [config.leading] : []),
     controls,
     undoBtn,
@@ -475,13 +496,35 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
       shown.push(row);
     }
 
+    // Headings only once the rows span two groups: one heading over every
+    // row would only repeat the tab's name.
+    const groupOf = new Map<Row<E>, RowGroup | null>(
+      shown.map((row) => [row, config.group?.(row.entry) ?? null]),
+    );
+    const labels = new Set([...groupOf.values()].map((group) => group?.label ?? null));
+    const grouped = labels.size > 1 && !labels.has(null);
+    if (grouped) {
+      shown.sort((a, b) => groupOf.get(a)!.rank - groupOf.get(b)!.rank);
+    }
+
     buttons.length = 0;
     const next = new Map<string, Record<RowButton, HTMLButtonElement>>();
+    const children: HTMLElement[] = [];
+    let heading: string | null = null;
     for (const row of shown) {
       buttons.push(row.insert, row.edit);
       next.set(row.entry.id, { insert: row.insert, edit: row.edit });
+      const label = grouped ? groupOf.get(row)!.label : null;
+      if (label !== null && label !== heading) {
+        heading = label;
+        const title = document.createElement('h3');
+        title.className = 'library-panel__group';
+        title.textContent = label;
+        children.push(title);
+      }
+      children.push(row.element);
     }
-    list.replaceChildren(...shown.map((row) => row.element));
+    list.replaceChildren(...children);
     roving.reset();
     rowButtons = next;
     orderStale = false;
@@ -492,6 +535,12 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     controls.hidden = isEmpty;
     listHost.hidden = shown.length === 0;
     if (empty) empty.hidden = !isEmpty || readOnly;
+    if (emptyIntro) emptyIntro.hidden = !isEmpty || readOnly;
+    if (config.leading) {
+      const lead = isEmpty && !readOnly;
+      config.leading.classList.toggle('btn--primary', lead);
+      config.leading.classList.toggle('btn--secondary', !lead);
+    }
     exportBtn.hidden = isEmpty;
     if (documentBtn) documentBtn.hidden = isEmpty;
     tools.hidden = isEmpty && empty !== null && !empty.hidden;

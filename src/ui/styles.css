@@ -2304,10 +2304,23 @@ input:user-invalid,
   margin-top: var(--space-1);
 }
 
-/* Delete stands apart from Save and Cancel, at the far end of the row or
-   on a line of its own, so it is never the next press after Cancel. */
-.library-form__buttons .btn--danger {
-  margin-inline-start: auto;
+/* An edit form's Delete sits on a row of its own under a hairline, at the
+   start, so it is never beside Cancel and never the next press after it. */
+.library-form__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.library-form__danger {
+  display: flex;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-divider);
+}
+
+.library-form__danger .btn--danger {
+  min-height: 36px;
+  font-size: var(--font-small);
 }
 
 /* LaTeX, trigger and keywords: everything the quick save path (name, then
@@ -2383,6 +2396,41 @@ input:user-invalid,
   display: flex;
   flex-direction: column;
   margin-inline: calc(-1 * var(--space-2));
+}
+
+/* A group heading in the list: the common set's or a category's name, in
+   the field-label style, set off by more room above than below. */
+.library-panel__group {
+  margin: var(--space-3) var(--space-2) var(--space-1);
+  font-size: var(--font-small);
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.library-panel__group:first-child {
+  margin-top: var(--space-1);
+}
+
+/* An empty list's state: the status line ("No formulae yet") reads as
+   its heading, with the line saying what fills the list straight under
+   it and the way in below that. */
+.mode:has(.library-panel__empty-view:not([hidden])) {
+  row-gap: var(--space-1);
+}
+
+.mode:has(.library-panel__empty-view:not([hidden])) > .mode__status {
+  font-size: var(--font-label);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.library-panel__lead {
+  align-self: flex-start;
+}
+
+.library-panel__intro {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
 }
 
 .library-row {
@@ -2479,16 +2527,18 @@ input:user-invalid,
   margin-top: var(--space-2);
 }
 
+/* The tools as a grid of equal buttons, two to a row where they fit, so
+   Export, Export as Markdown, Import and the starter set line up. */
 .library-panel__tools-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
   gap: var(--space-2);
   padding-top: var(--space-2);
 }
 
 /* The starter-pack caption takes its own line under the tool buttons. */
 .library-panel__tools-hint {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
 /* A choice in an import: the Settings radio on a line with its words. */
@@ -2524,13 +2574,14 @@ fieldset.library-form__field > legend + * {
 }
 
 /* ---- Shortcuts tab --------------------------------------------------------- */
-/* The library list with the trigger leading each row: a fixed monospace
-   column, so the triggers line up down the list and read as what to type,
-   backslash and all. A long trigger wraps rather than being cut. */
+/* One line per shortcut: the trigger in a fixed monospace column, so the
+   triggers line up down the list and read as what to type, backslash and
+   all; then the name; then the result at the right. A long name wraps
+   rather than being cut. */
 .shortcut-row__trigger {
   flex: none;
   align-self: center;
-  width: 4.5rem;
+  width: 4.25rem;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--font-small);
@@ -2543,18 +2594,31 @@ fieldset.library-form__field > legend + * {
   font-weight: 400;
 }
 
+.shortcut-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* A shortcut with no name shows its LaTeX in the name's place, wrapping
    rather than trailing off, so a long template is never cut short. */
 .shortcut-row__code {
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--font-code);
-  font-weight: 600;
 }
 
+/* The result, at a reading size and in the text colour, right-aligned so
+   the column scans; a wide one is cut at the row's edge, never wrapped. */
 .shortcut-row__glyph {
-  min-height: 1.5em;
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: end;
+  font-size: 1.125rem;
 }
 
 .shortcuts-common {

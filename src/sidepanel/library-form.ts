@@ -47,7 +47,7 @@ export interface LibraryFormOptions {
   onSubmit: (fields: NewLibraryEntry) => void;
   /** Called on Cancel/Escape, and after a successful submit. */
   onClose: () => void;
-  /** Extra controls appended to the button row (e.g. Edit's Delete). */
+  /** Controls on a row of their own under Save and Cancel (Edit's Delete). */
   extraControls?: HTMLElement[];
 }
 
@@ -247,7 +247,7 @@ export interface FormShellOptions {
   submit: () => void;
   /** Called on Cancel and Escape. */
   onClose: () => void;
-  /** Extra controls after Cancel, such as an edit form's Delete. */
+  /** Controls on a row of their own under Save and Cancel, such as an edit form's Delete. */
   extraControls?: HTMLElement[];
 }
 
@@ -280,9 +280,21 @@ export function createFormShell(options: FormShellOptions): {
   cancel.className = 'btn btn--secondary';
   cancel.textContent = 'Cancel';
   cancel.addEventListener('click', () => options.onClose());
-  const buttons = document.createElement('div');
-  buttons.className = 'library-form__buttons';
-  buttons.append(save, cancel, ...(options.extraControls ?? []));
+  const row = document.createElement('div');
+  row.className = 'library-form__buttons';
+  row.append(save, cancel);
+  // Delete gets a row of its own under a hairline, never beside Cancel,
+  // so a slip off one cannot land on the other.
+  const extras = options.extraControls ?? [];
+  let buttons: HTMLElement = row;
+  if (extras.length > 0) {
+    buttons = document.createElement('div');
+    buttons.className = 'library-form__actions';
+    const danger = document.createElement('div');
+    danger.className = 'library-form__danger';
+    danger.append(...extras);
+    buttons.append(row, danger);
+  }
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();

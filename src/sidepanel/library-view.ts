@@ -3,7 +3,8 @@
  * (entry-list-view.ts), each row the name over a one-line preview with any
  * trigger at the right. What only the library has: Save to library above
  * the list, a sort order, and a category filter once a formula has a
- * category.
+ * category. With every category shown, rows sit under category headings,
+ * formulae with none last; within a category the sort order holds.
  *
  * A use count moving (an insert) does not reorder the list: the "Recently
  * used" order catches up when the tab is next opened, so a run of inserts
@@ -11,7 +12,7 @@
  */
 import type { EditorController } from './editor';
 import { report } from './a11y';
-import { createEntryListView } from './entry-list-view';
+import { button, createEntryListView } from './entry-list-view';
 import type { EntryListView } from './entry-list-view';
 import { createLibraryForm } from './library-form';
 import * as library from './library';
@@ -86,12 +87,15 @@ export function buildLibraryPanel(
   categorySelect.hidden = true;
   categoryLabel.hidden = true;
 
+  /** Heading rank per category key, alphabetical as the filter lists them. */
+  let categoryRank = new Map<string, { label: string; rank: number }>();
   let categorySignature = '';
   let categoriesFor: readonly LibraryEntry[] | null = null;
   const syncCategories = (all: readonly LibraryEntry[]): void => {
     if (all === categoriesFor) return;
     categoriesFor = all;
     const categories = categoriesOf(all);
+    categoryRank = new Map(categories.map((c, rank) => [c.key, { label: c.label, rank }]));
     const signature = categories.map((c) => `${c.key}\0${c.label}`).join('\n');
     if (currentCategory !== null && !categories.some((c) => c.key === currentCategory)) {
       currentCategory = null;
@@ -117,6 +121,20 @@ export function buildLibraryPanel(
     categorySelect.hidden = !offered;
     categoryLabel.hidden = !offered;
   };
+
+  // While the library is empty: what fills it, the Save button (filled
+  // then) and the two other ways in.
+  const emptyIntro = document.createElement('p');
+  emptyIntro.className = 'library-panel__intro';
+  emptyIntro.textContent = 'Formulae you save appear here.';
+  const emptyView = document.createElement('div');
+  emptyView.className = 'library-panel__empty-view';
+  const emptyButtons = document.createElement('div');
+  emptyButtons.className = 'library-form__buttons';
+  const emptyStarter = button('Add starter formulae');
+  const emptyImport = button('Import formulae…');
+  emptyButtons.append(emptyStarter, emptyImport);
+  emptyView.append(emptyButtons);
 
   const view: LibraryPanel = createEntryListView<LibraryEntry>({
     id: 'library',
@@ -182,6 +200,15 @@ export function buildLibraryPanel(
     insert: (entry, focusField) => insertUserEntry(editor, fromLibrary(entry), focusField),
     order: (entries) => sorted(entries, currentSort),
     matches: (entry) => currentCategory === null || categoryKey(entry) === currentCategory,
+    group: (entry) => {
+      if (currentCategory !== null) return null;
+      const key = categoryKey(entry);
+      return key === null
+        ? { label: 'No category', rank: categoryRank.size }
+        : (categoryRank.get(key) ?? null);
+    },
+    emptyView,
+    emptyIntro,
     extraControls: [sortLabel, sort, categoryLabel, categorySelect],
     ...(options.leading ? { leading: options.leading } : {}),
     editForm: (entry, hooks) =>
@@ -238,6 +265,12 @@ export function buildLibraryPanel(
     beforeRebuild: syncCategories,
     onEscape: options.onEscape ?? ((): void => editor.focus()),
   });
+
+  emptyStarter.addEventListener('click', () => {
+    view.addStarter();
+    view.focus();
+  });
+  emptyImport.addEventListener('click', () => view.chooseFile(emptyImport));
 
   categorySelect.addEventListener('change', () => {
     currentCategory = categorySelect.value === '' ? null : categorySelect.value;
