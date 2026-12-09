@@ -71,4 +71,24 @@ if (committed === expected) {
   stale = true;
   console.error('✗ auto-accept map is stale.\n  Run: npm run commands:generate');
 }
+// Two different symbols must never share a name: the search and the `\`
+// finder label each option by its first description phrase (displayName in
+// symbol-list.ts), so a shared phrase lists two options a listener cannot
+// tell apart. Commands that draw the same glyph (\le and \leq) may share it.
+const symbolIndex = JSON.parse(readFileSync(path.join(ROOT, 'src/assets/symbol-index.json'), 'utf8'));
+const glyphsByName = new Map();
+for (const entry of symbolIndex.entries) {
+  const name = entry.d.split(';')[0].trim().toLowerCase();
+  if (!name) continue;
+  if (!glyphsByName.has(name)) glyphsByName.set(name, new Set());
+  glyphsByName.get(name).add(entry.u);
+}
+const shared = [...glyphsByName].filter(([, glyphs]) => glyphs.size > 1);
+if (shared.length === 0) {
+  console.log(`✓ symbol names check passed: no two symbols share a name.`);
+} else {
+  stale = true;
+  for (const [name, glyphs] of shared) console.error(`✗ "${name}" names ${[...glyphs].join(' ')}`);
+  console.error('  Give each its own name in DISPLAY_NAME_OVERRIDES, then run: npm run symbols:generate');
+}
 if (stale) process.exit(1);
