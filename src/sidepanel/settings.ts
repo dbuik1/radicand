@@ -11,7 +11,7 @@
  * (e.g. unit tests, plain `vite preview`) so the rest of the app behaves
  * identically.
  */
-import type { OutputFormat, Settings } from '../types';
+import type { DisplayFormat, OutputFormat, Settings } from '../types';
 import { report } from './a11y';
 import { DEFAULT_SURFACE, normaliseSurface } from '../surface';
 import { DEFAULT_INTERFACE_PARTS, normaliseInterfaceParts } from './interface-parts';
@@ -114,6 +114,12 @@ function normaliseFormat(value: unknown, fallback: OutputFormat): OutputFormat {
   return fallback;
 }
 
+/** Coerce a stored Show as value onto the formats the source box offers. */
+function normaliseDisplayFormat(value: unknown): DisplayFormat {
+  if (value === 'asciimath' || value === 'typst' || value === 'speech' || value === 'braille') return value;
+  return normaliseFormat(value, 'latex');
+}
+
 /**
  * Snap a stored font scale from an older version's steps onto the current
  * scale (root 18px × multiplier → 16 / 18 / 20 / 22 / 24 px), so the
@@ -165,7 +171,7 @@ function normalise(raw: unknown): Settings {
     defaultFormat?: Settings['copyFormat'];
   };
   return {
-    displayFormat: normaliseFormat(r.displayFormat, DEFAULT_SETTINGS.displayFormat),
+    displayFormat: normaliseDisplayFormat(r.displayFormat),
     copyFormat: normaliseFormat(r.copyFormat ?? r.defaultFormat, DEFAULT_SETTINGS.copyFormat),
     theme: normaliseEnum(
       r.theme,

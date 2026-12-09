@@ -1260,6 +1260,77 @@ try {
     await page.evaluate(() => document.querySelector('math-field').setValue(''));
   });
 
+  await section('more source formats and Nemeth braille', async () => {
+    // Show as offers AsciiMath, Typst, spoken text and Nemeth braille, all
+    // read-only, and the Copy beside it copies what is shown. Braille comes
+    // from the same engine as speech, so speech must still be speech after.
+    await reloadPanel();
+    if (!(await page.locator('details.source').evaluate((el) => el.open))) {
+      await page.locator('details.source > summary').click();
+    }
+    await page.evaluate(() => {
+      document.querySelector('math-field').setValue('\\frac{1}{2}');
+      window.__clipboard = [];
+      navigator.clipboard.writeText = (text) => {
+        window.__clipboard.push(text);
+        return Promise.resolve();
+      };
+    });
+    const source = page.locator('#source-input');
+    const shows = (format, test) =>
+      page
+        .locator('#display-format')
+        .selectOption(format)
+        .then(() =>
+          page.waitForFunction(
+            ([pattern]) => new RegExp(pattern, 'u').test(document.querySelector('#source-input').value),
+            [test.source],
+            { timeout: 10000 },
+          ),
+        )
+        .then(() => true, () => false);
+    check('Show as AsciiMath shows AsciiMath', await shows('asciimath', /^\(1\)\/\(2\)$/), await source.inputValue());
+    check('AsciiMath is read-only', await source.evaluate((el) => el.readOnly));
+    await page.evaluate(() => document.querySelector('math-field').setValue('\\binom{n}{k}'));
+    check('Show as Typst shows Typst', await shows('typst', /^binom\(\s*n\s*,\s*k\s*\)$/), await source.inputValue());
+    await page.evaluate(() => document.querySelector('math-field').setValue('\\frac{1}{2}'));
+    check('Show as Spoken text shows the words', await shows('speech', /^one half$/), await source.inputValue());
+    check('Show as Nemeth braille shows braille cells', await shows('braille', /^⠹⠂⠌⠆⠼$/), await source.inputValue());
+    check(
+      'the Nemeth maps load from the extension origin',
+      extensionRequests.some((url) => url.endsWith('/sre/mathmaps/nemeth.json')),
+    );
+    const brailleFont = await source.evaluate((el) => getComputedStyle(el).fontFamily);
+    check('braille is set in a braille face', /Segoe UI Symbol/.test(brailleFont), brailleFont);
+
+    await page.locator('#source-copy').click();
+    await page.waitForFunction(() => window.__clipboard.length > 0, undefined, { timeout: 5000 }).catch(() => {});
+    check('Copy copies the braille shown', (await page.evaluate(() => window.__clipboard[0])) === '⠹⠂⠌⠆⠼');
+    const status = await page.locator('#sr-status').textContent();
+    check('the copy is announced', status.includes('Copied as Nemeth braille. Paste into your document.'), status);
+
+    // Speech after braille: the field's own announcements and Read aloud.
+    const fieldSpoken = await page.evaluate(() => {
+      const field = document.querySelector('math-field');
+      field.setValue('\\sqrt{x}');
+      return field.getValue('spoken').trim();
+    });
+    check('the field still speaks after braille', fieldSpoken === 'the square root of x', fieldSpoken);
+    await page.evaluate(() => {
+      window.__spoken = [];
+      speechSynthesis.speak = (utterance) => window.__spoken.push(utterance.text);
+      document.querySelector('math-field').setValue('\\frac{1}{2}');
+    });
+    await page.locator('.actions-bar > button.btn--secondary').click();
+    await page.waitForFunction(() => window.__spoken.length > 0, null, { timeout: 10000 }).catch(() => {});
+    const readAloud = await page.evaluate(() => window.__spoken[0]);
+    check('Read aloud still speaks after braille', readAloud === 'one half', readAloud);
+    await page.locator('.actions-bar > button.btn--secondary').click();
+
+    await page.locator('#display-format').selectOption('latex');
+    await page.evaluate(() => document.querySelector('math-field').setValue(''));
+  });
+
   await section('focus survives a Recent insert and a hidden palette', async () => {
     // 7. Two keyboard paths that used to leave focus on <body>. The Recent
     //    tab rebuilds its grid when a key is used, and hiding the palette
@@ -1338,7 +1409,7 @@ try {
         (from) => Math.round(Math.max(0, ...window.__longTasks.filter((t) => t.start >= from).map((t) => t.duration))),
         typingFrom,
       );
-      const lazy = requests.filter((r) => r.typing && /^(sre-|symbol-index-|minisearch|base\.json|en\.json)/.test(r.file));
+      const lazy = requests.filter((r) => r.typing && /^(sre-|symbol-index-|minisearch|base\.json|en\.json|nemeth\.json)/.test(r.file));
       check('the speech engine and symbol index wait for a pause in typing', lazy.length === 0, lazy.map((r) => r.file).join(', '));
       check(`no task over ${LONGEST_TASK_LIMIT_MS} ms while typing straight after opening`, longest <= LONGEST_TASK_LIMIT_MS, `longest ${longest} ms`);
       check('only the maths fonts in use load before the field takes focus', fontsBeforeFocus <= 4, `${fontsBeforeFocus} KaTeX files`);

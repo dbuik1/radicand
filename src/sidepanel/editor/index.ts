@@ -15,7 +15,7 @@
  * through {@link EditorOptions}, so the field mounts without them.
  */
 import { MathfieldElement } from 'mathlive';
-import type { OutputFormat } from '../../types';
+import type { TextFormat } from '../../types';
 import { assetUrl } from '../runtime';
 import { getSettings, onSettingsChange } from '../settings';
 import { announce } from '../a11y';
@@ -73,7 +73,7 @@ export interface EditorController {
   /** The underlying custom element (already mounted). */
   readonly element: MathfieldElement;
   /** Current value in a requested export format. */
-  getValue(format: OutputFormat): string;
+  getValue(format: TextFormat): string;
   /** Raw LaTeX, convenient for round-tripping. */
   getLatex(): string;
   /** MathLive's spoken-text string (used as a speech fallback source). */
@@ -474,8 +474,10 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
     mf.executeCommand('scrollIntoView');
   };
 
-  const getValue = (format: OutputFormat): string => {
+  const getValue = (format: TextFormat): string => {
     if (format === 'mathml') return toMathMlDocument(mf.getValue('math-ml'));
+    if (format === 'asciimath') return mf.getValue('ascii-math');
+    if (format === 'typst') return mf.getValue('typst');
     return mf.getValue('latex');
   };
 

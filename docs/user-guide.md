@@ -283,10 +283,24 @@ to keep every copy, each under a new trigger, or only the first. Like the librar
 
 ## 10. Read or edit the source
 
-**Equation source**, the disclosure under the tabs, shows the equation as
-LaTeX or, with *Show as* set to MathML, as MathML. The LaTeX is editable:
-change it and the equation follows. The MathML is read-only.
-Its open or closed state is remembered.
+**Equation source**, the disclosure under the tabs, shows the equation in
+the format chosen in *Show as*:
+
+- **LaTeX** – the only editable format: change it and the equation follows.
+- **MathML**, **AsciiMath** and **Typst** – read-only. AsciiMath suits
+  Canvas, D2L and many quiz platforms and calculators.
+- **Spoken text** – the words Read aloud says, in your speech style
+  (Settings › Speech). Paste it as alt text for an image of the equation.
+- **Nemeth braille** – the equation in Nemeth Code, the US braille code
+  for maths, as Unicode braille for a braille display or a braille
+  document. Unified English Braille (UEB) maths is not available.
+
+**Copy**, beside *Show as*, copies whatever the box shows, and the line
+under the equation confirms it – *Copied as AsciiMath. Paste into your
+document.* The Copy LaTeX and Copy MathML buttons and **Alt+C** are not
+affected by *Show as*.
+
+Its open or closed state, and the *Show as* format, are remembered.
 
 ## 11. Make the panel yours: Settings
 
