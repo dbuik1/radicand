@@ -207,3 +207,52 @@ describe('library form errors while typing', () => {
     expect(error.textContent).toBe('');
   });
 });
+
+describe('library form blank out selection', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  async function mountForm() {
+    const { createLibraryForm } = await freshForm();
+    const onSubmit = vi.fn();
+    const form = createLibraryForm({
+      initial: { name: 'Fraction', body: '\\frac{a}{b}' },
+      submitLabel: 'Save',
+      onSubmit,
+      onClose: () => {},
+    });
+    document.body.appendChild(form);
+    const body = form.querySelector('textarea')!;
+    const blankOut = [...form.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Blank out selection',
+    )!;
+    const error = (): string =>
+      document.getElementById(body.getAttribute('aria-describedby')!)!.textContent ?? '';
+    return { form, body, blankOut, error, onSubmit };
+  }
+
+  it('turns the selected LaTeX into a slot, which is saved', async () => {
+    const { form, body, blankOut, onSubmit } = await mountForm();
+    body.setSelectionRange(6, 7); // the "a"
+    blankOut.click();
+    expect(body.value).toBe('\\frac{\\placeholder{}}{b}');
+    expect(document.activeElement).toBe(body);
+    expect(body.selectionStart).toBe('\\frac{\\placeholder{}'.length);
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ body: '\\frac{\\placeholder{}}{b}' });
+  });
+
+  it('asks for a selection first, then clears that once the LaTeX is edited', async () => {
+    const { body, blankOut, error } = await mountForm();
+    body.setSelectionRange(3, 3);
+    blankOut.click();
+    expect(body.value).toBe('\\frac{a}{b}');
+    expect(error()).toBe('Select part of the LaTeX first');
+    expect(document.activeElement).toBe(body);
+    body.value = '\\frac{a}{c}';
+    body.dispatchEvent(new Event('input'));
+    expect(error()).toBe('');
+  });
+});
