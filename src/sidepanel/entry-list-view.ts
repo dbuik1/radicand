@@ -23,7 +23,7 @@
 import { convertLatexToMarkup } from 'mathlive';
 import { announce, report } from './a11y';
 import { wireRovingTabindex } from './roving';
-import { radioGroup } from './library-form';
+import { previewLatex, radioGroup } from './library-form';
 import { renderName } from './name-maths';
 import type { ImportResult, ImportStrategy, StoredEntry } from './entry-store';
 
@@ -34,7 +34,7 @@ export function renderPreview(target: HTMLElement, latex: string): void {
   let markup = previewCache.get(latex);
   if (markup === undefined) {
     try {
-      markup = convertLatexToMarkup(latex);
+      markup = convertLatexToMarkup(previewLatex(latex));
     } catch {
       markup = '';
     }

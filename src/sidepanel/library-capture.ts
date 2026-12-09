@@ -4,16 +4,17 @@
  * Captures the selection when there is one – saving a sub-expression is
  * how a library of parts gets built – otherwise the whole equation, and
  * opens the shared form in the workspace's Save to library mode (the host
- * supplies the mode's title and body; see workspace.ts) with the name
- * pre-filled as the captured maths between `$` signs. The fast path is genuinely two keys
+ * supplies the mode's title and body; see workspace.ts), the captured maths
+ * rendered above an empty Name field. The fast path is genuinely two keys
  * and a name: Alt+S, type the name, Enter – LaTeX, trigger and keywords
- * wait behind a "More options" disclosure.
+ * wait behind a "More options" disclosure. A name left empty saves as the
+ * next free "Formula N", which the empty field shows.
  */
 import type { EditorController } from './editor';
 import { report } from './a11y';
 import { createLibraryForm } from './library-form';
 import { spokenName } from './name-maths';
-import { addLibraryEntry, isLibraryReadOnly, libraryLoadProblem } from './library';
+import { addLibraryEntry, getLibraryEntries, isLibraryReadOnly, libraryLoadProblem } from './library';
 
 export interface LibraryCapture {
   /** The "Save to library" button, for the equation actions row. */
@@ -30,14 +31,12 @@ export interface LibraryCaptureHost {
   hide: () => void;
 }
 
-/**
- * Suggest the captured LaTeX as a maths name, so the name reads as the
- * formula until the user types a better one. Never truncated: a cut in
- * the middle of a command would not render.
- */
-function suggestName(latex: string): string {
-  const cleaned = latex.replace(/\s+/g, ' ').trim();
-  return cleaned === '' ? '' : `$${cleaned}$`;
+/** The first "Formula N" no saved formula is called, counting on from the library's size. */
+function untitledName(): string {
+  const taken = new Set(getLibraryEntries().map((entry) => entry.name));
+  let n = taken.size + 1;
+  while (taken.has(`Formula ${n}`)) n++;
+  return `Formula ${n}`;
 }
 
 export function createLibraryCapture(
@@ -77,8 +76,8 @@ export function createLibraryCapture(
     const body_ = host.show(hasSelection ? 'Save selection to library' : 'Save to library', opener);
     body_.replaceChildren(
       createLibraryForm({
-        initial: { name: suggestName(body), body },
-        suggestedName: true,
+        initial: { body },
+        fallbackName: untitledName(),
         submitLabel: 'Save',
         moreOptions: true,
         onSubmit: (fields) => {

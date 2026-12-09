@@ -75,8 +75,10 @@ describe('save to library', () => {
     expect(titles).toEqual(['Save selection to library']);
     expect(latexField(body).value).toBe('\\frac{a}{b}');
     body.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    // The Name field starts empty, showing the name an empty one saves as.
+    expect(body.querySelector<HTMLInputElement>('input')!.placeholder).toBe('Formula 1');
     expect(library.getLibraryEntries()).toMatchObject([
-      { name: '$\\frac{a}{b}$', body: '\\frac{a}{b}' },
+      { name: 'Formula 1', body: '\\frac{a}{b}' },
     ]);
     expect(host.hide).toHaveBeenCalled();
   });

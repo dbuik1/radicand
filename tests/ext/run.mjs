@@ -939,7 +939,7 @@ try {
     // 6d. Rendered maths outside the field is laid out (MathLive's static
     //     stylesheet is loaded), and maths between $ signs in a formula name
     //     renders in the list and is spoken in its accessible name. The
-    //     suggested name is the equation itself between $ signs.
+    //     Name field starts empty, the equation rendered above it.
     await focusField();
     await page.keyboard.type('x^2');
     await page.waitForTimeout(200);
@@ -947,7 +947,8 @@ try {
     const nameField = page.locator('.library-form input').first();
     await nameField.waitFor({ timeout: 5000 });
     const suggested = await nameField.inputValue();
-    check('the suggested name is the equation as maths', suggested.replace(/\s/g, '') === '$x^2$', suggested);
+    const formPreview = await page.locator('.library-form > .library-form__preview .ML__latex').count();
+    check('the Name field starts empty under a rendered preview', suggested === '' && formPreview === 1, suggested);
     await nameField.fill('Area $\\pi r^2$');
     const namePreview = await page
       .locator('.library-form__name-preview .name-maths')

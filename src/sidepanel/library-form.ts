@@ -36,10 +36,10 @@ export interface LibraryFormOptions {
   moreOptions?: boolean;
   initial: Partial<NewLibraryEntry>;
   /**
-   * The name is a suggestion: select it, so the first key typed replaces it.
-   * Left off when editing, where the name is the user's own.
+   * The name an empty Name field saves as, shown in the field while it is
+   * empty. Without one an empty name saves as "Untitled formula".
    */
-  suggestedName?: boolean;
+  fallbackName?: string;
   /** Entry id being edited, so its own trigger does not self-collide. */
   excludeId?: string;
   submitLabel: string;
@@ -49,6 +49,15 @@ export interface LibraryFormOptions {
   onClose: () => void;
   /** Extra controls appended to the button row (e.g. Edit's Delete). */
   extraControls?: HTMLElement[];
+}
+
+/**
+ * LaTeX as a static preview draws it. An empty slot renders as nothing
+ * outside the field, which leaves a template reading as a stray minus or
+ * an empty box, so each one is drawn as the square the field shows.
+ */
+export function previewLatex(latex: string): string {
+  return latex.replace(/\\placeholder(\[[^\]]*\])?\{\}/g, '□');
 }
 
 /** Normalise a body for storage: `#?` becomes a real placeholder. */
@@ -152,10 +161,11 @@ export function radioGroup<V extends string>(options: {
     row.className = 'library-form__radio';
     const radio = document.createElement('input');
     radio.type = 'radio';
+    radio.className = 'field__checkbox';
     radio.name = options.name;
     radio.value = value;
     radio.checked = index === 0;
-    row.append(radio, document.createTextNode(` ${label}`));
+    row.append(radio, document.createTextNode(label));
     field.appendChild(row);
     return radio;
   });
@@ -374,7 +384,7 @@ export function createLatexEditor(options: {
         const problems = validateLatex(body);
         if (problems.length > 0) problemText = latexProblemText(problems);
         try {
-          preview.innerHTML = convertLatexToMarkup(body);
+          preview.innerHTML = convertLatexToMarkup(previewLatex(body));
         } catch {
           preview.replaceChildren();
         }
@@ -401,6 +411,7 @@ export function createLatexEditor(options: {
 
 export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   const nameInput = textInput(options.initial.name ?? '');
+  if (options.fallbackName !== undefined) nameInput.placeholder = options.fallbackName;
   const namePreview = document.createElement('p');
   namePreview.className = 'library-form__name-preview';
   namePreview.setAttribute('aria-hidden', 'true');
@@ -483,7 +494,7 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
       const keywords = keywordsInput.value.trim();
       const category = categoryInput.value.trim();
       options.onSubmit({
-        name: nameInput.value.trim() || 'Untitled formula',
+        name: nameInput.value.trim() || options.fallbackName || 'Untitled formula',
         body: latex.value(),
         ...(trigger !== '' ? { trigger } : {}),
         ...(keywords !== '' ? { keywords } : {}),
@@ -495,9 +506,9 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
     ...(options.extraControls ? { extraControls: options.extraControls } : {}),
   });
 
-  // The quick form's equation is on screen in the field above it, so its
-  // LaTeX preview sits with the LaTeX box behind More options, where an
-  // edit can make the two differ.
+  // The quick form leads with what it saves – the selection may be only
+  // part of the equation – and the preview follows any edit made behind
+  // More options.
   const bodyWrap = latex.field;
   const preview = latex.preview;
   const nameWrap = formField('Name', nameInput, nameHint);
@@ -513,9 +524,9 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
     summary.textContent = 'More options';
     const moreBody = document.createElement('div');
     moreBody.className = 'library-form__more-body';
-    moreBody.append(bodyWrap, preview, triggerWrap, keywordsWrap, categoryWrap);
+    moreBody.append(bodyWrap, triggerWrap, keywordsWrap, categoryWrap);
     more.append(summary, moreBody);
-    form.append(nameWrap, more, buttons);
+    form.append(preview, nameWrap, more, buttons);
   } else {
     form.append(nameWrap, bodyWrap, preview, triggerWrap, keywordsWrap, categoryWrap, buttons);
   }
@@ -524,9 +535,6 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   refresh(true);
   renderNamePreview();
   // Focus the name once mounted (the caller appends the form first).
-  queueMicrotask(() => {
-    nameInput.focus();
-    if (options.suggestedName) nameInput.select();
-  });
+  queueMicrotask(() => nameInput.focus());
   return form;
 }
