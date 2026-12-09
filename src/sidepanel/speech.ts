@@ -7,7 +7,9 @@
  * or errors – so the editor is fully usable before SRE finishes.
  *
  * The string produced here is the **single source of truth** for spoken
- * output, driving the Read aloud button.
+ * output, driving the Read aloud button. Once SRE is ready it is also handed
+ * to MathLive ({@link shareSpeechRules}), so the field's own announcements
+ * and spoken formula names use the same speech style.
  *
  * Performance: SRE is heavy, so it is loaded via a dynamic `import()` and only
  * the first time speech is actually requested. SRE's English locale maps are
@@ -15,9 +17,12 @@
  *
  * Integration notes:
  * - The SRE surface used here is `setupEngine({ locale, domain, style,
- *   markup, json })`, `engineReady()` and `toSpeech(mathml)`.
- * - We drive SRE directly rather than via MathLive's optional global-`SRE`
- *   hook, which keeps the integration robust and decoupled.
+ *   markup, json })`, `engineSetup()`, `engineReady()` and `toSpeech(mathml)`.
+ * - SRE is one engine shared by everything on the page. MathLive calls
+ *   `setupEngine(textToSpeechRulesOptions)` before each utterance, without
+ *   waiting, so those options must always equal the ones set here; and the
+ *   engine's own state, not only a cache, decides whether it needs setting
+ *   up again.
  */
 import type { Settings } from '../types';
 import { assetUrl } from './runtime';
@@ -96,6 +101,43 @@ const SRE_MATHMAPS_PATH = 'sre/mathmaps';
 let srePromise: Promise<SreModule | null> | null = null;
 let configuredKey = '';
 
+/**
+ * The part of `MathfieldElement` that chooses how the field turns maths into
+ * words: its built-in rules (`'mathlive'`) or SRE (`'sre'`).
+ */
+export interface SpeechRulesHost {
+  textToSpeechRules: string;
+  textToSpeechRulesOptions: Record<string, unknown>;
+  /** Any value but `''` makes MathLive add SSML markup to the options. */
+  textToSpeechMarkup: string;
+}
+
+let rulesHost: SpeechRulesHost | null = null;
+const styleListeners = new Set<() => void>();
+
+/**
+ * Let MathLive speak through SRE with the user's speech style once SRE is
+ * ready. Until then, and if SRE never loads, MathLive keeps its own rules.
+ */
+export function shareSpeechRules(host: SpeechRulesHost): void {
+  rulesHost = host;
+}
+
+/**
+ * Subscribe to changes in how maths becomes words: SRE taking over from
+ * MathLive's rules, or a new speech style. Returns an unsubscribe function.
+ */
+export function onSpeechStyleChange(listener: () => void): () => void {
+  styleListeners.add(listener);
+  return () => styleListeners.delete(listener);
+}
+
+/** Whether SRE is set up with exactly these options right now. */
+function engineMatches(sre: SreModule, options: Record<string, string>): boolean {
+  const actual = sre.engineSetup();
+  return ['locale', 'domain', 'style', 'markup'].every((key) => actual[key] === options[key]);
+}
+
 /** Lazily import SRE once. Resolves to `null` if the import fails. */
 function loadSre(): Promise<SreModule | null> {
   if (!srePromise) {
@@ -123,10 +165,26 @@ function loadSre(): Promise<SreModule | null> {
 async function ensureEngine(sre: SreModule, settings: Settings): Promise<void> {
   const options = speechEngineOptions(settings);
   const key = JSON.stringify(options);
-  if (key === configuredKey) return;
-  await sre.setupEngine(options);
-  await sre.engineReady();
-  configuredKey = key;
+  // Set before the engine changes: an utterance from the field in between
+  // then sets up the new style too, never the old one over it.
+  if (rulesHost) {
+    rulesHost.textToSpeechRulesOptions = { ...options };
+    rulesHost.textToSpeechMarkup = '';
+  }
+  let changed = false;
+  if (key !== configuredKey || !engineMatches(sre, options)) {
+    await sre.setupEngine(options);
+    await sre.engineReady();
+    changed = key !== configuredKey;
+    configuredKey = key;
+  }
+  if (rulesHost && rulesHost.textToSpeechRules !== 'sre') {
+    // MathLive looks for the engine as a global named SRE.
+    (globalThis as { SRE?: SreModule }).SRE = sre;
+    rulesHost.textToSpeechRules = 'sre';
+    changed = true;
+  }
+  if (changed && rulesHost) for (const listener of styleListeners) listener();
 }
 
 // Speech follows the settings wherever they change – in this window or,

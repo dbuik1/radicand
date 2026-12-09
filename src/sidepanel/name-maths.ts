@@ -5,6 +5,7 @@
  * `\$` is a literal dollar sign, and a `$` with no partner stays as typed.
  */
 import { convertLatexToMarkup, convertLatexToSpeakableText } from 'mathlive';
+import { onSpeechStyleChange } from './speech';
 
 export type NamePart = { text: string } | { latex: string };
 
@@ -52,6 +53,8 @@ export function hasNameMaths(name: string): boolean {
 }
 
 const spokenCache = new Map<string, string>();
+// The words depend on the speech style, so a new style starts a new cache.
+onSpeechStyleChange(() => spokenCache.clear());
 
 /** The name as words, for accessible names, announcements and search. */
 export function spokenName(name: string): string {

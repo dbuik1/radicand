@@ -1168,6 +1168,29 @@ try {
     check('Read aloud says a simple fraction in ClearSpeak', half === 'one half', half);
     const quadratic = await spokenFor('x^2+3x');
     check('Read aloud says a power and a product in ClearSpeak', quadratic === 'x squared plus 3 x', quadratic);
+
+    // The field's own spoken text – what a screen reader hears as the caret
+    // moves – comes from the same engine, in the same style, and follows
+    // the Speech style setting.
+    const fieldSpeaks = (expected) =>
+      page
+        .waitForFunction(
+          (want) => {
+            const field = document.querySelector('math-field');
+            field.setValue('\\sqrt{x}');
+            return field.getValue('spoken').trim() === want;
+          },
+          expected,
+          { timeout: 10000 },
+        )
+        .then(() => true, () => false);
+    const fieldSpoken = () => page.evaluate(() => document.querySelector('math-field').getValue('spoken'));
+    check('the field speaks in ClearSpeak like Read aloud', await fieldSpeaks('the square root of x'), await fieldSpoken());
+    await openSettings();
+    await page.locator('#set-ruleset').selectOption('mathspeak');
+    check('the field switches to MathSpeak with the setting', await fieldSpeaks('StartRoot x EndRoot'), await fieldSpoken());
+    await page.locator('#set-ruleset').selectOption('clearspeak');
+    check('the field switches back to ClearSpeak', await fieldSpeaks('the square root of x'), await fieldSpoken());
     await page.evaluate(() => document.querySelector('math-field').setValue(''));
   });
 

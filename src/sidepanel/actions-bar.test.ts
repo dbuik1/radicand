@@ -6,6 +6,7 @@ import type { EditorController } from './editor';
 const speechListeners: ((event: SpeechEvent) => void)[] = [];
 vi.mock('./speech', () => ({
   onSpeakingChange: () => () => {},
+  onSpeechStyleChange: () => () => {},
   onSpeechEvent: (listener: (event: SpeechEvent) => void) => {
     speechListeners.push(listener);
     return () => {};

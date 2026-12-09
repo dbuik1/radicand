@@ -184,8 +184,10 @@ styles:
 - **MathSpeak** is the more explicit style used by screen-reader users, with
   a *Terse*, *Medium* or *Verbose* level.
 
-Screen readers read the equation the same way as they move through it, so
-the setting shapes both.
+The same style shapes what a screen reader hears as you move through the
+equation, and the maths in formula names. In the first moment after the
+panel opens, before the speech rules have loaded, those use MathLive's
+simpler wording.
 
 ## 8. Save and reuse formulae: the library
 
