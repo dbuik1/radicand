@@ -212,6 +212,16 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
   // typing those letters literally. Commands are only created via an explicit
   // leading `\` (or the palette). `inlineShortcuts` throws if the field is not
   // yet mounted, so guard it.
+  // MathLive's context menu opens on a right-click but not from the
+  // keyboard, and offers inserts, colours and copy formats under other names
+  // than the palette and the Copy buttons. An empty menu keeps right-click
+  // from opening it, so every route to a command is one the panel shows.
+  try {
+    mf.menuItems = [];
+  } catch (error) {
+    console.error('Could not clear the context menu:', error);
+  }
+
   try {
     mf.inlineShortcuts = {};
   } catch (error) {

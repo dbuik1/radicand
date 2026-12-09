@@ -24,6 +24,7 @@ import type { DisplayFormat } from '../types';
 import { getSettings, updateSettings, onSettingsChange } from './settings';
 import { copyAndReport, createFormatSelect } from './output';
 import { bindPart } from './part-visibility';
+import { createImageCopyControl } from './equation-image';
 import { brailleText, onSpeechStyleChange, spokenText } from './speech';
 import { whenQuiet } from './when-quiet';
 
@@ -128,6 +129,7 @@ export function createSourceView(editor: EditorController): HTMLElement {
       },
     }),
   );
+  body.appendChild(createImageCopyControl(editor));
 
   const copyBtn = document.createElement('button');
   copyBtn.type = 'button';

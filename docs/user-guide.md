@@ -187,6 +187,16 @@ selection, or of the whole equation when nothing is selected, whatever the
 format above is set to. It never adds delimiters, so a piece copied this
 way pastes back into an equation as maths.
 
+For programs that take neither format – Google Slides, Gmail, Teams, chat
+apps – open **Equation source** and press **Copy as image**. It copies a
+picture of the equation, black on white, made inside the panel. Where the
+program accepts pictures with text, such as Google Docs, Word and Gmail,
+the picture carries the spoken description of the equation as its alt
+text.
+
+Right-click in the equation opens no menu of its own: every command is on
+the panel's buttons and keys.
+
 ## 7. Hear the equation
 
 **Read aloud** reads the equation in a voice installed on your computer,
@@ -315,7 +325,8 @@ the format chosen in *Show as*:
 **Copy**, beside *Show as*, copies whatever the box shows, and the line
 under the equation confirms it – *Copied as AsciiMath. Paste into your
 document.* The Copy LaTeX and Copy MathML buttons and **Alt+C** are not
-affected by *Show as*.
+affected by *Show as*. **Copy as image**, under *Show as*, copies the
+equation as a picture (see section 6).
 
 Its open or closed state, and the *Show as* format, are remembered.
 

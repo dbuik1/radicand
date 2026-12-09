@@ -1356,6 +1356,44 @@ try {
     await page.locator('.palette__tab').first().waitFor({ state: 'visible', timeout: 5000 });
   });
 
+  await section('copy as image', async () => {
+    // Copy as image, pressed from the keyboard, puts a PNG and an HTML
+    // <img> carrying the spoken text as alt on the clipboard, drawn on the
+    // panel's own origin.
+    await reloadPanel();
+    // Reading the clipboard back needs a permission the panel itself never asks for.
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+    await page.evaluate(() => {
+      const field = document.querySelector('math-field');
+      field.setValue('\\frac{a}{b}');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const source = page.locator('details.source');
+    const wasOpen = await source.evaluate((el) => el.open);
+    if (!wasOpen) await page.locator('details.source > summary').click();
+    await page.locator('#copy-image-button').focus();
+    await page.keyboard.press('Enter');
+    const status = page.locator('.actions-bar__status');
+    await status.filter({ hasText: 'Copied as an image' }).waitFor({ timeout: 10000 });
+    check('the result line says the image was copied', (await status.textContent()).includes('Paste into your document'));
+    const clip = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      const png = await item.getType('image/png');
+      const bitmap = await createImageBitmap(png);
+      const html = await (await item.getType('text/html')).text();
+      return { types: item.types, width: bitmap.width, height: bitmap.height, html };
+    });
+    check('the clipboard holds a PNG and an HTML image', clip.types.includes('image/png') && clip.types.includes('text/html'), clip.types.join(', '));
+    check('the PNG has the equation in it', clip.width > 20 && clip.height > 40, `${clip.width}×${clip.height}`);
+    const alt = /alt="([^"]*)"/.exec(clip.html)?.[1] ?? '';
+    check('the HTML image carries the spoken text as alt', /\ba\b.*\bb\b/.test(alt), alt);
+    check('focus stays on Copy as image', await page.evaluate(() => document.activeElement?.id === 'copy-image-button'));
+    if (!wasOpen) {
+      await page.locator('details.source > summary').click();
+      await storedSettingsHave({ sourceOpen: false });
+    }
+  });
+
   await section('the equation survives a reload', async () => {
     // 7a. The field's LaTeX is kept in chrome.storage.session, so a reload
     //     (or a close and reopen) brings the equation back.
