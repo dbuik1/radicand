@@ -191,20 +191,33 @@ function createShortcutForm(options: ShortcutFormOptions): HTMLFormElement {
   return form;
 }
 
-/** The common set, grouped and rendered, as it will look once added. */
+/**
+ * The common set, grouped and rendered, as it will look once added. It
+ * starts closed and builds its rows on first open: 45 maths previews would
+ * otherwise cost every first visit to the tab, opened or not.
+ */
 function buildCommonSet(): HTMLDetailsElement {
   const details = document.createElement('details');
   details.className = 'shortcuts-common';
-  details.open = true;
   const summary = document.createElement('summary');
   summary.className = 'disclosure__summary';
   summary.textContent = 'What the common set adds';
   details.appendChild(summary);
+  let built = false;
+  details.addEventListener('toggle', () => {
+    if (!details.open || built) return;
+    built = true;
+    details.append(...commonSetGroups());
+  });
+  return details;
+}
 
+function commonSetGroups(): HTMLElement[] {
   const groups = new Map<string, (typeof COMMON_SHORTCUTS)[number][]>();
   for (const entry of COMMON_SHORTCUTS) {
     groups.set(entry.group, [...(groups.get(entry.group) ?? []), entry]);
   }
+  const sections: HTMLElement[] = [];
   for (const [group, entries] of groups) {
     const section = document.createElement('div');
     section.className = 'shortcuts-common__group';
@@ -232,9 +245,9 @@ function buildCommonSet(): HTMLDetailsElement {
       list.appendChild(item);
     }
     section.append(title, list);
-    details.appendChild(section);
+    sections.push(section);
   }
-  return details;
+  return sections;
 }
 
 export type CustomShortcutsPanel = EntryListView<Shortcut>;

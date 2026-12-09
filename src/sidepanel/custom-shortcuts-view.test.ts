@@ -61,13 +61,24 @@ describe('custom shortcuts view', () => {
     document.body.innerHTML = '';
   });
 
-  it('opens empty on the three ways in and the whole common set, grouped', async () => {
+  it('opens empty on the three ways in, with the common set closed and unbuilt', async () => {
     const { panel, root, buttonNamed, common } = await mount();
     expect(panel.status.textContent).toBe('No shortcuts yet');
     expect(root.querySelector<HTMLElement>('#shortcuts-filter')!.closest('[hidden]')).not.toBeNull();
     expect(buttonNamed('Add shortcut')).toBeDefined();
     expect(buttonNamed('Add common shortcuts')).toBeDefined();
     expect(buttonNamed('Import shortcuts…')).toBeDefined();
+    const details = root.querySelector<HTMLDetailsElement>('.shortcuts-common')!;
+    expect(details.open).toBe(false);
+    expect(root.querySelectorAll('.shortcuts-common__item')).toHaveLength(0);
+
+    // Opened, it shows the whole set, grouped; a second open builds nothing more.
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
+    details.open = false;
+    details.dispatchEvent(new Event('toggle'));
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
     const groups = [...root.querySelectorAll('.shortcuts-common__name')].map((g) => g.textContent);
     expect(groups).toEqual([
       'Number sets',
