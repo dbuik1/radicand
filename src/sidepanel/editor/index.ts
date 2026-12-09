@@ -33,7 +33,7 @@ import { installMatrixKeys } from './matrix';
 import { depthAtOffset } from './offsets';
 import { createCommandFinder } from './finder';
 import { installSelectionCapture, wrapIntoFirstSlot } from './selection-wrap';
-import type { FinderInsertListener } from './finder';
+import type { EditorTriggers, FinderInsertListener } from './contracts';
 
 const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 
@@ -99,31 +99,6 @@ export interface EditorController {
    * edited, so a half-typed `\frac` there is not rewritten mid-edit.
    */
   setAutoBoxEnabled(enabled: boolean): void;
-}
-
-/** A shortcut or library formula reached by typing its `\`-trigger. */
-export interface TriggerEntry {
-  id: string;
-  /** The letters typed after the `\`. */
-  trigger: string;
-  /** Announced as "Inserted <name>"; the finder's row label. */
-  name: string;
-  /** The LaTeX to insert, placeholders selected. */
-  body: string;
-  /** '; '-separated synonyms the finder matches by description. */
-  keywords?: string;
-}
-
-/** The host's `\`-trigger store, resolved by name as the user types. */
-export interface EditorTriggers {
-  /** Is `prefix` the start of at least one trigger? Keeps the buffer alive. */
-  isPrefix(prefix: string): boolean;
-  /** The entry for a fully typed trigger, or null when none matches. */
-  lookup(name: string): TriggerEntry | null;
-  /** Every trigger, for the finder's suggestions. */
-  list(): readonly TriggerEntry[];
-  /** Called once an entry has been inserted. */
-  recordUse(id: string): void;
 }
 
 export interface EditorOptions {

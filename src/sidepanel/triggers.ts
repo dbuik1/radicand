@@ -7,7 +7,7 @@
  * shortcut wins predictably.
  */
 import { validateLatex } from 'mathlive';
-import type { EditorTriggers, TriggerEntry } from './editor';
+import type { EditorTriggers, TriggerEntry } from './editor/contracts';
 import {
   findLibraryTrigger,
   getLibraryEntries,

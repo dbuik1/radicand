@@ -22,7 +22,7 @@ import { loadCommandCandidates } from './command-index';
 import { matchCommands } from './command-match';
 import { readTypedCommand } from './typed-command';
 import type { CommandCandidate } from './command-match';
-import type { EditorTriggers, TriggerEntry } from './index';
+import type { EditorTriggers, FinderInsertListener, TriggerEntry } from './contracts';
 
 /**
  * The empty state, seen and heard. It points at the way in that does not
@@ -33,9 +33,6 @@ const NO_MATCH = `No matching command – ${SEARCH_SHORTCUT_LABEL} searches by d
 
 /** How long the list must sit still before its size is announced. */
 const ANNOUNCE_DELAY_MS = 400;
-
-/** A symbol the finder has just inserted; the host keeps the recent list. */
-export type FinderInsertListener = (symbol: { glyph: string; label: string; latex: string }) => void;
 
 /**
  * The user's own trigger as a finder row: the trigger where the command
