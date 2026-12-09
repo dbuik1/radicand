@@ -87,6 +87,13 @@ export interface EditorController {
    * grid cost one keypress each (Pearson AEE / MathType convention).
    */
   insert(latex: string, options?: { focus?: boolean }): void;
+  /**
+   * Insert a library formula's or shortcut's body as `insert` does, except
+   * that a selection in the field goes into the body's first empty slot,
+   * as it does when the entry's `\`-trigger is typed. Returns whether it
+   * wrapped the selection.
+   */
+  insertEntry(body: string, options?: { focus?: boolean }): boolean;
   /** Whether the field currently holds an equation. */
   isEmpty(): boolean;
   /** Move keyboard focus into the field. */
@@ -101,17 +108,21 @@ export interface EditorController {
   setAutoBoxEnabled(enabled: boolean): void;
 }
 
-/** A shortcut or library formula reached by typing its `\`-trigger. */
-export interface TriggerEntry {
+/** A library formula or shortcut, as every insertion route sees it. */
+export interface UserEntry {
   id: string;
-  /** The letters typed after the `\`. */
-  trigger: string;
   /** Announced as "Inserted <name>"; the finder's row label. */
   name: string;
   /** The LaTeX to insert, placeholders selected. */
   body: string;
   /** '; '-separated synonyms the finder matches by description. */
   keywords?: string;
+}
+
+/** A shortcut or library formula reached by typing its `\`-trigger. */
+export interface TriggerEntry extends UserEntry {
+  /** The letters typed after the `\`. */
+  trigger: string;
 }
 
 /** The host's `\`-trigger store, resolved by name as the user types. */
@@ -122,8 +133,11 @@ export interface EditorTriggers {
   lookup(name: string): TriggerEntry | null;
   /** Every trigger, for the finder's suggestions. */
   list(): readonly TriggerEntry[];
-  /** Called once an entry has been inserted. */
-  recordUse(id: string): void;
+  /**
+   * Called once an entry has been inserted, `wrapped` when it took the
+   * selection: the host records the use and announces it.
+   */
+  inserted(entry: Pick<UserEntry, 'id' | 'name'>, wrapped: boolean): void;
 }
 
 export interface EditorOptions {
@@ -429,9 +443,7 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
       accept: (name) => {
         const entry = triggers.lookup(name);
         if (entry === null) return false;
-        const wrapped = insertTrigger(entry.body);
-        triggers.recordUse(entry.id);
-        announce(`Inserted ${entry.name}${wrapped ? ' around the selection' : ''}`);
+        triggers.inserted(entry, insertTrigger(entry.body));
         return true;
       },
     },
@@ -473,6 +485,14 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
     autoBoxTimer = setTimeout(boxTrailingStructure, getSettings().commandDelay);
   });
 
+  const insertAtCaret = (latex: string, focus: boolean): void => {
+    if (focus) mf.focus();
+    mf.insert(latex, { focus, selectionMode: 'placeholder' });
+    // Keep the caret/inserted structure visible when the field has scrolled
+    // (e.g. inserting near the right edge of a long equation).
+    mf.executeCommand('scrollIntoView');
+  };
+
   const getValue = (format: OutputFormat): string => {
     if (format === 'mathml') return toMathMlDocument(mf.getValue('math-ml'));
     return mf.getValue('latex');
@@ -484,13 +504,15 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
     getLatex: () => mf.getValue('latex'),
     getSpokenText: () => mf.getValue('spoken'),
     setLatex: (latex: string) => mf.setValue(latex),
-    insert: (latex: string, options?: { focus?: boolean }) => {
-      const focus = options?.focus ?? true;
-      if (focus) mf.focus();
-      mf.insert(latex, { focus, selectionMode: 'placeholder' });
-      // Keep the caret/inserted structure visible when the field has scrolled
-      // (e.g. inserting near the right edge of a long equation).
-      mf.executeCommand('scrollIntoView');
+    insert: (latex: string, options?: { focus?: boolean }) => insertAtCaret(latex, options?.focus ?? true),
+    insertEntry: (body: string, options?: { focus?: boolean }) => {
+      // Read from the field itself: a row or search pick has no `\`
+      // keystroke for the selection capture to see. The selection survives
+      // focus leaving the field, so a pick from the tabs still finds it.
+      const selected = mf.mode === 'math' && !mf.selectionIsCollapsed ? mf.getValue(mf.selection, 'latex') : '';
+      const wrapped = selected.trim() === '' ? null : wrapIntoFirstSlot(body, selected);
+      insertAtCaret(wrapped ?? body, options?.focus ?? true);
+      return wrapped !== null;
     },
     isEmpty: () => mf.getValue('latex').trim().length === 0,
     focus: () => mf.focus(),

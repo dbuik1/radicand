@@ -18,8 +18,10 @@ function stubEditor() {
     getValue: () => '',
     focus,
   };
+  // Rows insert through insertEntry; one spy stands for both inserts.
   const editor = {
     insert,
+    insertEntry: insert,
     focus,
     element,
     isEmpty: () => false,

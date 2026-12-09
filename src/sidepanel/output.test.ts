@@ -13,6 +13,7 @@ function fakeEditor(values: Partial<Record<string, string>>): EditorController {
     getSpokenText: () => values.spoken ?? '',
     setLatex: () => {},
     insert: () => {},
+    insertEntry: () => false,
     isEmpty: () => false,
     focus: () => {},
     onChange: () => () => {},

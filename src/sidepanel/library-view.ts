@@ -10,7 +10,7 @@
  * never moves a row under the user's hands.
  */
 import type { EditorController } from './editor';
-import { announce, report } from './a11y';
+import { report } from './a11y';
 import { createEntryListView } from './entry-list-view';
 import type { EntryListView } from './entry-list-view';
 import { createLibraryForm } from './library-form';
@@ -18,7 +18,7 @@ import * as library from './library';
 import type { LibraryEntry } from './library';
 import { STARTER_PACK } from './library-starter';
 import { hasNameMaths, renderName, spokenName } from './name-maths';
-import { triggerProblem } from './triggers';
+import { fromLibrary, insertUserEntry, triggerProblem } from './triggers';
 import { categoriesOf, categoryKey } from './library-filter';
 
 type SortOrder = 'used' | 'name' | 'added';
@@ -162,11 +162,7 @@ export function buildLibraryPanel(
         previews: [{ target: preview, latex: entry.body }],
       };
     },
-    insert: (entry, focusField) => {
-      editor.insert(entry.body, { focus: focusField });
-      library.recordLibraryUse(entry.id);
-      announce(`Inserted ${spokenName(entry.name)}`);
-    },
+    insert: (entry, focusField) => insertUserEntry(editor, fromLibrary(entry), focusField),
     order: (entries) => sorted(entries, currentSort),
     matches: (entry) => currentCategory === null || categoryKey(entry) === currentCategory,
     extraControls: [sortLabel, sort, categoryLabel, categorySelect],

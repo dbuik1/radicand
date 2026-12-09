@@ -13,7 +13,7 @@
  * command or a formula's trigger, and an import names the ones it skips.
  */
 import type { EditorController } from './editor';
-import { announce, report } from './a11y';
+import { report } from './a11y';
 import { button, createEntryListView, listed, renderPreview } from './entry-list-view';
 import type { EntryListView, FormHooks } from './entry-list-view';
 import { createFormShell, createLatexEditor, formField, textInput, triggerHint } from './library-form';
@@ -31,15 +31,13 @@ import {
   importShortcuts,
   onShortcutsChange,
   parseShortcutsFile,
-  recordShortcutUse,
   removeSeededShortcuts,
   restoreShortcut,
-  shortcutLabel,
   updateShortcut,
 } from './shortcuts';
 import type { NewShortcut, Shortcut } from './shortcuts';
 import { COMMON_SHORTCUTS } from './shortcuts-common';
-import { triggerProblem } from './triggers';
+import { fromShortcut, insertUserEntry, triggerProblem } from './triggers';
 import type { ImportStrategy } from './entry-store';
 
 /** "1 shortcut", "3 shortcuts". */
@@ -359,11 +357,7 @@ export function buildCustomShortcutsPanel(
         previews: [{ target: glyph, latex: shortcut.latex }],
       };
     },
-    insert: (shortcut, focusField) => {
-      editor.insert(shortcut.latex, { focus: focusField });
-      recordShortcutUse(shortcut.id);
-      announce(`Inserted ${shortcutLabel(shortcut)}`);
-    },
+    insert: (shortcut, focusField) => insertUserEntry(editor, fromShortcut(shortcut), focusField),
     order: (entries) =>
       [...entries].sort(
         (a, b) =>

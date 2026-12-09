@@ -242,7 +242,8 @@ slot instead of being replaced, so selecting `x` and typing `\abs` gives
 and the caret lands after the result. **Ctrl+Z** brings back the selection
 as it was. A shortcut with no empty slot has nowhere to put the selection,
 so it replaces it; with nothing selected, a shortcut inserts as usual. This
-works the same for library triggers.
+works the same for library formulae, and when you pick a shortcut or
+formula from its tab or from the **Ctrl+/** search instead of typing it.
 
 **Add or edit.** *Add shortcut* opens a form with the trigger, the LaTeX it
 inserts, and an optional name and keywords. A trigger is two or more

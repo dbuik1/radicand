@@ -23,6 +23,7 @@ function stubEditor(): EditorController & { focused: number } {
     getSpokenText: () => '',
     setLatex: () => {},
     insert: () => {},
+    insertEntry: () => false,
     isEmpty: () => true,
     focus: () => {
       editor.focused += 1;

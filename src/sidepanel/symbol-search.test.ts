@@ -81,25 +81,25 @@ describe('library entries in the search', () => {
     });
 
     const byName = engine.search('standard deviation');
-    expect(byName[0]?.libraryId).toBe(entry.id);
+    expect(byName[0]?.own?.id).toBe(entry.id);
     expect(byName[0]?.c).toBe(entry.body);
 
     const byKeyword = engine.search('dispersion');
-    expect(byKeyword.some((hit) => hit.libraryId === entry.id)).toBe(true);
+    expect(byKeyword.some((hit) => hit.own?.id === entry.id)).toBe(true);
 
     // The built-ins still win the queries they should: "sigma" surfaces
     // the Greek letter above the user's entry.
     const sigma = engine.search('sigma');
     expect(sigma.length).toBeGreaterThan(0);
-    expect(sigma[0]?.libraryId).toBeUndefined();
+    expect(sigma[0]?.own?.id).toBeUndefined();
 
     // A rename is searchable within the same synchronous notification…
     library.updateLibraryEntry(entry.id, { name: 'Population spread' });
-    expect(engine.search('population spread')[0]?.libraryId).toBe(entry.id);
+    expect(engine.search('population spread')[0]?.own?.id).toBe(entry.id);
 
     // …and a deletion disappears immediately.
     library.deleteLibraryEntry(entry.id);
-    expect(engine.search('population spread').some((hit) => hit.libraryId === entry.id)).toBe(
+    expect(engine.search('population spread').some((hit) => hit.own?.id === entry.id)).toBe(
       false,
     );
   });
@@ -118,17 +118,17 @@ describe('custom shortcuts in the search', () => {
     const bare = shortcuts.addShortcut({ trigger: 'dxq', latex: '\\,dx' });
 
     const byName = engine.search('real numbers');
-    expect(byName[0]).toMatchObject({ shortcutId: named.id, trigger: 'RR', c: '\\mathbb{R}' });
-    expect(engine.search('reals').some((hit) => hit.shortcutId === named.id)).toBe(true);
+    expect(byName[0]).toMatchObject({ own: { id: named.id, trigger: 'RR' }, c: '\\mathbb{R}' });
+    expect(engine.search('reals').some((hit) => hit.own?.id === named.id)).toBe(true);
     // The trigger letters themselves find an unnamed shortcut.
-    expect(engine.search('dxq')[0]?.shortcutId).toBe(bare.id);
+    expect(engine.search('dxq')[0]?.own?.id).toBe(bare.id);
 
     shortcuts.updateShortcut(bare.id, { name: 'Differential' });
-    expect(engine.search('differential')[0]?.shortcutId).toBe(bare.id);
+    expect(engine.search('differential')[0]?.own?.id).toBe(bare.id);
 
     shortcuts.deleteShortcut(named.id);
     shortcuts.deleteShortcut(bare.id);
-    expect(engine.search('real numbers').some((hit) => hit.shortcutId !== undefined)).toBe(false);
+    expect(engine.search('real numbers').some((hit) => hit.own !== undefined)).toBe(false);
   });
 });
 

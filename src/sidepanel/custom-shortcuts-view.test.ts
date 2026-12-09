@@ -11,7 +11,8 @@ import type { EditorController } from './editor';
 function stubEditor() {
   const insert = vi.fn();
   const focus = vi.fn();
-  const editor = { insert, focus } as unknown as EditorController;
+  // Rows insert through insertEntry; one spy stands for both inserts.
+  const editor = { insert, insertEntry: insert, focus } as unknown as EditorController;
   return { editor, insert, focus };
 }
 

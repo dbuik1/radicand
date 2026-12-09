@@ -26,6 +26,7 @@ function stubEditor(): EditorController {
     getSpokenText: () => '',
     setLatex: () => {},
     insert: () => {},
+    insertEntry: () => false,
     isEmpty: () => true,
     focus: () => {},
     onChange: () => () => {},
