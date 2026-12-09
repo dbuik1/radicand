@@ -75,7 +75,14 @@ export function installAutoFit(editor: EditorController): void {
     const box = measured();
     const available = box.clientWidth;
     if (available <= 0) return; // not laid out yet
-    const naturalWidth = box.scrollWidth / currentFit;
+    // The rendered maths is the box's one in-flow child, as wide as the
+    // maths whether or not it fits. The box's own scrollWidth only tells the
+    // two apart while the maths overflows: once a shrink makes it fit, it
+    // reports the box's width, and dividing that by the factor would hold
+    // the shrink after the box has grown wide enough for the full size.
+    const latex = box.querySelector<HTMLElement>(':scope > .ML__latex');
+    const rendered = latex ? latex.getBoundingClientRect().width : box.scrollWidth;
+    const naturalWidth = rendered / currentFit;
     if (naturalWidth <= available) {
       clearFit(); // fits already – never enlarge beyond the chosen scale
       return;
