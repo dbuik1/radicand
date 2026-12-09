@@ -22,6 +22,7 @@ import { installStaticMathStyles } from './static-maths';
 import { getCachedAppearance, loadSettings, onSettingsChange } from './settings';
 import { applyAppearance } from './appearance';
 import { warmUpSpeech } from './speech';
+import { whenQuiet } from './when-quiet';
 import { loadLibrary } from './library';
 import { loadShortcuts } from './shortcuts';
 import { editorTriggers } from './triggers';
@@ -31,19 +32,6 @@ import { createQuickSearch, installSymbolSearchShortcut } from './symbol-search'
 import type { QuickSearch } from './symbol-search';
 import { createWorkspace } from './workspace';
 import type { Workspace } from './workspace';
-
-/**
- * Run `fn` once the browser is idle (or after `timeout` ms, whichever comes
- * first). Used to push non-urgent background work (speech warm-up) well clear
- * of first paint and the user's first keystrokes, without ever skipping it.
- */
-function whenIdle(fn: () => void, timeout = 2000): void {
-  if (typeof requestIdleCallback === 'function') {
-    requestIdleCallback(fn, { timeout });
-  } else {
-    setTimeout(fn, timeout);
-  }
-}
 
 async function boot(): Promise<void> {
   const mount = document.getElementById('editor-mount');
@@ -190,10 +178,9 @@ async function boot(): Promise<void> {
     body.insertBefore(createSourceView(editor), back); // optional source/preview
   });
 
-  // Warm SRE up when the browser is idle, well clear of first paint and the
-  // user's first keystrokes. The built-in MathLive fallback covers the gap
-  // until SRE is ready, and speech.ts follows every later settings change.
-  whenIdle(() => warmUpSpeech());
+  // The speech engine loads once the user pauses, never while keys are
+  // arriving; Read aloud loads it at once if used first.
+  whenQuiet([warmUpSpeech]);
 }
 
 if (document.readyState === 'loading') {

@@ -17,7 +17,7 @@ import { announce } from './a11y';
 import type { EditorController } from './editor';
 import { createCopyControls, createCopyStatus } from './output';
 import { bindPart, bindToSettings, isPartShown } from './part-visibility';
-import { onSpeakingChange, onSpeechEvent, speakAloud, stopSpeaking } from './speech';
+import { onSpeakingChange, onSpeechEvent, speakAloud, stopSpeaking, warmUpSpeech } from './speech';
 
 export function createActionsBar(editor: EditorController): HTMLElement {
   const bar = document.createElement('div');
@@ -51,6 +51,10 @@ export function createActionsBar(editor: EditorController): HTMLElement {
     }
     void speakAloud(editor.getValue('mathml'), () => editor.getSpokenText());
   });
+  // Pointing at or tabbing to Read aloud signals speech is about to be
+  // wanted, so the engine starts loading before the press.
+  speakBtn.addEventListener('pointerenter', warmUpSpeech, { once: true });
+  speakBtn.addEventListener('focus', warmUpSpeech, { once: true });
   onSpeakingChange((next) => {
     speaking = next;
     speakBtn.textContent = next ? 'Stop reading' : 'Read aloud';

@@ -1136,7 +1136,7 @@ try {
 
   await section('speech data', async () => {
     // 7. Speech data is positively served from the extension itself: the SRE
-    //    warm-up (an idle callback, at most ~2 s after load) must fetch its
+    //    warm-up (after 2 s without input, or on Read aloud) must fetch its
     //    locale maps from the extension origin – the one asset with a remote
     //    default that would otherwise silently break the offline invariant.
     const sawLocalMathmaps = () => extensionRequests.some((url) => /\/sre\/mathmaps\/.+\.json$/.test(url));
