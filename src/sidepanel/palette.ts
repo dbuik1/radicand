@@ -35,6 +35,7 @@ import { getSettings, onSettingsChange, updateSettings } from './settings';
 import { announce } from './a11y';
 import { createSymbolSearch } from './symbol-search';
 import { wireRovingTabindex } from './roving';
+import { writeGlyph } from './glyph';
 import { buildStyleKeys } from './style-keys';
 import { bindToSettings, isPartShown } from './part-visibility';
 
@@ -601,36 +602,6 @@ function useItem(editor: EditorController, item: PaletteItem, focus: boolean): v
   editor.insert(item.latex, { focus });
   addRecent(item);
   announce(`Inserted ${item.label}`);
-}
-
-/** Subscript letters the maths face lacks, as the letters they lower. */
-const SUBSCRIPT_LETTERS: Record<string, string> = {
-  ₕ: 'h', ₖ: 'k', ₗ: 'l', ₘ: 'm', ₙ: 'n', ₚ: 'p', ₛ: 's', ₜ: 't',
-};
-
-/**
- * Write a key's glyph, drawing each subscript letter the maths face lacks
- * as its letter in a <sub>, so the whole key is drawn in STIX Two rather
- * than part of it in a fallback font. scripts/math-font.mjs knows the same
- * set when it builds the font subset.
- */
-function writeGlyph(target: HTMLElement, glyph: string): void {
-  target.replaceChildren();
-  let run = '';
-  for (const char of glyph) {
-    const letter = SUBSCRIPT_LETTERS[char];
-    if (letter === undefined) {
-      run += char;
-      continue;
-    }
-    if (run !== '') target.append(run);
-    run = '';
-    const sub = document.createElement('sub');
-    sub.className = 'palette__sub';
-    sub.textContent = letter;
-    target.append(sub);
-  }
-  if (run !== '') target.append(run);
 }
 
 /**

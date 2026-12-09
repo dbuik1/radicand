@@ -10,6 +10,7 @@
  * description, and the glyph and the LaTeX are decorative and hidden from
  * assistive technology.
  */
+import { writeGlyph } from './glyph';
 
 /** The shape both lists share; the search adds library fields of its own. */
 export interface ListEntry {
@@ -87,7 +88,7 @@ export function createOption(spec: OptionSpec): HTMLLIElement {
     glyph.classList.add('symbol-list__glyph--rendered');
     renderLatexInto(glyph, spec.glyphLatex);
   } else {
-    glyph.textContent = spec.glyph ?? '';
+    writeGlyph(glyph, spec.glyph ?? '');
   }
 
   const name = document.createElement('span');

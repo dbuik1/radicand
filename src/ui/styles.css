@@ -1222,7 +1222,7 @@ details[open] > .disclosure__summary::before {
 
 /* A subscript letter the maths face lacks, drawn as the letter lowered and
    reduced like the face's own subscript glyphs. */
-.palette__sub {
+.glyph-sub {
   font-size: 0.6em;
   line-height: 0;
   vertical-align: -0.25em;

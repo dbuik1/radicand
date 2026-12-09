@@ -27,29 +27,62 @@ const COVERAGE = path.join(ROOT, 'src/assets/fonts/STIXTwoMath-subset.json');
 const read = (file) => readFileSync(path.join(ROOT, file), 'utf8');
 
 /**
- * Subscript letters STIX Two Math lacks. The keys draw them as the base
- * letter in a <sub> (palette.ts), so the face needs the letter instead.
+ * Subscript letters STIX Two Math lacks, read from src/sidepanel/glyph.ts:
+ * writeGlyph draws each as its base letter in a <sub>, so a glyph drawn
+ * through it needs the letter instead.
  */
-const SUBSCRIPT_LETTERS = { ₕ: 'h', ₖ: 'k', ₗ: 'l', ₘ: 'm', ₙ: 'n', ₚ: 'p', ₛ: 's', ₜ: 't' };
+function subscriptLetters() {
+  const table = read('src/sidepanel/glyph.ts').match(/const SUBSCRIPT_LETTERS[^=]*=\s*\{([^}]*)\}/);
+  if (!table) throw new Error('src/sidepanel/glyph.ts no longer declares SUBSCRIPT_LETTERS');
+  return Object.fromEntries([...table[1].matchAll(/(\S)\s*:\s*'(.)'/gu)].map((pair) => [pair[1], pair[2]]));
+}
+
+/**
+ * Where the panel draws characters in the maths face: the text of each
+ * source, and the module that puts it on screen.
+ */
+const SOURCES = [
+  {
+    // Symbol keys and the Recent row, drawn by the palette grid.
+    drawnBy: 'src/sidepanel/palette.ts',
+    text: () => {
+      const text = [];
+      for (const file of ['src/sidepanel/palette.ts', 'src/sidepanel/recent.ts']) {
+        for (const match of read(file).matchAll(/glyph: '((?:[^'\\]|\\.)*)'/g)) {
+          text.push(match[1].replace(/\\\\/g, '\\'));
+        }
+      }
+      // Matrix keys are drawn as rows×columns.
+      text.push('0123456789×');
+      return text;
+    },
+  },
+  {
+    // The symbol search and the \ finder rows.
+    drawnBy: 'src/sidepanel/symbol-list.ts',
+    text: () => JSON.parse(read('src/assets/symbol-index.json')).entries.map((entry) => entry.u ?? ''),
+  },
+  {
+    // The Draw tab's candidates.
+    drawnBy: 'src/sidepanel/draw-find.ts',
+    text: () => JSON.parse(read('src/assets/draw-prototypes.json')).entries.map((entry) => entry.g ?? ''),
+  },
+];
 
 /** Every code point the panel draws in the maths face, sorted. */
 export function neededCodepoints() {
-  const text = [];
-  for (const file of ['src/sidepanel/palette.ts', 'src/sidepanel/recent.ts']) {
-    for (const match of read(file).matchAll(/glyph: '((?:[^'\\]|\\.)*)'/g)) {
-      text.push(match[1].replace(/\\\\/g, '\\'));
-    }
-  }
-  // Matrix keys are drawn as rows×columns.
-  text.push('0123456789×');
-  for (const entry of JSON.parse(read('src/assets/symbol-index.json')).entries) text.push(entry.u ?? '');
-  for (const entry of JSON.parse(read('src/assets/draw-prototypes.json')).entries) text.push(entry.g ?? '');
+  const letters = subscriptLetters();
   const points = new Set();
-  for (const char of text.join('')) {
-    const drawn = SUBSCRIPT_LETTERS[char] ?? char;
-    // Spaces other than the plain one draw nothing.
-    if (/\p{Zs}/u.test(drawn) && drawn !== ' ') continue;
-    points.add(drawn.codePointAt(0));
+  for (const source of SOURCES) {
+    // Only a module that draws through writeGlyph lowers subscript letters;
+    // anywhere else the face itself must hold them.
+    const lowers = /\bwriteGlyph\(/.test(read(source.drawnBy));
+    for (const char of source.text().join('')) {
+      const drawn = (lowers && letters[char]) || char;
+      // Spaces other than the plain one draw nothing.
+      if (/\p{Zs}/u.test(drawn) && drawn !== ' ') continue;
+      points.add(drawn.codePointAt(0));
+    }
   }
   return [...points].sort((a, b) => a - b);
 }

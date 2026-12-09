@@ -23,6 +23,7 @@
  */
 import type { EditorController } from './editor';
 import { addRecent } from './recent';
+import { writeGlyph } from './glyph';
 import { SEARCH_SHORTCUT_LABEL } from './shortcut-labels';
 import { onSettingsChange } from './settings';
 import type { Stroke } from './draw/recogniser';
@@ -333,7 +334,7 @@ export function createDrawToFind(
       const glyph = document.createElement('span');
       glyph.className = 'draw-find__glyph';
       glyph.setAttribute('aria-hidden', 'true');
-      glyph.textContent = candidate.glyph;
+      writeGlyph(glyph, candidate.glyph);
 
       const name = document.createElement('span');
       name.className = 'draw-find__name';
