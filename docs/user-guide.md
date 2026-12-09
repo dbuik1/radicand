@@ -176,6 +176,16 @@ sometimes writes.
 selection, or of the whole equation when nothing is selected, whatever the
 format above is set to.
 
+For programs that take neither format – Google Slides, Gmail, Teams, chat
+apps – open **Equation source** and press **Copy as image**. It copies a
+picture of the equation, black on white, made inside the panel. Where the
+program accepts pictures with text, such as Google Docs, Word and Gmail,
+the picture carries the spoken description of the equation as its alt
+text.
+
+Right-click in the equation opens no menu of its own: every command is on
+the panel's buttons and keys.
+
 ## 7. Hear the equation
 
 **Read aloud** reads the equation in the browser's own voice, and turns
@@ -275,6 +285,8 @@ to keep every copy, each under a new trigger, or only the first. Like the librar
 **Equation source**, the disclosure under the tabs, shows the equation as
 LaTeX or, with *Show as* set to MathML, as MathML. The LaTeX is editable:
 change it and the equation follows. The MathML is read-only.
+**Copy as image**, under *Show as*, copies the equation as a picture (see
+section 6).
 Its open or closed state is remembered.
 
 ## 11. Make the panel yours: Settings

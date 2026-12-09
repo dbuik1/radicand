@@ -17,6 +17,7 @@ import type { OutputFormat } from '../types';
 import { getSettings, updateSettings, onSettingsChange } from './settings';
 import { createFormatSelect } from './output';
 import { bindPart } from './part-visibility';
+import { createImageCopyControl } from './equation-image';
 
 /** Formats offered for *display* in the source box. */
 const DISPLAY_FORMATS: readonly OutputFormat[] = ['latex', 'mathml'];
@@ -69,6 +70,7 @@ export function createSourceView(editor: EditorController): HTMLElement {
       set: (displayFormat) => void updateSettings({ displayFormat }),
     }),
   );
+  body.appendChild(createImageCopyControl(editor));
 
   const textarea = document.createElement('textarea');
   textarea.id = 'source-input';

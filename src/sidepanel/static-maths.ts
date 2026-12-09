@@ -12,10 +12,15 @@ import staticCss from 'mathlive/static.css?raw';
 
 let installed = false;
 
+/** The stylesheet without its @font-face rules. */
+export function staticMathCss(): string {
+  return staticCss.replace(/@font-face\s*\{[^}]*\}/g, '');
+}
+
 export function installStaticMathStyles(): void {
   if (installed) return;
   installed = true;
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(staticCss.replace(/@font-face\s*\{[^}]*\}/g, ''));
+  sheet.replaceSync(staticMathCss());
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 }

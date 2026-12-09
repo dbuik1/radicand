@@ -208,7 +208,7 @@ onSettingsChange((settings) => {
  * Tries SRE first; on any failure (not loaded, engine error) calls `fallback`
  * – MathLive's built-in spoken text – so callers always get a usable string.
  */
-async function generateSpeech(
+export async function generateSpeech(
   mathml: string,
   fallback: () => string,
 ): Promise<string> {

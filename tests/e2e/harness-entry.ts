@@ -11,6 +11,7 @@ import { addRecent } from '../../src/sidepanel/recent';
 import { buildLibraryPanel } from '../../src/sidepanel/library-view';
 import { buildCustomShortcutsPanel } from '../../src/sidepanel/custom-shortcuts-view';
 import { createQuickSearch } from '../../src/sidepanel/symbol-search';
+import { renderEquationImage } from '../../src/sidepanel/equation-image';
 
 const host = document.getElementById('host');
 if (!host) throw new Error('missing #host');
@@ -47,6 +48,8 @@ declare global {
     __shortcuts: typeof shortcuts;
     __mountEntryViews: typeof mountEntryViews;
     __quickSearch: ReturnType<typeof createQuickSearch>;
+    /** Draws an equation as Copy as image does. */
+    __renderEquationImage: typeof renderEquationImage;
     __ready: boolean;
   }
 }
@@ -57,4 +60,5 @@ window.__updateSettings = updateSettings;
 window.__library = library;
 window.__shortcuts = shortcuts;
 window.__mountEntryViews = mountEntryViews;
+window.__renderEquationImage = renderEquationImage;
 window.__ready = true;
