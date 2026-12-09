@@ -104,7 +104,7 @@ describe('library view', () => {
       button.textContent!.startsWith('Delete'),
     )!;
     // Both states of the confirmation name what is deleted.
-    expect(del.textContent).toBe('Delete "Keep me"');
+    expect(del.textContent).toBe('Delete “Keep me”');
     del.click();
     expect(library.getLibraryEntries()).toHaveLength(1); // armed, not deleted
     expect(del.textContent).toContain('Keep me');
@@ -227,6 +227,24 @@ describe('library view', () => {
     filter.value = 'zzz';
     filter.dispatchEvent(new Event('input', { bubbles: true }));
     await vi.waitFor(() => expect(status.textContent).toBe('No formulae match'), {
+      timeout: 2000,
+    });
+  });
+
+  it('finds a name written with a typographic apostrophe from a typed straight one', async () => {
+    const { library, view } = await freshModules();
+    const status = document.createElement('div');
+    status.id = 'sr-status';
+    document.body.appendChild(status);
+    library.addLibraryEntry({ name: 'Gauss’s law', body: 'x' });
+    library.addLibraryEntry({ name: 'Mean', body: 'y' });
+    const { editor } = stubEditor();
+    document.body.appendChild(view.buildLibraryPanel(editor).element);
+
+    const filter = document.querySelector<HTMLInputElement>('#library-filter')!;
+    filter.value = "gauss's";
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(status.textContent).toBe('1 of 2 formulae'), {
       timeout: 2000,
     });
   });

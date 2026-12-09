@@ -20,6 +20,7 @@ import { STARTER_PACK } from './library-starter';
 import { hasNameMaths, renderName, spokenName } from './name-maths';
 import { fromLibrary, insertUserEntry, triggerProblem } from './triggers';
 import { categoriesOf, categoryKey } from './library-filter';
+import { foldForMatch } from './entry-store';
 
 type SortOrder = 'used' | 'name' | 'added';
 
@@ -131,8 +132,8 @@ export function buildLibraryPanel(
       removeSeeded: library.removeSeededEntries,
     },
     exportFileName: 'radicand-formulae.json',
-    displayName: (entry) => `"${entry.name}"`,
-    spokenName: (entry) => `"${spokenName(entry.name)}"`,
+    displayName: (entry) => `“${entry.name}”`,
+    spokenName: (entry) => `“${spokenName(entry.name)}”`,
     row: (entry) => {
       // Name over a one-line preview, the trigger at the right; the
       // button's accessible name is the name, with any maths in it as words.
@@ -166,7 +167,7 @@ export function buildLibraryPanel(
         label: `Insert formula, ${spokenName(entry.name)}`,
         // The rendered name speaks for itself; a tooltip would show words.
         ...(hasNameMaths(entry.name) ? {} : { title: entry.name }),
-        search: `${entry.name} ${spokenName(entry.name)} ${entry.keywords ?? ''} ${entry.trigger ?? ''}`.toLowerCase(),
+        search: foldForMatch(`${entry.name} ${spokenName(entry.name)} ${entry.keywords ?? ''} ${entry.trigger ?? ''}`),
         previews: [{ target: preview, latex: entry.body }],
       };
     },
@@ -177,7 +178,7 @@ export function buildLibraryPanel(
     ...(options.leading ? { leading: options.leading } : {}),
     editForm: (entry, hooks) =>
       createLibraryForm({
-        title: `Edit "${entry.name}"`,
+        title: `Edit “${entry.name}”`,
         initial: {
           name: entry.name,
           body: entry.body,
@@ -196,7 +197,7 @@ export function buildLibraryPanel(
             keywords: fields.keywords ?? '',
             category: fields.category ?? '',
           });
-          report(`Saved "${spokenName(fields.name)}"`);
+          report(`Saved “${spokenName(fields.name)}”`);
         },
         // A save rebuilds the row, so its button is found again by id.
         onClose: () => hooks.close(),

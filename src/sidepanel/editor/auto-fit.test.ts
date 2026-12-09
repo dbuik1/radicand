@@ -139,7 +139,7 @@ describe('auto-fit', () => {
       vi.advanceTimersByTime(FIT_ANNOUNCE_DELAY_MS);
       expect(announce).toHaveBeenCalledTimes(1);
       expect(announce).toHaveBeenCalledWith(
-        'Equation shrunk to 60 % to fit the panel. Turn off automatic shrinking in Settings.',
+        'Equation shrunk to 60% to fit the panel. Turn this off in Settings, under Typing.',
       );
       state.natural = 1000; // shrinks further, but stays engaged: no repeat
       resize();

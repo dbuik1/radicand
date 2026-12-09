@@ -1,6 +1,6 @@
 /**
- * The opt-in starter pack: a small set of formulae a user would plausibly
- * have typed twice, each written BY US as LaTeX from the mathematics
+ * The opt-in starter formulae: a small set a user would plausibly have
+ * typed twice, each written BY US as LaTeX from the mathematics
  * itself (short mathematical expressions attract no meaningful copyright,
  * and writing them ourselves removes the question entirely – provenance
  * is noted in docs/symbol-index-licences.md).
@@ -71,17 +71,17 @@ export const STARTER_PACK: readonly NewLibraryEntry[] = [
     keywords: 'slope; rise over run',
   },
   {
-    name: "Gauss's law (electric)",
+    name: 'Gauss’s law (electric)',
     body: '\\nabla\\cdot\\mathbf{E}=\\frac{\\rho}{\\varepsilon_0}',
     keywords: 'maxwell equations; divergence',
   },
   {
-    name: "Gauss's law (magnetic)",
+    name: 'Gauss’s law (magnetic)',
     body: '\\nabla\\cdot\\mathbf{B}=0',
     keywords: 'maxwell equations; no monopoles',
   },
   {
-    name: "Faraday's law",
+    name: 'Faraday’s law',
     body: '\\nabla\\times\\mathbf{E}=-\\frac{\\partial\\mathbf{B}}{\\partial t}',
     keywords: 'maxwell equations; induction',
   },
@@ -101,7 +101,7 @@ export const STARTER_PACK: readonly NewLibraryEntry[] = [
     keywords: 'quantum mechanics; wavefunction',
   },
   {
-    name: "Euler's identity",
+    name: 'Euler’s identity',
     body: 'e^{i\\pi}+1=0',
     keywords: 'complex numbers',
   },

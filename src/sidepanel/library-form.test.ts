@@ -249,7 +249,7 @@ describe('library form blank out selection', () => {
     body.setSelectionRange(3, 3);
     blankOut.click();
     expect(body.value).toBe('\\frac{a}{b}');
-    expect(error()).toBe('Select part of the LaTeX first');
+    expect(error()).toBe('Select part of the LaTeX first.');
     expect(document.activeElement).toBe(body);
     body.value = '\\frac{a}{c}';
     body.dispatchEvent(new Event('input'));

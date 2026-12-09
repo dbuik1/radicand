@@ -134,9 +134,9 @@ describe('every piece of interface has an owner that switches it off', () => {
   it('keeps the result line on screen with the copy buttons and read aloud both off', async () => {
     await setPart('copy', false);
     await setPart('speak', false);
-    report('Saved "Area" to your library');
+    report('Saved “Area” to your library');
     const status = query('.actions-bar__status');
-    expect(status?.textContent).toBe('Saved "Area" to your library');
+    expect(status?.textContent).toBe('Saved “Area” to your library');
     expect(gone(status)).toBe(false);
   });
 });

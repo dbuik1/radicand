@@ -565,7 +565,7 @@ try {
 
   await section('the text style keys and the symbols flag', async () => {
     // 5. A text style key styles the selection through a real MathLive field, and
-    //    the symbols workspace follows the persisted flag the Ctrl+Shift+Y
+    //    the tabs follow the persisted flag the Ctrl+Shift+Y
     //    command flips in storage.
     await focusField();
     await page.keyboard.press('Control+a');
@@ -822,17 +822,17 @@ try {
     await page.keyboard.type('Smoke expression');
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      () => document.querySelector('#sr-status')?.textContent.includes('Saved "Smoke expression"'),
+      () => document.querySelector('#sr-status')?.textContent.includes('Saved “Smoke expression”'),
       undefined,
       { timeout: 5000 },
     ).catch(() => {});
     check(
       'Alt+S saves the equation to the library',
-      (await page.locator('#sr-status').textContent()).includes('Saved "Smoke expression"'),
+      (await page.locator('#sr-status').textContent()).includes('Saved “Smoke expression”'),
     );
     check(
       'the save is confirmed on screen',
-      (await page.locator('.actions-bar__status').textContent()).includes('Saved "Smoke expression"'),
+      (await page.locator('.actions-bar__status').textContent()).includes('Saved “Smoke expression”'),
     );
     await openTab('library');
     const row = page.locator('.library-row__insert[aria-label="Insert formula, Smoke expression"]');
@@ -1238,7 +1238,7 @@ try {
     await page.keyboard.press('Space');
     await page.waitForTimeout(300);
     check(
-      'a key pressed on the Recent tab keeps focus in the grid',
+      'a key pressed in the Recent category keeps focus in the grid',
       await page.evaluate(() => document.activeElement?.classList.contains('palette__btn') === true),
       await page.evaluate(() => document.activeElement?.tagName),
     );

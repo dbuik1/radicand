@@ -25,6 +25,7 @@ import { announce, report } from './a11y';
 import { wireRovingTabindex } from './roving';
 import { radioGroup } from './library-form';
 import { renderName } from './name-maths';
+import { foldForMatch } from './entry-store';
 import type { ImportResult, ImportStrategy, StoredEntry } from './entry-store';
 
 /** Session cache of rendered previews, keyed by LaTeX. */
@@ -80,7 +81,7 @@ export interface RowContent {
   label: string;
   /** A tooltip, where the visible text can be cut short. */
   title?: string;
-  /** Lower-cased text the filter matches against. */
+  /** The text the filter matches against, folded by foldForMatch. */
   search: string;
   /** Elements to fill with rendered LaTeX once the row is on screen. */
   previews: { target: HTMLElement; latex: string }[];
@@ -241,7 +242,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   const starterHint = document.createElement('span');
   starterHint.id = `${id}-starter-hint`;
   starterHint.className = 'field__hint library-panel__tools-hint';
-  starterHint.textContent = 'Ones you edited stay';
+  starterHint.textContent = `Keeps ${noun.many} you edited`;
   starterBtn.setAttribute('aria-describedby', starterHint.id);
   // Fully hidden: only the Import buttons open it.
   const fileInput = document.createElement('input');
@@ -447,7 +448,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     if (ordered === null || ordered.all !== all || orderStale) {
       ordered = { all, entries: config.order(all) };
     }
-    const needle = currentFilter.trim().toLowerCase();
+    const needle = foldForMatch(currentFilter.trim());
     const shown: Row<E>[] = [];
     for (const entry of ordered.entries) {
       const row = rowFor(entry);
@@ -534,7 +535,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   starterBtn.addEventListener('click', () => {
     if (store.hasSeeded()) {
       const removed = store.removeSeeded();
-      report(`Removed ${count(removed)}. Ones you edited stay.`);
+      report(`Removed ${count(removed)}. Kept the ${noun.many} you edited.`);
       // With nothing left the button may be gone: land on what shows.
       if (starterBtn.closest('[hidden]')) focusFirst();
     } else {

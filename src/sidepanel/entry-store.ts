@@ -63,6 +63,15 @@ export interface EntryExport<E> extends StoredRecord<E> {
   extension: string;
 }
 
+/**
+ * Text folded for matching: lower case, with typographic quotes as their
+ * keyboard forms, so a typed "gauss's" finds “Gauss’s law” and an entry
+ * written with either apostrophe counts as the same entry.
+ */
+export function foldForMatch(text: string): string {
+  return text.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+}
+
 /** Helpers a store's `normalise` can lean on for the common fields. */
 export const coerce = {
   optionalText(value: unknown): string | undefined {
@@ -147,7 +156,7 @@ export interface EntryStore<E extends StoredEntry> {
   /** Parse an exported (or hand-written) file; null when it is not one. */
   parseFile(text: string): E[] | null;
   /**
-   * Merge (or replace with) previously parsed entries.
+   * Merge (or replace with) entries `parseFile` returned.
    *
    * `unavailable` names content a renamed copy must also avoid, beyond the
    * entries already in the store: another store's triggers, for example.

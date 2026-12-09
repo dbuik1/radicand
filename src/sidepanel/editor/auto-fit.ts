@@ -43,7 +43,7 @@ export function installAutoFit(editor: EditorController): void {
       announcedShrunk = shrunk;
       announce(
         shrunk
-          ? `Equation shrunk to ${Math.round(currentFit * 100)} % to fit the panel. Turn off automatic shrinking in Settings.`
+          ? `Equation shrunk to ${Math.round(currentFit * 100)}% to fit the panel. Turn this off in Settings, under Typing.`
           : 'Equation back at its chosen size.',
       );
     }, FIT_ANNOUNCE_DELAY_MS);

@@ -349,7 +349,7 @@ export function createLatexEditor(options: {
     const { selectionStart, selectionEnd } = input;
     if (selectionStart === null || selectionEnd === null || selectionStart === selectionEnd) {
       // Focus lands on the box, which reads this line as its description.
-      error.line.textContent = 'Select part of the LaTeX first';
+      error.line.textContent = 'Select part of the LaTeX first.';
       input.focus();
       return;
     }

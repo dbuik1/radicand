@@ -47,6 +47,7 @@ import {
 import type { NewShortcut, Shortcut } from './shortcuts';
 import { COMMON_SHORTCUTS } from './shortcuts-common';
 import { fromShortcut, insertUserEntry, triggerProblem } from './triggers';
+import { foldForMatch } from './entry-store';
 import type { ImportStrategy } from './entry-store';
 
 /**
@@ -331,7 +332,7 @@ export function buildCustomShortcutsPanel(
       return {
         content: [trigger, text],
         label: `${shortcut.trigger}, inserts ${shortcut.latex}${shortcut.name ? `, ${shortcut.name}` : ''}`,
-        search: `${shortcut.trigger} ${shortcut.name ?? ''} ${shortcut.keywords ?? ''} ${shortcut.latex}`.toLowerCase(),
+        search: foldForMatch(`${shortcut.trigger} ${shortcut.name ?? ''} ${shortcut.keywords ?? ''} ${shortcut.latex}`),
         previews: [{ target: glyph, latex: shortcut.latex }],
       };
     },

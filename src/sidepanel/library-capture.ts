@@ -83,7 +83,7 @@ export function createLibraryCapture(
         moreOptions: true,
         onSubmit: (fields) => {
           const entry = addLibraryEntry(fields);
-          report(`Saved "${spokenName(entry.name)}" to your library`);
+          report(`Saved “${spokenName(entry.name)}” to your library`);
         },
         onClose: close,
       }),
