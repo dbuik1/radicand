@@ -19,6 +19,7 @@ import {
   SETTINGS_STORAGE_KEY as STORAGE_KEY,
   getSettingsStorageArea as getStorageArea,
   hasSettingsStorage as hasChromeStorage,
+  migrateSettingsRecord,
 } from '../settings-storage';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -138,9 +139,8 @@ function normaliseEnum<T extends string>(
 /** Coerce stored data back into a valid Settings object, tolerating gaps. */
 function normalise(raw: unknown): Settings {
   // `defaultFormat` is the pre-split legacy key; fall back to it for copy.
-  const r = (raw ?? {}) as Partial<Settings> & {
+  const r = (migrateSettingsRecord(raw) ?? {}) as Partial<Settings> & {
     defaultFormat?: Settings['copyFormat'];
-    symbolsOpen?: boolean;
   };
   return {
     displayFormat: normaliseFormat(r.displayFormat, DEFAULT_SETTINGS.displayFormat),
@@ -178,8 +178,7 @@ function normalise(raw: unknown): Settings {
     autoFit: typeof r.autoFit === 'boolean' ? r.autoFit : DEFAULT_SETTINGS.autoFit,
     tidyBrackets:
       typeof r.tidyBrackets === 'boolean' ? r.tidyBrackets : DEFAULT_SETTINGS.tidyBrackets,
-    // `symbolsOpen` is the pre-`parts` key for the symbol palette's flag.
-    parts: normaliseInterfaceParts(r.parts, r.symbolsOpen),
+    parts: normaliseInterfaceParts(r.parts),
     defaultSurface: normaliseSurface(r.defaultSurface),
     sourceOpen: typeof r.sourceOpen === 'boolean' ? r.sourceOpen : DEFAULT_SETTINGS.sourceOpen,
     paletteCategory:

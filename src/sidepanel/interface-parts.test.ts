@@ -54,12 +54,6 @@ describe('reading stored part flags', () => {
     expect(parts.copy).toBe(true);
   });
 
-  it('honours the pre-`parts` symbolsOpen key when the newer one is absent', () => {
-    expect(normaliseInterfaceParts(undefined, false).symbols).toBe(false);
-    expect(normaliseInterfaceParts({}, false).symbols).toBe(false);
-    expect(normaliseInterfaceParts({ symbols: true }, false).symbols).toBe(true);
-  });
-
   it('reads nothing at all as everything shown', () => {
     expect(normaliseInterfaceParts(null)).toEqual(DEFAULT_INTERFACE_PARTS);
   });
