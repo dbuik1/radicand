@@ -278,6 +278,7 @@ const STRUCTURAL = [
   ['\\begin{vmatrix}#?&#?\\\\#?&#?\\end{vmatrix}', '|∷|', 'determinant; matrix with bars'],
   ['\\begin{pmatrix}#?\\\\#?\\end{pmatrix}', '(⋮)', 'column vector'],
   ['\\begin{cases}#?&#?\\\\#?&#?\\end{cases}', '{⋮', 'cases; piecewise function'],
+  ['\\begin{aligned}#?&=#?\\\\&=#?\\end{aligned}', '⋮=', 'aligned equations; align; lines of working'],
   ['\\operatorname{#?}', 'fn', 'named operator; upright function name'],
   ['\\text{#?}', 'abc', 'text inside maths; words'],
   ['\\xrightarrow{#?}', '→', 'labelled arrow; maps to with label'],

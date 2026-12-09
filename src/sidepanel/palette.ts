@@ -75,6 +75,10 @@ const CATEGORIES: PaletteCategory[] = [
       { glyph: 'x⃗', label: 'Vector', latex: '\\vec{#?}' },
       { glyph: 'x̂', label: 'Hat', latex: '\\hat{#?}' },
       { glyph: 'x̄', label: 'Bar (overline)', latex: '\\overline{#?}' },
+      // Grids: Tab visits each cell and Ctrl+Enter adds a row, as in a
+      // matrix. An aligned line after the first starts at its = sign.
+      { glyph: '{⋮', label: 'Cases (piecewise)', latex: '\\begin{cases}#?&#?\\\\#?&#?\\end{cases}' },
+      { glyph: '⋮=', label: 'Aligned equations', latex: '\\begin{aligned}#?&=#?\\\\&=#?\\end{aligned}' },
     ],
   },
   {

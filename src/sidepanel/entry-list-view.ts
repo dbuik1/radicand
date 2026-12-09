@@ -111,6 +111,13 @@ export interface EntryListConfig<E extends StoredEntry> {
   noun: { one: string; many: string };
   store: EntryListStore<E>;
   exportFileName: string;
+  /** A document to read beside the JSON backup, offered under Import and export. */
+  documentExport?: {
+    label: string;
+    fileName: string;
+    type: string;
+    build: (entries: readonly E[]) => string;
+  };
   /** How an entry is named on screen (may hold maths between $ signs). */
   displayName: (entry: E) => string;
   /** The same name as words, for announcements. */
@@ -237,6 +244,9 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   const toolsActions = document.createElement('div');
   toolsActions.className = 'library-panel__tools-actions';
   const exportBtn = button(`Export ${noun.many}`, 'btn btn--secondary btn--slim');
+  const documentBtn = config.documentExport
+    ? button(config.documentExport.label, 'btn btn--secondary btn--slim')
+    : null;
   const importBtn = button(`Import ${noun.many}…`, 'btn btn--secondary btn--slim');
   const starterBtn = button(config.starter.addLabel, 'btn btn--secondary btn--slim');
   const starterHint = document.createElement('span');
@@ -250,7 +260,14 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   fileInput.accept = '.json,application/json';
   fileInput.hidden = true;
   fileInput.setAttribute('aria-label', `Import ${noun.many} file`);
-  toolsActions.append(exportBtn, importBtn, starterBtn, fileInput, starterHint);
+  toolsActions.append(
+    exportBtn,
+    ...(documentBtn ? [documentBtn] : []),
+    importBtn,
+    starterBtn,
+    fileInput,
+    starterHint,
+  );
   tools.append(toolsSummary, toolsActions);
 
   const empty = config.emptyView ?? null;
@@ -476,6 +493,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     listHost.hidden = shown.length === 0;
     if (empty) empty.hidden = !isEmpty || readOnly;
     exportBtn.hidden = isEmpty;
+    if (documentBtn) documentBtn.hidden = isEmpty;
     tools.hidden = isEmpty && empty !== null && !empty.hidden;
     if (isEmpty) tools.open = true;
     else if (wasEmpty && !tools.contains(document.activeElement)) tools.open = false;
@@ -544,17 +562,23 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   });
 
   // ------------------------------------------------------ export / import
-  const doExport = (): void => {
-    const blob = new Blob([store.exportJson()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
+  const download = (text: string, type: string, fileName: string): void => {
+    const url = URL.createObjectURL(new Blob([text], { type }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = config.exportFileName;
+    link.download = fileName;
     link.click();
     URL.revokeObjectURL(url);
-    report(`Exported ${count(store.get().length)} to ${config.exportFileName}`);
+    report(`Exported ${count(store.get().length)} to ${fileName}`);
   };
+  const doExport = (): void => download(store.exportJson(), 'application/json', config.exportFileName);
   exportBtn.addEventListener('click', doExport);
+  const { documentExport } = config;
+  if (documentBtn && documentExport) {
+    documentBtn.addEventListener('click', () =>
+      download(documentExport.build(store.get()), documentExport.type, documentExport.fileName),
+    );
+  }
 
   let importOpener: HTMLElement = importBtn;
   const chooseFile = (opener: HTMLElement): void => {

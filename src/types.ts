@@ -26,6 +26,12 @@ export type Theme = 'system' | 'light' | 'dark' | 'high-contrast';
  */
 export type Surface = 'panel' | 'window' | 'tab';
 
+/**
+ * The delimiters copied LaTeX is wrapped in: none, `$…$`, `\(…\)`, `\[…\]`
+ * or `$$…$$`.
+ */
+export type LatexWrap = 'none' | 'dollar' | 'paren' | 'bracket' | 'double-dollar';
+
 /** Speech style exposed to the user. */
 export type SpeechRuleSet = 'clearspeak' | 'mathspeak';
 
@@ -95,6 +101,11 @@ export interface Settings {
    * genuinely tall are always kept.
    */
   tidyBrackets: boolean;
+  /**
+   * Delimiters around the LaTeX the Copy buttons and Alt+C write. Ctrl+C in
+   * the field copies without them.
+   */
+  latexWrap: LatexWrap;
   /**
    * Which pieces of the interface are on screen, keyed by
    * {@link InterfacePart}. Everything is shown until the user switches it

@@ -149,9 +149,10 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
   // thick `\;`.
   mf.mathModeSpace = '\\ ';
 
-  // Ctrl+C in the field puts the same LaTeX on the clipboard as Copy in
-  // LaTeX: MathLive's default wraps it in `$$ … $$`, which pastes as stray
-  // dollar signs everywhere but a TeX document.
+  // Ctrl+C in the field copies LaTeX tidied as Copy LaTeX tidies it, but
+  // never wrapped in delimiters, whatever Settings › Copy says: a selection
+  // is usually a fragment pasted back into an equation, where delimiters are
+  // stray characters. MathLive's default wraps it in `$$ … $$`.
   mf.onExport = (_mf, latex) => (getSettings().tidyBrackets ? stripRedundantFences(latex) : latex);
 
   // The rendered maths size is set by the `.math-field` font-size in CSS

@@ -20,7 +20,7 @@
 import type { InterfacePartSpec } from './interface-parts';
 import { INTERFACE_PARTS } from './interface-parts';
 import { hiddenParts, setPart, showEveryPart } from './part-visibility';
-import type { Settings, Surface, Theme, SpeechRuleSet, SpeechVerbosity } from '../types';
+import type { LatexWrap, Settings, Surface, Theme, SpeechRuleSet, SpeechVerbosity } from '../types';
 import {
   getSettings,
   updateSettings,
@@ -525,8 +525,9 @@ function buildWindowGroup(settings: Settings): HTMLElement {
 }
 
 /**
- * The Copy group: which format the main Copy button and its shortcut use.
- * Radios, because there are two options and both should be on screen.
+ * The Copy group: which format the main Copy button and its shortcut use,
+ * as radios because there are two options and both should be on screen,
+ * then how copied LaTeX is tidied and wrapped.
  */
 function buildCopyGroup(settings: Settings): HTMLElement {
   const wrap = document.createElement('div');
@@ -565,7 +566,20 @@ function buildCopyGroup(settings: Settings): HTMLElement {
     row.append(input, optionLabel);
     wrap.appendChild(row);
   }
-  return group('copy', 'Copy', wrap, buildTidyBracketsField(settings.tidyBrackets));
+  const latexWrap = labelledSelect<LatexWrap>(
+    'set-latex-wrap',
+    'Wrap copied LaTeX in',
+    [
+      { label: 'None', value: 'none' },
+      { label: '$ … $', value: 'dollar' },
+      { label: '\\( … \\)', value: 'paren' },
+      { label: '$$ … $$', value: 'double-dollar' },
+      { label: '\\[ … \\]', value: 'bracket' },
+    ],
+    settings.latexWrap,
+    (value) => void updateSettings({ latexWrap: value }),
+  );
+  return group('copy', 'Copy', wrap, buildTidyBracketsField(settings.tidyBrackets), latexWrap);
 }
 
 /** Render the settings form (the body of the Settings mode). */
@@ -834,6 +848,7 @@ function syncControls(root: HTMLElement, settings: Settings): void {
   set('set-command-delay', String(settings.commandDelay));
   set('set-ruleset', settings.speechRuleSet);
   set('set-verbosity', settings.speechVerbosity);
+  set('set-latex-wrap', settings.latexWrap);
 
   for (const radio of root.querySelectorAll<HTMLInputElement>('input[name="set-copy-format"]')) {
     radio.checked = radio.value === settings.copyFormat;

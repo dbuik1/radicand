@@ -21,6 +21,8 @@ import { hasNameMaths, renderName, spokenName } from './name-maths';
 import { fromLibrary, insertUserEntry, triggerProblem } from './triggers';
 import { categoriesOf, categoryKey } from './library-filter';
 import { foldForMatch } from './entry-store';
+import { libraryMarkdown } from './library-markdown';
+import { getSettings } from './settings';
 
 type SortOrder = 'used' | 'name' | 'added';
 
@@ -132,6 +134,12 @@ export function buildLibraryPanel(
       removeSeeded: library.removeSeededEntries,
     },
     exportFileName: 'radicand-formulae.json',
+    documentExport: {
+      label: 'Export as Markdown',
+      fileName: 'radicand-formulae.md',
+      type: 'text/markdown',
+      build: (entries) => libraryMarkdown(entries, getSettings().tidyBrackets),
+    },
     displayName: (entry) => `“${entry.name}”`,
     spokenName: (entry) => `“${spokenName(entry.name)}”`,
     row: (entry) => {

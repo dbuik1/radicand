@@ -136,10 +136,13 @@ symbols: the quadratic formula in one keystroke, say. See
 | Subscript | `_` | Layout › xₙ |
 | Sum, integral, limit | `\sum`, `\int`, `\lim` | Functions |
 | Matrix | the Matrix category, with the arrow keys | Matrix › quick sizes or *Custom size…* up to 20×20 |
+| Cases (piecewise) | search for *cases* | Layout › {⋮ |
+| Aligned equations | search for *aligned* | Layout › ⋮= |
 
-Inside a matrix, **Ctrl+Enter** adds a row below the cursor and
-**Ctrl+Shift+Enter** adds a column to the right. **Tab** moves between
-cells.
+Inside a matrix, cases or aligned equations, **Ctrl+Enter** adds a row
+below the cursor and **Ctrl+Shift+Enter** adds a column to the right.
+**Tab** moves between cells. Each aligned line after the first starts at
+its = sign, so the lines of working line up.
 
 Sums, integrals and limits carry their limits above and below. A new sum
 or integral starts in its bottom limit; **Tab** moves to the top limit,
@@ -173,9 +176,16 @@ which of the two that is, and the choice is remembered. *Tidy brackets in
 copied LaTeX*, in the same group, removes the extra braces MathLive
 sometimes writes.
 
+*Wrap copied LaTeX in*, also in Settings › Copy, puts delimiters around
+the LaTeX that Copy LaTeX and Alt+C copy, so it pastes ready to render:
+`$ … $` or `\( … \)` for maths inside a line, `$$ … $$` or `\[ … \]` for
+maths on a line of its own. Markdown, Obsidian and Notion read the dollar
+forms; Moodle reads `\( … \)` and `$$ … $$`. It starts at *None*.
+
 **Ctrl+C** (**Cmd+C** on a Mac) in the equation copies the LaTeX of the
 selection, or of the whole equation when nothing is selected, whatever the
-format above is set to.
+format above is set to. It never adds delimiters, so a piece copied this
+way pastes back into an equation as maths.
 
 ## 7. Hear the equation
 
@@ -240,6 +250,13 @@ another formula, a shortcut or a LaTeX command – comes in without
 it. *Add starter formulae*, in the same place, adds a small set of common
 formulae to build on. The library lives in this browser profile only, so
 export it before moving machines.
+
+**Make a formula sheet.** *Export as Markdown*, in the same place, writes
+`radicand-formulae.md`: each formula's name as a heading over its LaTeX
+between `$$` signs, grouped under a heading per category when you use
+categories. Open it in Obsidian, Typora or a Markdown preview to read or
+print it, or paste it into your notes. It is for reading, not a
+backup: Import formulae reads only the JSON file.
 
 ## 9. Type your own shortcuts
 
@@ -312,8 +329,8 @@ follow you to your other computers signed in to the same Chrome profile.
 Each group below opens and closes from its heading. Copy and Window start
 open, and Settings remembers which groups you leave open.
 
-**Copy.** The main copy format and *Tidy brackets in copied LaTeX*, both
-described in [section 6](#6-copy-the-equation-into-another-program).
+**Copy.** The main copy format, *Tidy brackets in copied LaTeX* and *Wrap
+copied LaTeX in*, all described in [section 6](#6-copy-the-equation-into-another-program).
 
 **Appearance.** *Theme* (system, light, dark or high contrast), *Text size*
 for the panel's text, and *Equation size* for the equation itself, as a

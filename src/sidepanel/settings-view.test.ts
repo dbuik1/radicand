@@ -42,6 +42,26 @@ describe('settings view', () => {
     }
   });
 
+  it('offers the LaTeX delimiters in the Copy group, None first', () => {
+    const select = selectById(view, 'set-latex-wrap');
+    expect(select.closest('[data-group]')?.getAttribute('data-group')).toBe('copy');
+    expect(view.querySelector('label[for="set-latex-wrap"]')?.textContent).toBe('Wrap copied LaTeX in');
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
+      'None',
+      '$ … $',
+      '\\( … \\)',
+      '$$ … $$',
+      '\\[ … \\]',
+    ]);
+    expect(select.value).toBe('none');
+
+    change(select, 'bracket');
+    expect(getSettings().latexWrap).toBe('bracket');
+    void updateSettings({ latexWrap: 'dollar' });
+    expect(select.value).toBe('dollar');
+    void updateSettings({ latexWrap: 'none' });
+  });
+
   it('offers the toolbar icon surface as one labelled select', () => {
     const select = selectById(view, 'set-surface');
     expect(view.querySelector('label[for="set-surface"]')?.textContent).toBe('Toolbar icon opens');

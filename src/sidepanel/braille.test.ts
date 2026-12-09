@@ -36,7 +36,7 @@ const { DEFAULT_SETTINGS, loadSettings } = await import('./settings');
 await loadSettings();
 
 /** Stands in for MathfieldElement, which reads these before each utterance. */
-const host = { textToSpeechRules: 'mathlive', textToSpeechRulesOptions: {} as Record<string, unknown>, textToSpeechMarkup: '' };
+const host = { textToSpeechRules: 'mathlive', textToSpeechRulesOptions: {} as Record<string, unknown>, textToSpeechMarkup: '', speakHook: (_text: string): void => {} };
 shareSpeechRules(host);
 
 const mathml = (latex: string): string => toMathMlDocument(convertLatexToMathMl(latex));

@@ -317,6 +317,50 @@ describe('library view', () => {
     );
   });
 
+  it('exports the library as a Markdown document beside the JSON backup', async () => {
+    const { library, view } = await freshModules();
+    const { editor } = stubEditor();
+    const panel = view.buildLibraryPanel(editor).element;
+    document.body.appendChild(panel);
+    const exportButton = (): HTMLButtonElement =>
+      [...panel.querySelectorAll<HTMLButtonElement>('.library-panel__tools-actions button')].find(
+        (button) => button.textContent === 'Export as Markdown',
+      )!;
+    // Nothing to export while the library is empty.
+    expect(exportButton().hidden).toBe(true);
+
+    library.addLibraryEntry({ name: 'Pythagoras', body: 'a^2+b^2=c^2', category: 'Geometry' });
+    await flush();
+    const button = exportButton();
+    expect(button.hidden).toBe(false);
+    // Next to the JSON export, which stays the backup format.
+    expect(button.previousElementSibling?.textContent).toBe('Export formulae');
+
+    const blobs: Blob[] = [];
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: (blob: Blob) => {
+        blobs.push(blob);
+        return 'blob:radicand';
+      },
+      revokeObjectURL: () => {},
+    });
+    const downloads: string[] = [];
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        downloads.push(this.download);
+      });
+    button.click();
+    click.mockRestore();
+
+    expect(downloads).toEqual(['radicand-formulae.md']);
+    expect(blobs[0]!.type).toBe('text/markdown');
+    expect(await blobs[0]!.text()).toBe(
+      '# Formulae\n\n## Geometry\n\n### Pythagoras\n\n$$\na^2+b^2=c^2\n$$\n',
+    );
+  });
+
   it('replace on import requires a second press and offers an export first', async () => {
     const { library, view } = await freshModules();
     library.addLibraryEntry({ name: 'Existing', body: 'e' });

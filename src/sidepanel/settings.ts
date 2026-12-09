@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   slashHintShown: false,
   autoFit: true,
   tidyBrackets: true,
+  latexWrap: 'none',
   parts: { ...DEFAULT_INTERFACE_PARTS },
   defaultSurface: DEFAULT_SURFACE,
   sourceOpen: false,
@@ -208,6 +209,11 @@ function normalise(raw: unknown): Settings {
     autoFit: typeof r.autoFit === 'boolean' ? r.autoFit : DEFAULT_SETTINGS.autoFit,
     tidyBrackets:
       typeof r.tidyBrackets === 'boolean' ? r.tidyBrackets : DEFAULT_SETTINGS.tidyBrackets,
+    latexWrap: normaliseEnum(
+      r.latexWrap,
+      ['none', 'dollar', 'paren', 'bracket', 'double-dollar'],
+      DEFAULT_SETTINGS.latexWrap,
+    ),
     parts: normaliseInterfaceParts(r.parts),
     defaultSurface: normaliseSurface(r.defaultSurface),
     sourceOpen: typeof r.sourceOpen === 'boolean' ? r.sourceOpen : DEFAULT_SETTINGS.sourceOpen,
