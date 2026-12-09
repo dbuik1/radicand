@@ -1337,13 +1337,8 @@ details[open] > .disclosure__summary::before {
 .draw-find__option {
   display: flex;
   align-items: center;
-<<<<<<< ours
-  gap: var(--space-2);
-  min-height: 36px;
-=======
   gap: var(--space-3);
   min-height: 40px;
->>>>>>> theirs
   padding: 2px 8px;
   border-radius: var(--radius-control);
   cursor: pointer;
@@ -1633,15 +1628,9 @@ details[open] > .disclosure__summary::before {
 }
 
 .eq-size__number {
-<<<<<<< ours
-  width: 56px;
-  min-height: 36px;
-  padding: 2px var(--space-2);
-=======
   width: 72px;
   min-height: 44px;
   padding: 2px 12px;
->>>>>>> theirs
   font: inherit;
   font-size: var(--font-label);
   text-align: right;
@@ -2174,16 +2163,11 @@ input:user-invalid,
 /* What the form saves, drawn at a reading size and centred in its own
    well; a formula wider than the well scrolls from its start. */
 .library-form__preview {
-<<<<<<< ours
-  min-height: 36px;
-  padding: var(--space-3);
-=======
   display: flex;
   align-items: center;
   justify-content: safe center;
   min-height: 72px;
   padding: var(--space-3) var(--space-4);
->>>>>>> theirs
   overflow-x: auto;
   font-size: 1.25rem;
   background: var(--color-surface);
