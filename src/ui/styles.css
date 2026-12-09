@@ -1124,13 +1124,17 @@ body {
 /* ---- Disclosure summaries (the source, the common shortcut set, import
    and export under the Library and Shortcuts lists) ---------------------- */
 /* 36px rows with a chevron that rotates 90° when open; each section's open
-   state is set by the view that owns it. */
+   state is set by the view that owns it. A summary is a control that opens
+   more, not a heading over what is showing, so it is set a step below the
+   field labels and its chevron is muted: it stays findable without being
+   the loudest line under the keys or a list. Settings' group headings are
+   the one exception (.settings__summary). */
 .disclosure__summary {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: 36px;
-  font-size: var(--font-label);
+  font-size: var(--font-small);
   font-weight: 600;
   cursor: pointer;
   border-radius: var(--radius-control);
@@ -1147,7 +1151,7 @@ body {
   flex: none;
   border-style: solid;
   border-width: 0.28em 0 0.28em 0.42em;
-  border-color: transparent transparent transparent currentColor;
+  border-color: transparent transparent transparent var(--color-text-muted);
   transition: transform var(--motion-chevron);
 }
 
