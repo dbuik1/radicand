@@ -200,30 +200,50 @@ function normalise(raw: unknown): Settings {
 let earlyPatch: Partial<Settings> = {};
 let loadResolved = false;
 
+/**
+ * Set when the stored settings could not be read. Until a stored value
+ * arrives from elsewhere, nothing is written: the defaults in memory would
+ * replace the user's settings on every computer the profile syncs to.
+ */
+let loadProblem: string | null = null;
+
+/** Read the stored record, taking over one left in local storage by an older version. */
+async function readPersisted(storage: chrome.storage.StorageArea): Promise<unknown> {
+  const stored = await storage.get(STORAGE_KEY);
+  let persisted: unknown = stored[STORAGE_KEY];
+
+  // One-time migration: if sync has no settings but local does, use local and copy to sync.
+  if (!persisted) {
+    try {
+      const local = await chrome.storage.local.get(STORAGE_KEY);
+      if (local[STORAGE_KEY]) {
+        persisted = local[STORAGE_KEY];
+        await storage.set({ [STORAGE_KEY]: normalise(persisted) });
+        await chrome.storage.local.remove(STORAGE_KEY);
+      }
+    } catch (error) {
+      console.error('Failed to migrate settings from local to sync:', error);
+    }
+  }
+  return persisted;
+}
+
 /** Load settings once at startup. Subsequent reads use {@link getSettings}. */
 export async function loadSettings(): Promise<Settings> {
   if (hasChromeStorage()) {
     const before = current;
     const storage = getStorageArea();
-    const stored = await storage.get(STORAGE_KEY);
-    let persisted: unknown = stored[STORAGE_KEY];
-
-    // One-time migration: if sync has no settings but local does, use local and copy to sync.
-    if (!persisted) {
-      try {
-        const local = await chrome.storage.local.get(STORAGE_KEY);
-        if (local[STORAGE_KEY]) {
-          persisted = local[STORAGE_KEY];
-          await storage.set({ [STORAGE_KEY]: normalise(persisted) });
-          await chrome.storage.local.remove(STORAGE_KEY);
-        }
-      } catch (error) {
-        console.error('Failed to migrate settings from local to sync:', error);
-      }
+    try {
+      const persisted = await readPersisted(storage);
+      current = normalise({ ...((persisted as Partial<Settings>) ?? {}), ...earlyPatch });
+    } catch (error) {
+      console.error('Failed to load settings:', error);
+      // The changes made so far stay in memory; nothing is replayed later.
+      loadProblem = 'Your settings couldn’t be loaded. Close Radicand and open it again.';
+      report(loadProblem, 'error');
     }
-
-    current = normalise({ ...((persisted as Partial<Settings>) ?? {}), ...earlyPatch });
     loadResolved = true;
+    earlyPatch = {};
 
     cacheAppearance(current);
     // The caller may already have built the UI from in-memory defaults (to
@@ -244,6 +264,8 @@ export async function loadSettings(): Promise<Settings> {
           ...((changes[STORAGE_KEY].newValue as Partial<Settings>) ?? {}),
           ...unwritten,
         });
+        // A stored value has now been read, so writing is safe again.
+        loadProblem = null;
         // Skip re-notification when the value hasn't actually changed – this
         // would otherwise notify twice in the context that made the change.
         if (JSON.stringify(next) === JSON.stringify(current)) return;
@@ -275,7 +297,7 @@ let saveFailed = false;
 /** Write the current settings to storage now, reporting (never throwing) failure. */
 function persistNow(): void {
   persistTimer = undefined;
-  if (!hasChromeStorage()) return;
+  if (!hasChromeStorage() || loadProblem !== null) return;
   const carried = unwritten;
   getStorageArea()
     .set({ [STORAGE_KEY]: current })
