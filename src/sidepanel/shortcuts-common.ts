@@ -62,7 +62,7 @@ export const COMMON_SHORTCUTS: readonly CommonShortcut[] = [
   { group: 'Logic and sets', trigger: 'st', latex: '\\text{ such that }', name: 'Such that' },
   // Brackets and layout
   { group: 'Brackets and layout', trigger: 'abs', latex: `\\left|${P}\\right|`, name: 'Absolute value', keywords: 'modulus' },
-  { group: 'Brackets and layout', trigger: 'norm', latex: `\\left\\|${P}\\right\\|`, name: 'Norm' },
+  { group: 'Brackets and layout', trigger: 'norm', latex: `\\left\\lVert${P}\\right\\rVert`, name: 'Norm' },
   { group: 'Brackets and layout', trigger: 'floor', latex: `\\left\\lfloor ${P}\\right\\rfloor`, name: 'Floor' },
   { group: 'Brackets and layout', trigger: 'ceil', latex: `\\left\\lceil ${P}\\right\\rceil`, name: 'Ceiling' },
   { group: 'Brackets and layout', trigger: 'tt', latex: `\\text{${P}}`, name: 'Text', keywords: 'words upright' },

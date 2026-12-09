@@ -16,7 +16,7 @@
  */
 import type { EditorController } from './editor';
 import { report } from './a11y';
-import { button, createEntryListView, listed, renderPreview } from './entry-list-view';
+import { button, createEntryListView, renderPreview } from './entry-list-view';
 import type { EntryListView, FormHooks } from './entry-list-view';
 import {
   cleanTrigger,
@@ -52,6 +52,21 @@ import { fromShortcut, insertUserEntry, triggerProblem } from './triggers';
 import { foldForMatch } from './entry-store';
 import type { ImportStrategy } from './entry-store';
 
+/** A trigger as code: a backslash and its name. */
+function triggerCode(trigger: string): HTMLElement {
+  const code = document.createElement('code');
+  code.className = 'trigger-code';
+  code.textContent = `\\${trigger}`;
+  return code;
+}
+
+/** Nodes joined as `listed` joins words: "a", "a and b", "a, b and c". */
+function listedNodes(items: readonly Node[]): (string | Node)[] {
+  return items.flatMap((item, index) =>
+    index === 0 ? [item] : [index === items.length - 1 ? ' and ' : ', ', item],
+  );
+}
+
 /**
  * The choice offered when a file uses the same trigger more than once:
  * keep every copy under a new trigger, or only the first.
@@ -63,9 +78,11 @@ function repeatsField(fileName: string, repeated: readonly string[]): RadioGroup
     legend: 'Repeated triggers in the file',
     hint: {
       id: 'shortcuts-import-repeats-hint',
-      text:
-        `${listed(repeated.map((trigger) => `\\${trigger}`))} ` +
-        `${one ? 'appears' : 'each appear'} more than once in ${fileName}.`,
+      // Each trigger in the code face it has everywhere else in the panel.
+      text: [
+        ...listedNodes(repeated.map((trigger) => triggerCode(trigger))),
+        ` ${one ? 'appears' : 'each appear'} more than once in ${fileName}.`,
+      ],
     },
     choices: [
       { value: 'rename', label: 'Keep every copy, giving the extra copies new triggers' },
@@ -445,25 +462,25 @@ function planImport(imported: Shortcut[], fileName: string) {
     const commands = blocked
       .filter((entry) => !inLibrary.includes(entry.trigger))
       .map((entry) => entry.trigger);
-    const named = (triggers: string[]): string => listed(triggers.map((t) => `\\${t}`));
+    const named = (triggers: string[]) => listedNodes(triggers.map((t) => triggerCode(t)));
     const note = document.createElement('p');
     note.className = 'field__hint';
-    const sentences: string[] = [];
     if (inLibrary.length > 0) {
       const one = inLibrary.length === 1;
-      sentences.push(
-        `${named(inLibrary)} ${one ? 'is a formula’s trigger' : 'are formulae’s triggers'} ` +
+      note.append(
+        ...named(inLibrary),
+        ` ${one ? 'is a formula’s trigger' : 'are formulae’s triggers'} ` +
           `and will be skipped. Change ${one ? 'it' : 'them'} in the Library to import ${one ? 'it' : 'them'}.`,
       );
     }
     if (commands.length > 0) {
       const one = commands.length === 1;
-      sentences.push(
-        `${named(commands)} ${one ? 'is a LaTeX command' : 'are LaTeX commands'} ` +
-          'and will be skipped.',
+      if (inLibrary.length > 0) note.append(' ');
+      note.append(
+        ...named(commands),
+        ` ${one ? 'is a LaTeX command' : 'are LaTeX commands'} and will be skipped.`,
       );
     }
-    note.textContent = sentences.join(' ');
     parts.push(note);
   }
 
