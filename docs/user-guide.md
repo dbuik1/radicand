@@ -179,8 +179,10 @@ format above is set to.
 
 ## 7. Hear the equation
 
-**Read aloud** reads the equation in the browser's own voice, and turns
-into **Stop reading** while it plays. The rules that turn maths into words
+**Read aloud** reads the equation in a voice installed on your computer,
+and turns into **Stop reading** while it plays. Chrome's online voices, the
+ones named *Google …*, send what they read to Google, so Read aloud never
+uses them. The rules that turn maths into words
 come from the Speech Rule Engine, and Settings › Speech chooses between two
 styles:
 
@@ -192,6 +194,14 @@ The same style shapes what a screen reader hears as you move through the
 equation, and the maths in formula names. In the first moment after the
 panel opens, before the speech rules have loaded, those use MathLive's
 simpler wording.
+
+Settings › Speech also sets the **Voice**, from the voices installed on
+your computer, and the **Speaking rate**, from 0.5 to 2 times normal speed,
+as a slider or a typed number. *Automatic* picks an English voice that
+matches the browser's language. If your computer has no voice of its own,
+Read aloud says so; add one in the system's speech settings (on Windows,
+Settings › Time & language › Speech; on a Mac, System Settings ›
+Accessibility › Spoken Content).
 
 ## 8. Save and reuse formulae: the library
 
@@ -295,8 +305,8 @@ described in [section 6](#6-copy-the-equation-into-another-program).
 for the panel's text, and *Equation size* for the equation itself, as a
 slider or a typed percentage.
 
-**Speech.** The reading style and level from
-[section 7](#7-hear-the-equation).
+**Speech.** The reading style and level, the voice and the speaking rate,
+from [section 7](#7-hear-the-equation).
 
 **Typing.** *Typing / inserts a fraction* can be switched off if you would
 rather `/` stay a plain slash. *Shrink large equations to fit* keeps a long
@@ -407,10 +417,10 @@ the panel down to 320 pixels wide.
 and Copy LaTeX for text editors. Some programs need *Paste* rather
 than *Paste as plain text*.
 
-**Nothing is spoken.** Speech uses the browser's voices. If the system has
-none installed, or sound is off, the line under the buttons says *Speech
-could not play*. Turn the sound on, or install a voice in the system's
-speech settings.
+**Nothing is spoken.** Read aloud uses only voices installed on your
+computer. If there are none, the line under the buttons says *No voice
+installed*; add one in the system's speech settings. If sound is off, it says *Speech could not play*; turn the sound
+on.
 
 **Where is my library on another computer?** The library stays in the
 browser profile it was made in. Export it as JSON and import it on the

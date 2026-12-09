@@ -21,7 +21,14 @@ import type { InterfacePartSpec } from './interface-parts';
 import { INTERFACE_PARTS } from './interface-parts';
 import { hiddenParts, setPart, showEveryPart } from './part-visibility';
 import type { Settings, Surface, Theme, SpeechRuleSet, SpeechVerbosity } from '../types';
-import { getSettings, updateSettings, onSettingsChange } from './settings';
+import {
+  getSettings,
+  updateSettings,
+  onSettingsChange,
+  SPEECH_RATE_MAX,
+  SPEECH_RATE_MIN,
+} from './settings';
+import { automaticVoice, browserLanguage, currentVoices, offeredVoices, onVoicesChange, voicesReady } from './voices';
 import { announce } from './a11y';
 import { openInTab, openInWindow } from './presentation';
 
@@ -217,6 +224,169 @@ function createEquationSizeControl(): HTMLElement {
 
   onSettingsChange((settings) => render(toPct(settings.equationScale)));
   render(toPct(getSettings().equationScale));
+
+  wrap.append(label, range, number, unit, error);
+  return wrap;
+}
+
+/**
+ * The Voice select: Automatic, then each voice that runs on this computer.
+ * Remote voices are never listed. The browser fills its voice list after
+ * the panel opens, so the options are rebuilt when it changes; with no
+ * local voice at all a hint says what to install.
+ */
+function buildVoiceField(): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'field';
+
+  const label = document.createElement('label');
+  label.htmlFor = 'set-voice';
+  label.className = 'field__label';
+  label.textContent = 'Voice';
+
+  const select = document.createElement('select');
+  select.id = 'set-voice';
+  select.className = 'field__control';
+  select.addEventListener('change', () => void updateSettings({ speechVoice: select.value }));
+
+  const hint = document.createElement('span');
+  hint.id = 'set-voice-hint';
+  hint.className = 'field__hint';
+  hint.textContent = "Add one in your system's speech settings";
+  hint.hidden = true;
+
+  let listLoaded = false;
+  let optionsKey = '';
+  const render = (): void => {
+    const all = currentVoices();
+    const offered = offeredVoices(all);
+    const auto = automaticVoice(all, browserLanguage());
+    const none = listLoaded && offered.length === 0;
+    const automatic = auto ? `Automatic (${auto.name})` : none ? 'No voice installed' : 'Automatic';
+    const options: [string, string][] = [
+      ['', automatic],
+      ...offered.map((voice): [string, string] => [voice.voiceURI, voice.name]),
+    ];
+    // Rebuilding the options while the list is open would close it.
+    const key = JSON.stringify(options);
+    if (key !== optionsKey) {
+      optionsKey = key;
+      select.replaceChildren(
+        ...options.map(([value, text]) => {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = text;
+          return option;
+        }),
+      );
+    }
+    // A voice chosen on another computer stays saved; here Automatic reads.
+    const chosen = getSettings().speechVoice;
+    select.value = offered.some((voice) => voice.voiceURI === chosen) ? chosen : '';
+
+    hint.hidden = !none;
+    if (none) select.setAttribute('aria-describedby', hint.id);
+    else select.removeAttribute('aria-describedby');
+  };
+
+  onVoicesChange(render);
+  onSettingsChange(render);
+  void voicesReady().then(() => {
+    listLoaded = true;
+    render();
+  });
+  render();
+
+  wrap.append(label, select, hint);
+  return wrap;
+}
+
+/**
+ * "Speaking rate": a slider and a typed number, kept in sync, laid out like
+ * Equation size. The number is the non-drag path (SC 2.5.7) and shows the
+ * value; an out-of-range number shows a message beside the danger border.
+ */
+function createSpeakingRateControl(): HTMLElement {
+  const MIN = SPEECH_RATE_MIN;
+  const MAX = SPEECH_RATE_MAX;
+  const round = (value: number): number => Math.round(Math.min(MAX, Math.max(MIN, value)) * 10) / 10;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'eq-size';
+  wrap.setAttribute('role', 'group');
+  wrap.setAttribute('aria-labelledby', 'speech-rate-label');
+
+  const label = document.createElement('label');
+  label.id = 'speech-rate-label';
+  label.htmlFor = 'speech-rate-number';
+  label.className = 'eq-size__label';
+  label.textContent = 'Speaking rate';
+
+  const range = document.createElement('input');
+  range.type = 'range';
+  range.id = 'speech-rate-range';
+  range.className = 'eq-size__range';
+  range.min = String(MIN);
+  range.max = String(MAX);
+  range.step = '0.1';
+  range.setAttribute('aria-label', 'Speaking rate (times normal speed)');
+
+  const number = document.createElement('input');
+  number.type = 'number';
+  number.id = 'speech-rate-number';
+  number.className = 'eq-size__number';
+  number.min = String(MIN);
+  number.max = String(MAX);
+  number.step = '0.1';
+  number.setAttribute('aria-describedby', 'speech-rate-error');
+
+  const unit = document.createElement('span');
+  unit.className = 'eq-size__unit';
+  unit.setAttribute('aria-hidden', 'true');
+  unit.textContent = '×';
+
+  const error = document.createElement('span');
+  error.className = 'field__error';
+  error.id = 'speech-rate-error';
+  error.hidden = true;
+  error.textContent = `Enter a rate between ${MIN} and ${MAX}.`;
+
+  const setInvalid = (invalid: boolean): void => {
+    error.hidden = !invalid;
+    number.classList.toggle('field__control--invalid', invalid);
+    number.setAttribute('aria-invalid', String(invalid));
+  };
+
+  const render = (rate: number): void => {
+    const v = String(rate);
+    if (Number(range.value) !== rate) range.value = v;
+    if (Number(number.value) !== rate || number.value === '') number.value = v;
+    range.style.setProperty('--slider-fill', `${((rate - MIN) / (MAX - MIN)) * 100}%`);
+  };
+
+  const apply = (value: number): void => {
+    const speechRate = round(value);
+    render(speechRate);
+    void updateSettings({ speechRate });
+  };
+
+  range.addEventListener('input', () => apply(Number(range.value)));
+  number.addEventListener('input', () => {
+    const n = Number(number.value);
+    if (number.value.trim() !== '' && Number.isFinite(n) && n >= MIN && n <= MAX) {
+      setInvalid(false);
+      apply(n);
+    } else {
+      setInvalid(number.value.trim() !== '');
+    }
+  });
+  number.addEventListener('change', () => {
+    setInvalid(false);
+    apply(Number(number.value) || 1);
+  });
+
+  onSettingsChange((settings) => render(settings.speechRate));
+  render(getSettings().speechRate);
 
   wrap.append(label, range, number, unit, error);
   return wrap;
@@ -463,6 +633,8 @@ export function createSettingsView(): HTMLElement {
         settings.speechVerbosity,
         (speechVerbosity) => void updateSettings({ speechVerbosity }),
       ),
+      buildVoiceField(),
+      createSpeakingRateControl(),
     ),
   );
 

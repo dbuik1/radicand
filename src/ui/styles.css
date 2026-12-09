@@ -1608,7 +1608,7 @@ details[open] > .disclosure__summary::before {
   border-radius: var(--radius-control);
 }
 
-/* ---- Equation-size control ------------------------------------------------ */
+/* ---- Slider-and-number controls (Equation size, Speaking rate) ---------- */
 /* The label above, like every other field's, then the slider and the value
    on one line, which fits 320px at every font size (SC 1.4.10). The number
    input is the required non-drag path (SC 2.5.7). */
