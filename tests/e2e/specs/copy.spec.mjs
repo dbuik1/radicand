@@ -40,7 +40,7 @@ export async function ctrlCCopiesTheSelectionWithoutDollarSigns(page) {
   if (copied !== '+b') throw new Error(`expected +b, got ${JSON.stringify(copied)}`);
 }
 
-/** What Ctrl+C now copies still pastes back into the field as maths. */
+/** LaTeX copied with Ctrl+C pastes back into the field as maths. */
 export async function copiedLatexPastesBackAsMaths(page) {
   const copied = await copyFromField(page, '\\frac{a}{b}+x^2');
   const latex = await page.evaluate((text) => {

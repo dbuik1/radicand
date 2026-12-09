@@ -320,7 +320,7 @@ export async function anAmbiguousCommandWaitsForAConfirmKey(page) {
   }
 }
 
-/** A command no longer command starts with still completes by itself. */
+/** A command that is not the start of a longer one still completes by itself. */
 export async function anUnambiguousCommandStillCompletesByItself(page) {
   await typeSlowly(page, 'alpha');
   assertEqual(await settled(page, '\\alpha'), '\\alpha', '\\alpha completes on its own');

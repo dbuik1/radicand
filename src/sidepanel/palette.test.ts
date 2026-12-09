@@ -307,8 +307,8 @@ describe('symbol palette stored category', () => {
     expect(selectedTab()).toBe('Functions');
   });
 
-  // Library is a workspace mode now, so it has no tab to land on.
-  it('falls back to Recent for a stored category with no tab', async () => {
+  // Library is not a palette category, so a stored 'Library' falls back.
+  it('falls back to Recent for a stored category that does not exist', async () => {
     await updateSettings({ paletteCategory: 'Library' });
     document.body.appendChild(createPalette(stubEditor()).root);
     expect(selectedTab()).toBe('Recent');

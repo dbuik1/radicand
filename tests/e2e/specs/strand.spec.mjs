@@ -52,7 +52,7 @@ export async function surroundingContentSurvivesUntilOperatorGone(page) {
   });
   await page.waitForTimeout(40);
   // Delete everything; the CRITICAL assertion is that '+' and 'x' are only
-  // deleted AFTER the integral is fully gone (previously \int was skipped).
+  // deleted AFTER the integral is fully gone: \int must not be skipped.
   const seen = [];
   for (let i = 0; i < 12; i++) {
     await backspace(page);

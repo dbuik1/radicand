@@ -1,10 +1,10 @@
 /**
- * Recently-used symbols for the palette's "Recent" tab.
+ * Recently-used symbols for the palette's Recent category.
  *
  * This is a small palette convenience (a list of symbol descriptors), not an
  * equation history – it stores no equations the user has authored, only which
  * palette symbols were last used. It is persisted to `chrome.storage.local`
- * (best effort; falls back to in-memory) so the Recent tab stays useful
+ * (best effort; falls back to in-memory) so the Recent category stays useful
  * across sessions.
  */
 import { hasChromeStorage } from '../settings-storage';

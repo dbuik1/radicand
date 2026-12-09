@@ -3,26 +3,24 @@
  *
  * Search first (find anything by describing it), then the category strip
  * and the keys. The keyboard path is the design: from the tab bar, Tab
- * lands on the search box, then the category tabs, then the key grid (one
- * stop each). Enter/Space
- * inserts at the caret WITHOUT moving focus, so consecutive inserts cost
+ * lands on the search box, then the categories, then the key grid (one
+ * stop each). Enter/Space inserts at the caret WITHOUT moving focus, so consecutive inserts cost
  * one keypress each; Escape from the tabs or the grid returns focus to the
  * field (the Pearson Accessible Equation Editor / MathType convention). It
  * is a convenience layer, never a ceiling – the full LaTeX command set
- * remains typeable directly into the field, and the LaTeX source view
- * (source.ts) shows/edits it.
+ * remains typeable directly into the field, and the Equation source
+ * (source.ts) shows and edits it.
  *
- * The palette can be hidden (Ctrl+Shift+Y, persisted): a single "Symbols"
- * row with the shortcut hint stays behind, and reopens it. The persisted
- * flag is reacted to by the workspace (workspace.ts), which owns what the
- * middle zone shows; the palette only exposes the collapse.
+ * Ctrl+Shift+Y hides all four tabs, this one included (the persisted
+ * `parts.symbols` flag); the workspace (workspace.ts) owns the tab bar
+ * and the palette only answers for its own pieces.
  *
  * Accessibility:
  * - Categories use the ARIA `tablist`/`tab`/`tabpanel` pattern: arrow keys
- *   move between tabs (wrapping; Home/End to the ends) and reveal the
+ *   move between categories (wrapping; Home/End to the ends) and reveal the
  *   matching panel. The selected category persists per user. On narrow
  *   panels the strip scrolls sideways (a fade and chevron signal more);
- *   the selected tab is always scrolled into view.
+ *   the selected category is always scrolled into view.
  * - Each panel is a roving-tabindex grid – a single Tab stop with
  *   two-dimensional arrow-key navigation between symbols.
  * - Every button has a meaningful programmatic accessible name
@@ -532,8 +530,7 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   return container;
 }
 
-/** Hooks the palette needs from the workspace it lives in. */
-/** The built palette: its element and the collapse the workspace drives. */
+/** The built palette. */
 export interface PaletteView {
   root: HTMLElement;
 }
@@ -825,11 +822,11 @@ function buildCategoryTabs(editor: EditorController): HTMLElement {
 }
 
 /**
- * ARIA tablist keyboard pattern: arrow keys move between tabs (wrapping),
- * Home/End jump to the ends, and selecting a tab reveals its panel. Activation
- * follows focus (automatic), which suits this lightweight panel. Escape
- * returns focus to the equation field. Returns the select function so the
- * caller can drive selection programmatically.
+ * ARIA tablist keyboard pattern: arrow keys move between categories
+ * (wrapping), Home/End jump to the ends, and selecting a category reveals
+ * its panel. Activation follows focus (automatic), which suits this
+ * lightweight panel. Escape returns focus to the equation field. Returns the
+ * select function so the caller can drive selection programmatically.
  */
 function wireTabs(
   tabs: HTMLButtonElement[],
