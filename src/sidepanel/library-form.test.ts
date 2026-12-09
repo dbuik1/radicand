@@ -36,7 +36,7 @@ describe('library form body errors', () => {
     const { createLibraryForm } = await freshForm();
     const form = createLibraryForm({
       initial: { name: 'x', body: '\\foo' },
-      submitLabel: 'Save',
+      submitLabel: 'Save formula',
       onSubmit: () => {},
       onClose: () => {},
     });
@@ -66,7 +66,7 @@ describe('library form layout', () => {
     const { createLibraryForm } = await freshForm();
     const form = createLibraryForm({
       initial: { name: 'x', body: 'x^2' },
-      submitLabel: 'Save',
+      submitLabel: 'Save formula',
       moreOptions: true,
       onSubmit: () => {},
       onClose: () => {},
@@ -82,7 +82,7 @@ describe('library form layout', () => {
     const { createLibraryForm } = await freshForm();
     const form = createLibraryForm({
       initial: { name: 'Plain', body: 'x^2' },
-      submitLabel: 'Save',
+      submitLabel: 'Save formula',
       onSubmit: () => {},
       onClose: () => {},
     });
@@ -113,7 +113,7 @@ describe('library form category', () => {
     const onSubmit = vi.fn();
     const form = createLibraryForm({
       initial: { name: 'x', body: 'x^2' },
-      submitLabel: 'Save',
+      submitLabel: 'Save formula',
       onSubmit,
       onClose: () => {},
     });
@@ -137,7 +137,7 @@ describe('library form category', () => {
     library.addLibraryEntry({ name: 'b', body: 'y', category: 'Algebra' });
     const form = createLibraryForm({
       initial: { name: 'x', body: 'x^2', category: 'Algebra' },
-      submitLabel: 'Save',
+      submitLabel: 'Save formula',
       onSubmit: () => {},
       onClose: () => {},
     });
@@ -160,7 +160,7 @@ describe('library form trigger', () => {
     const onSubmit = vi.fn();
     const form = createLibraryForm({
       initial: { name: 'Pythagoras', body: 'a^2+b^2=c^2' },
-      submitLabel: 'Save',
+      submitLabel: 'Save formula',
       onSubmit,
       onClose: () => {},
     });
@@ -186,7 +186,7 @@ describe('library form errors while typing', () => {
     const { createLibraryForm } = await freshForm();
     const form = createLibraryForm({
       initial: { name: 'x', body: 'x^2' },
-      submitLabel: 'Save',
+      submitLabel: 'Save formula',
       onSubmit: () => {},
       onClose: () => {},
     });
@@ -220,7 +220,7 @@ describe('library form Make empty slot', () => {
     const onSubmit = vi.fn();
     const form = createLibraryForm({
       initial: { name: 'Fraction', body: '\\frac{a}{b}' },
-      submitLabel: 'Save',
+      submitLabel: 'Save formula',
       onSubmit,
       onClose: () => {},
     });

@@ -2814,8 +2814,11 @@ input:user-invalid,
   margin-top: var(--space-2);
 }
 
+/* Scrolled to the top of the view when its form opens, the heading clears
+   the sticky tab bar. */
 .library-form__title {
   margin: 0;
+  scroll-margin-top: calc(var(--tabs-height, 0px) + var(--space-3));
   font-size: 1.125rem;
   font-weight: 700;
 }

@@ -236,6 +236,7 @@ type a better one if you like – the name is what you will search for later.
 Maths between dollar signs in the name is shown as maths – *Area of a
 circle $\pi r^2$* – and read out as words; `\$` is a plain dollar sign.
 *More options* opens the LaTeX, with a preview, a trigger, keywords and a category.
+*Save formula* adds it to the list.
 
 **Empty slots in a formula.** Select part of the LaTeX in the form
 and press *Make empty slot* to turn it into an empty slot. The formula

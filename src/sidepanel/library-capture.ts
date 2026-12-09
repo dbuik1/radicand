@@ -77,7 +77,7 @@ export function createLibraryCapture(
       createLibraryForm({
         initial: { body },
         fallbackName: untitledName(),
-        submitLabel: 'Save',
+        submitLabel: 'Save formula',
         moreOptions: true,
         onSubmit: (fields) => {
           const entry = addLibraryEntry(fields);

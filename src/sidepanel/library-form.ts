@@ -445,6 +445,23 @@ export function createLatexEditor(options: {
   };
 }
 
+/**
+ * Scroll the form's heading (or its top, if it has none) to the top of the
+ * view when it, or the field about to take focus, is out of view. A form
+ * already wholly placed is left still, so opening it never jumps.
+ */
+function revealFormTop(form: HTMLElement, field: HTMLElement): void {
+  if (!form.isConnected) return;
+  const top = form.querySelector<HTMLElement>('.library-form__title') ?? form;
+  const scroller = form.closest<HTMLElement>('.panel-body');
+  const view = scroller?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+  const tabs = scroller?.querySelector<HTMLElement>('.tabs');
+  const tabsBottom = tabs && !tabs.hidden ? tabs.getBoundingClientRect().bottom : view.top;
+  const fieldBottom = field.getBoundingClientRect().bottom;
+  if (top.getBoundingClientRect().top >= tabsBottom && fieldBottom <= view.bottom) return;
+  top.scrollIntoView({ block: 'start' });
+}
+
 export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   const nameInput = textInput(options.initial.name ?? '');
   if (options.fallbackName !== undefined) nameInput.placeholder = options.fallbackName;
@@ -571,7 +588,13 @@ export function createLibraryForm(options: LibraryFormOptions): HTMLElement {
   // formula), so a problem in them shows at once.
   refresh(true);
   renderNamePreview();
-  // Focus the name once mounted (the caller appends the form first).
-  queueMicrotask(() => nameInput.focus());
+  // Focus the name once mounted (the caller appends the form first). The
+  // browser's own scroll on focus would bring just the field into view and
+  // can leave the heading under the sticky tab bar, so the form's top is
+  // shown first and the focus then moves without scrolling.
+  queueMicrotask(() => {
+    revealFormTop(form, nameInput);
+    nameInput.focus({ preventScroll: true });
+  });
   return form;
 }
