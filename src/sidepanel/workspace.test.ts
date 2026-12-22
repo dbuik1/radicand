@@ -23,6 +23,7 @@ function stubEditor(): EditorController & { focused: number } {
     getSpokenText: () => '',
     setLatex: () => {},
     insert: () => {},
+    insertEntry: () => false,
     isEmpty: () => true,
     focus: () => {
       editor.focused += 1;
@@ -78,6 +79,13 @@ describe('workspace: the symbols flag', () => {
     expect(workspace.current()).toBe('settings');
     expect(settingsSection()?.hidden).toBe(false);
     expect(palette().hidden).toBe(true);
+  });
+
+  it('opens Settings on its section, not on a control one key from a change', () => {
+    workspace.open('settings');
+    expect(document.activeElement).toBe(settingsSection());
+    expect(settingsSection()?.getAttribute('aria-labelledby')).toBe('mode-settings-title');
+    workspace.close('field');
   });
 
   it('shows the change as soon as the mode closes', async () => {

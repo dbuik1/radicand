@@ -98,6 +98,9 @@ try {
     await page.waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD', undefined, { timeout: 5000 });
     await page.waitForTimeout(FIELD_FOCUS_SETTLE);
   };
+  // What the field holds, read from the field itself: the source view
+  // mirrors it only while open.
+  const fieldLatex = () => page.evaluate(() => document.querySelector('math-field').getValue('latex'));
   const focusField = async () => {
     await page.locator('math-field').click();
     await fieldHasFocus();
@@ -140,6 +143,12 @@ try {
   const openSettings = async () => {
     await page.locator('#settings-trigger').click();
     await page.locator('.mode--settings').waitFor({ state: 'visible', timeout: 5000 });
+  };
+  // Settings groups are disclosures; a control inside a closed one cannot
+  // be reached until its summary opens it.
+  const openGroup = async (group) => {
+    const details = page.locator(`details[data-group="${group}"]`);
+    if (!(await details.evaluate((el) => el.open))) await page.locator(`#set-group-${group}`).click();
   };
   // A reload is complete once the panel has started up, which ends with
   // focus in the equation field; anything opened before then can have focus
@@ -220,7 +229,9 @@ try {
   });
 
   await section('typing reaches the source view', async () => {
-    // 2. Typing renders and round-trips into the LaTeX source view.
+    // 2. Typing renders and round-trips into the LaTeX source view, which
+    //    follows the field while open.
+    await page.locator('details.source > summary').click();
     await focusField();
     await page.keyboard.type('x^2+1');
     await page.waitForFunction(
@@ -267,15 +278,15 @@ try {
     check('the \\ finder suggests commands on the packaged origin', suggestions > 1, `${suggestions} suggestions`);
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      () => (document.querySelector('#source-input')?.value ?? '').includes('\\su'),
+      () => (document.querySelector('math-field')?.getValue('latex') ?? '').includes('\\su'),
       undefined,
       { timeout: 5000 },
     ).catch(() => {});
-    const finderSource = await page.locator('#source-input').inputValue();
+    const finderSource = await fieldLatex();
     check(
       'the \\ finder inserts the highlighted command',
       finderSource.includes('\\su'),
-      `source shows ${JSON.stringify(finderSource)}`,
+      `the field holds ${JSON.stringify(finderSource)}`,
     );
     await page.evaluate(() => {
       document.querySelector('math-field')?.setValue('');
@@ -327,23 +338,25 @@ try {
     await page.locator('[role="option"]').first().waitFor({ timeout: 10000 });
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      () => document.querySelector('#source-input')?.value.includes('\\forall'),
+      () => document.querySelector('math-field')?.getValue('latex').includes('\\forall'),
       undefined,
       { timeout: 5000 },
     ).catch(() => {});
-    const searchedSource = await page.locator('#source-input').inputValue();
+    const searchedSource = await fieldLatex();
     check(
       'symbol search inserts on the packaged origin',
       searchedSource.includes('\\forall'),
-      `source shows ${JSON.stringify(searchedSource)}`,
+      `the field holds ${JSON.stringify(searchedSource)}`,
     );
   });
 
   await section('Ctrl+/ and the Escape chain', async () => {
-    // 4b. Ctrl+/ (Cmd+/ on a Mac) opens the quick search under the field from
-    //     anywhere in the panel – including out of MathLive's shadow root and
-    //     out of an open workspace mode – and Enter inserts and returns to
-    //     the field.
+    // 4b. Ctrl+/ (Cmd+/ on a Mac) searches from anywhere in the panel –
+    //     including out of MathLive's shadow root and out of an open
+    //     workspace mode. With the Symbols tab showing it goes to that tab's
+    //     own box rather than opening a second one; over any other tab the
+    //     quick search opens. Either way Enter inserts and returns to the
+    //     field, and Escape returns without inserting.
     const quickState = () =>
       page.evaluate(() => ({
         focused: document.activeElement?.id ?? '',
@@ -356,31 +369,52 @@ try {
     await page.keyboard.press('ControlOrMeta+Slash');
     const fromField = await quickState();
     check(
-      'Ctrl+/ opens the quick search from the equation field',
-      fromField.focused === 'quick-search-input' && fromField.shown && fromField.query === '',
-      `focus ${JSON.stringify(fromField.focused)}, shown: ${fromField.shown}`,
+      'Ctrl+/ with the Symbols tab showing goes to its own search box',
+      fromField.focused === 'symbol-search-input' && !fromField.shown,
+      `focus ${JSON.stringify(fromField.focused)}, quick search shown: ${fromField.shown}`,
     );
     await page.keyboard.press('Escape');
     // MathLive lands focus in its field on a short timer.
     await page.waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD', undefined, { timeout: 2000 }).catch(() => {});
     const afterEscape = await quickState();
     check(
-      'Escape closes the quick search and returns to the field',
+      'Escape from the box Ctrl+/ reached returns to the field',
       !afterEscape.shown && afterEscape.tag === 'MATH-FIELD',
       `shown: ${afterEscape.shown}, focus on ${JSON.stringify(afterEscape.tag)}`,
     );
 
+    // Enter in the Symbols box, reached by Ctrl+/, inserts and goes back to
+    // the field, as the quick search does.
+    const beforeBox = await fieldLatex();
+    await page.keyboard.press('ControlOrMeta+Slash');
+    await page.keyboard.type('empty set');
+    await page.locator('#symbol-search-listbox [role="option"]').first().waitFor({ timeout: 10000 });
+    await page.keyboard.press('Enter');
+    await page
+      .waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD', undefined, { timeout: 2000 })
+      .catch(() => {});
+    const boxInsert = await page.evaluate(() => ({
+      tag: document.activeElement?.tagName ?? '',
+      query: document.getElementById('symbol-search-input')?.value ?? '',
+      latex: document.querySelector('math-field')?.getValue('latex') ?? '',
+    }));
+    check(
+      'Enter in the Symbols box reached by Ctrl+/ inserts and returns to the field',
+      boxInsert.tag === 'MATH-FIELD' && boxInsert.latex !== beforeBox && boxInsert.query === '',
+      `focus on ${JSON.stringify(boxInsert.tag)}, query ${JSON.stringify(boxInsert.query)}`,
+    );
+
     // MathLive re-focuses its field 60 ms after it gains focus: a Ctrl+/
-    // pressed inside that window must still leave the quick search open.
+    // pressed inside that window must still leave the search box focused.
     await page.keyboard.press('ControlOrMeta+Slash');
     await page.keyboard.press('Escape');
     await page.keyboard.press('ControlOrMeta+Slash');
     await page.waitForTimeout(200);
     const afterRefocus = await quickState();
     check(
-      'Ctrl+/ straight after Escape reopens the quick search and it stays open',
-      afterRefocus.focused === 'quick-search-input' && afterRefocus.shown,
-      `focus ${JSON.stringify(afterRefocus.focused)}, shown: ${afterRefocus.shown}`,
+      'Ctrl+/ straight after Escape reaches the search box and it keeps focus',
+      afterRefocus.focused === 'symbol-search-input',
+      `focus ${JSON.stringify(afterRefocus.focused)}`,
     );
     await page.keyboard.press('Escape');
 
@@ -394,12 +428,23 @@ try {
       fromMode.focused === 'quick-search-input' && fromMode.shown && fromMode.drawing,
       `focus ${JSON.stringify(fromMode.focused)}, drawing shown: ${fromMode.drawing}`,
     );
-    const before = await page.locator('#source-input').inputValue();
+    const placement = await page.evaluate(() => {
+      const quick = document.querySelector('.quick-search').getBoundingClientRect();
+      const tabs = document.querySelector('.tabs').getBoundingClientRect();
+      const copy = document.getElementById('copy-button').getBoundingClientRect();
+      return { top: quick.top, tabsBottom: tabs.bottom, copyBottom: copy.bottom };
+    });
+    check(
+      'the quick search opens below the copy buttons and the tab bar, covering neither',
+      placement.top >= placement.tabsBottom && placement.top >= placement.copyBottom,
+      `top ${placement.top}, tab bar ends ${placement.tabsBottom}, copy button ends ${placement.copyBottom}`,
+    );
+    const before = await fieldLatex();
     await page.keyboard.type('empty set');
     await page.locator('#quick-search-listbox [role="option"]').first().waitFor({ timeout: 10000 });
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      (prior) => document.querySelector('#source-input')?.value !== prior,
+      (prior) => document.querySelector('math-field')?.getValue('latex') !== prior,
       before,
       { timeout: 5000 },
     ).catch(() => {});
@@ -409,7 +454,7 @@ try {
       .waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD', undefined, { timeout: 2000 })
       .catch(() => {});
     const afterEnter = await quickState();
-    const inserted = await page.locator('#source-input').inputValue();
+    const inserted = await fieldLatex();
     check(
       'Enter in the quick search inserts, closes it and returns to the field',
       inserted !== before && !afterEnter.shown && afterEnter.tag === 'MATH-FIELD',
@@ -489,11 +534,11 @@ try {
       await page.keyboard.press('ControlOrMeta+a');
       await page.keyboard.press('Backspace');
       await page.waitForTimeout(250); // the source view updates on a debounce
-      if ((await page.locator('#source-input').inputValue()).trim() === '') break;
+      if ((await fieldLatex()).trim() === '') break;
     }
     check(
       'equation cleared before the draw test',
-      (await page.locator('#source-input').inputValue()).trim() === '',
+      (await fieldLatex()).trim() === '',
     );
     await openTab('drawing');
     const surfaceBox = await page.locator('.draw-find__surface').boundingBox();
@@ -533,16 +578,16 @@ try {
     if (recognised) {
       await bestOption.click();
       await page.waitForFunction(
-        () => document.querySelector('#source-input')?.value.includes('\\forall'),
+        () => document.querySelector('math-field')?.getValue('latex').includes('\\forall'),
         undefined,
         { timeout: 5000 },
       ).catch(() => {});
     }
-    const drawnSource = await page.locator('#source-input').inputValue();
+    const drawnSource = await fieldLatex();
     check(
       'draw-to-find recognises and inserts on the packaged origin',
       drawnSource.includes('\\forall'),
-      `source shows ${JSON.stringify(drawnSource)}`,
+      `the field holds ${JSON.stringify(drawnSource)}`,
     );
     await openTab('symbols');
     const symbolsBack = await page
@@ -554,7 +599,7 @@ try {
 
   await section('the text style keys and the symbols flag', async () => {
     // 5. A text style key styles the selection through a real MathLive field, and
-    //    the symbols workspace follows the persisted flag the Ctrl+Shift+Y
+    //    the tabs follow the persisted flag the Ctrl+Shift+Y
     //    command flips in storage.
     await focusField();
     await page.keyboard.press('Control+a');
@@ -564,12 +609,12 @@ try {
     await page.getByRole('tab', { name: 'Styles', exact: true }).click();
     await page.getByRole('button', { name: 'Bold', exact: true }).click();
     await page.waitForFunction(
-      () => document.querySelector('#source-input')?.value.includes('\\mathbf'),
+      () => document.querySelector('math-field')?.getValue('latex').includes('\\mathbf'),
       undefined,
       { timeout: 5000 },
     ).catch(() => {});
-    const styledSource = await page.locator('#source-input').inputValue();
-    check('the Bold key applies bold to the selection', styledSource.includes('\\mathbf'), `source shows ${JSON.stringify(styledSource)}`);
+    const styledSource = await fieldLatex();
+    check('the Bold key applies bold to the selection', styledSource.includes('\\mathbf'), `the field holds ${JSON.stringify(styledSource)}`);
     const focusInField = await fieldHasFocus().then(() => true, () => false);
     check('the Bold key returns focus to the field', focusInField);
 
@@ -639,6 +684,7 @@ try {
     //     choice survives a reload through real chrome.storage. Settings
     //     itself stays reachable throughout, from its button and from Alt+,.
     await openSettings();
+    await openGroup('interface');
     const boxes = page.locator('input[id^="set-part-"]');
     const partCount = await boxes.count();
     check('Settings offers a checkbox for every piece of interface', partCount >= 8, `${partCount} checkboxes`);
@@ -692,12 +738,24 @@ try {
 
     await page.locator('#set-parts-restore').focus();
     await page.keyboard.press('Enter');
+    // The source steps aside while Settings is open, so it is checked as
+    // switched back on, not as visible.
     const restored = await page
-      .locator('details.source')
-      .waitFor({ state: 'visible', timeout: 5000 })
+      .waitForFunction(() => document.querySelector('details.source')?.hidden === false, undefined, { timeout: 5000 })
       .then(() => true, () => false);
-    check('"Show every piece" brings the whole interface back', restored);
-    await closeView();
+    check('"Show everything" brings the whole interface back', restored);
+    // The button turns inert once nothing is hidden; focus stays on it, so
+    // Escape still closes Settings.
+    await page.waitForTimeout(FIELD_FOCUS_SETTLE);
+    const focusKept = await page.evaluate(() => document.activeElement?.id);
+    check('"Show everything" keeps focus once it turns inert', focusKept === 'set-parts-restore', `focus on ${focusKept}`);
+    await page.keyboard.press('Escape');
+    const settingsClosed = await page
+      .locator('.mode--settings')
+      .waitFor({ state: 'hidden', timeout: 5000 })
+      .then(() => true, () => false);
+    check('Escape then closes Settings', settingsClosed);
+    if (!settingsClosed) await closeView();
   });
 
   await section('settings persistence', async () => {
@@ -705,6 +763,7 @@ try {
     //    Wait for the debounced write to land before reloading so the test
     //    exercises the normal write path, not the pagehide flush.
     await openSettings();
+    await openGroup('appearance');
     await page.locator('#eq-size-number').fill('150');
     await page.locator('#eq-size-number').dispatchEvent('change');
     await storedSettingsHave({ equationScale: 1.5 });
@@ -730,6 +789,7 @@ try {
     };
     check('the toolbar icon opens the side panel by default', await waitFor(true));
     await openSettings();
+    await openGroup('window');
     const select = page.locator('#set-surface');
     await select.selectOption('tab');
     await storedSettingsHave({ defaultSurface: 'tab' });
@@ -757,6 +817,7 @@ try {
     });
     const popupPromise = context.waitForEvent('page', { timeout: 10000 });
     await openSettings();
+    await openGroup('window');
     await page.locator('#set-open-window').click();
     const popup = await popupPromise;
     await popup.locator('math-field').waitFor({ timeout: 15000 });
@@ -798,31 +859,31 @@ try {
     await page.keyboard.type('Smoke expression');
     await page.keyboard.press('Enter');
     await page.waitForFunction(
-      () => document.querySelector('#sr-status')?.textContent.includes('Saved "Smoke expression"'),
+      () => document.querySelector('#sr-status')?.textContent.includes('Saved “Smoke expression”'),
       undefined,
       { timeout: 5000 },
     ).catch(() => {});
     check(
       'Alt+S saves the equation to the library',
-      (await page.locator('#sr-status').textContent()).includes('Saved "Smoke expression"'),
+      (await page.locator('#sr-status').textContent()).includes('Saved “Smoke expression”'),
     );
     check(
       'the save is confirmed on screen',
-      (await page.locator('.actions-bar__status').textContent()).includes('Saved "Smoke expression"'),
+      (await page.locator('.actions-bar__status').textContent()).includes('Saved “Smoke expression”'),
     );
     await openTab('library');
-    const row = page.locator('.library-row__insert[aria-label="Smoke expression"]');
+    const row = page.locator('.library-row__insert[aria-label="Insert formula, Smoke expression"]');
     await row.waitFor({ timeout: 5000 });
     await page.evaluate(() => { window.__cleared = document.querySelector('math-field').setValue(''); });
     await row.click();
     await page.waitForFunction(
-      () => document.querySelector('#source-input')?.value.replace(/\s/g, '').includes('a+b'),
+      () => document.querySelector('math-field')?.getValue('latex').replace(/\s/g, '').includes('a+b'),
       undefined,
       { timeout: 5000 },
     ).catch(() => {});
     check(
       'a library entry inserts from the Library tab',
-      (await page.locator('#source-input').inputValue()).replace(/\s/g, '').includes('a+b'),
+      (await fieldLatex()).replace(/\s/g, '').includes('a+b'),
     );
     // The insert bumps the entry's use count; that debounced write landing
     // means the whole entry is in storage.
@@ -830,7 +891,7 @@ try {
     await reloadPanel();
     await openTab('library');
     const survived = await page
-      .locator('.library-row__insert[aria-label="Smoke expression"]')
+      .locator('.library-row__insert[aria-label="Insert formula, Smoke expression"]')
       .waitFor({ timeout: 5000 })
       .then(() => true, () => false);
     check('the library survives a reload through chrome.storage.local', survived, 'the saved entry was not listed after the reload');
@@ -855,6 +916,13 @@ try {
     check('the actions bar is a toolbar outside the scrolling workspace', place.toolbar && place.outside);
     check('the actions bar sits between the field and the workspace', place.between);
 
+    // The walk below passes the source summary straight to "Back to
+    // equation", so the source starts closed; an earlier section opened it
+    // and the panel keeps it open across reloads.
+    if (await page.locator('details.source').evaluate((el) => el.open)) {
+      await page.locator('details.source > summary').click();
+      await storedSettingsHave({ sourceOpen: false });
+    }
     await focusField();
     await page.keyboard.press('Tab');
     const onCopy = await page.evaluate(() => document.activeElement?.id === 'copy-button');
@@ -901,6 +969,20 @@ try {
         }),
     );
     check('every action is on screen in a 360×400 panel', onScreen);
+
+    // The result of a copy shows on the line held for it under the actions,
+    // so it never moves the tabs, at the docked width or the narrowest.
+    await page.evaluate(() => document.querySelector('math-field').setValue('x^2'));
+    for (const width of [400, 320]) {
+      await page.setViewportSize({ width, height: 760 });
+      await page.waitForTimeout(200);
+      const tabsTop = () => page.evaluate(() => document.querySelector('.tabs').getBoundingClientRect().top);
+      const before = await tabsTop();
+      await page.locator('#copy-button').click();
+      await page.locator('.actions-bar__status--done').waitFor({ timeout: 5000 });
+      const after = await tabsTop();
+      check(`a copy result at ${width}px leaves the tabs where they were`, before === after, `${before} → ${after}`);
+    }
     if (viewport) await page.setViewportSize(viewport);
   });
 
@@ -908,7 +990,7 @@ try {
     // 6d. Rendered maths outside the field is laid out (MathLive's static
     //     stylesheet is loaded), and maths between $ signs in a formula name
     //     renders in the list and is spoken in its accessible name. The
-    //     suggested name is the equation itself between $ signs.
+    //     Name field starts empty, the equation rendered above it.
     await focusField();
     await page.keyboard.type('x^2');
     await page.waitForTimeout(200);
@@ -916,7 +998,8 @@ try {
     const nameField = page.locator('.library-form input').first();
     await nameField.waitFor({ timeout: 5000 });
     const suggested = await nameField.inputValue();
-    check('the suggested name is the equation as maths', suggested.replace(/\s/g, '') === '$x^2$', suggested);
+    const formPreview = await page.locator('.library-form > .library-form__preview .ML__latex').count();
+    check('the Name field starts empty under a rendered preview', suggested === '' && formPreview === 1, suggested);
     await nameField.fill('Area $\\pi r^2$');
     const namePreview = await page
       .locator('.library-form__name-preview .name-maths')
@@ -929,7 +1012,7 @@ try {
     const listed = await row.waitFor({ timeout: 5000 }).then(() => true, () => false);
     check('the name renders its maths in the Library tab', listed);
     const label = listed ? await row.getAttribute('aria-label') : '';
-    check('the name is spoken as words', /^Area /.test(label ?? '') && !(label ?? '').includes('$'), label ?? '');
+    check('the name is spoken as words', /^Insert formula, Area /.test(label ?? '') && !(label ?? '').includes('$'), label ?? '');
     const laidOut = await page.evaluate(() => {
       const maths = document.querySelector('.library-row .ML__latex');
       return maths ? getComputedStyle(maths).display === 'inline-block' : false;
@@ -976,7 +1059,7 @@ try {
     await page.keyboard.press('Space');
     const expanded = await page
       .waitForFunction(
-        () => document.querySelector('#source-input')?.value.includes('\\alpha'),
+        () => document.querySelector('math-field')?.getValue('latex').includes('\\alpha'),
         undefined,
         { timeout: 5000 },
       )
@@ -984,7 +1067,7 @@ try {
     check(
       'a common shortcut confirms in the field',
       expanded,
-      `the source reads ${JSON.stringify(await page.locator('#source-input').inputValue())}`,
+      `the field holds ${JSON.stringify(await fieldLatex())}`,
     );
     await page.evaluate(() => document.querySelector('math-field').setValue(''));
   });
@@ -1136,7 +1219,7 @@ try {
 
   await section('speech data', async () => {
     // 7. Speech data is positively served from the extension itself: the SRE
-    //    warm-up (an idle callback, at most ~2 s after load) must fetch its
+    //    warm-up (after 2 s without input, or on Read aloud) must fetch its
     //    locale maps from the extension origin – the one asset with a remote
     //    default that would otherwise silently break the offline invariant.
     const sawLocalMathmaps = () => extensionRequests.some((url) => /\/sre\/mathmaps\/.+\.json$/.test(url));
@@ -1148,26 +1231,168 @@ try {
     // Read aloud sends the speech engine's own wording to the synthesiser,
     // not the field's fallback text (which says "x squared" as "x  squared"
     // with quoted, capitalised letters).
+    // Headless Chromium has no voices; offer one local and one remote voice
+    // as Chrome lists them on a desktop, so the choice between them is real.
     await page.evaluate(() => {
       window.__spoken = [];
-      speechSynthesis.speak = (utterance) => window.__spoken.push(utterance.text);
+      window.__voices = [
+        { name: 'Google UK English Female', lang: 'en-GB', localService: false, default: true, voiceURI: 'Google UK English Female' },
+        { name: 'Daniel', lang: 'en-GB', localService: true, default: false, voiceURI: 'Daniel' },
+      ];
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) {
+          this.text = text;
+          this.voice = null;
+        }
+        addEventListener() {}
+      };
+      speechSynthesis.getVoices = () => window.__voices;
+      speechSynthesis.speak = (utterance) => window.__spoken.push(utterance);
     });
     const spokenFor = async (latex) => {
       await page.evaluate((value) => {
         window.__spoken.length = 0;
         document.querySelector('math-field').setValue(value);
       }, latex);
-      await page.locator('.actions-bar > button.btn--secondary').click();
+      await page.locator('.actions-bar > button.btn--quiet').click();
       await page.waitForFunction(() => window.__spoken.length > 0, null, { timeout: 10000 });
-      const text = await page.evaluate(() => window.__spoken[0]);
+      const text = await page.evaluate(() => window.__spoken[0].text);
       // The button is a toggle: put it back to rest for the next reading.
-      await page.locator('.actions-bar > button.btn--secondary').click();
+      await page.locator('.actions-bar > button.btn--quiet').click();
       return text;
     };
     const half = await spokenFor('\\frac{1}{2}');
     check('Read aloud says a simple fraction in ClearSpeak', half === 'one half', half);
     const quadratic = await spokenFor('x^2+3x');
     check('Read aloud says a power and a product in ClearSpeak', quadratic === 'x squared plus 3 x', quadratic);
+    const voiceUsed = await page.evaluate(() => window.__spoken[0]?.voice?.name);
+    check('Read aloud uses the local voice, never the remote one', voiceUsed === 'Daniel', voiceUsed);
+
+    // With only remote voices, nothing goes to the synthesiser and the
+    // result line says what to install.
+    await page.evaluate(() => {
+      window.__voices = window.__voices.filter((voice) => !voice.localService);
+      window.__spoken.length = 0;
+      document.querySelector('math-field').setValue('x');
+    });
+    await page.locator('.actions-bar > button.btn--quiet').click();
+    const noVoice = await page
+      .waitForFunction(() => /No voice installed/.test(document.querySelector('.actions-bar__status')?.textContent ?? ''), null, { timeout: 5000 })
+      .then(() => true, () => false);
+    check(
+      'with only remote voices Read aloud sends nothing and says so',
+      noVoice && (await page.evaluate(() => window.__spoken.length)) === 0,
+      await page.evaluate(() => document.querySelector('.actions-bar__status')?.textContent),
+    );
+
+    // The field's own spoken text – what a screen reader hears as the caret
+    // moves – comes from the same engine, in the same style, and follows
+    // the Speech style setting.
+    const fieldSpeaks = (expected) =>
+      page
+        .waitForFunction(
+          (want) => {
+            const field = document.querySelector('math-field');
+            field.setValue('\\sqrt{x}');
+            return field.getValue('spoken').trim() === want;
+          },
+          expected,
+          { timeout: 10000 },
+        )
+        .then(() => true, () => false);
+    const fieldSpoken = () => page.evaluate(() => document.querySelector('math-field').getValue('spoken'));
+    check('the field speaks in ClearSpeak like Read aloud', await fieldSpeaks('the square root of x'), await fieldSpoken());
+    await openSettings();
+    await openGroup('speech');
+    await page.locator('#set-ruleset').selectOption('mathspeak');
+    check('the field switches to MathSpeak with the setting', await fieldSpeaks('StartRoot x EndRoot'), await fieldSpoken());
+    await page.locator('#set-ruleset').selectOption('clearspeak');
+    check('the field switches back to ClearSpeak', await fieldSpeaks('the square root of x'), await fieldSpoken());
+    await page.evaluate(() => document.querySelector('math-field').setValue(''));
+  });
+
+  await section('more source formats and Nemeth braille', async () => {
+    // Show as offers AsciiMath, Typst, spoken text and Nemeth braille, all
+    // read-only, and the Copy beside it copies what is shown. Braille comes
+    // from the same engine as speech, so speech must still be speech after.
+    await reloadPanel();
+    if (!(await page.locator('details.source').evaluate((el) => el.open))) {
+      await page.locator('details.source > summary').click();
+    }
+    await page.evaluate(() => {
+      document.querySelector('math-field').setValue('\\frac{1}{2}');
+      window.__clipboard = [];
+      navigator.clipboard.writeText = (text) => {
+        window.__clipboard.push(text);
+        return Promise.resolve();
+      };
+    });
+    const source = page.locator('#source-input');
+    const shows = (format, test) =>
+      page
+        .locator('#display-format')
+        .selectOption(format)
+        .then(() =>
+          page.waitForFunction(
+            ([pattern]) => new RegExp(pattern, 'u').test(document.querySelector('#source-input').value),
+            [test.source],
+            { timeout: 10000 },
+          ),
+        )
+        .then(() => true, () => false);
+    check('Show as AsciiMath shows AsciiMath', await shows('asciimath', /^\(1\)\/\(2\)$/), await source.inputValue());
+    check('AsciiMath is read-only', await source.evaluate((el) => el.readOnly));
+    await page.evaluate(() => document.querySelector('math-field').setValue('\\binom{n}{k}'));
+    check('Show as Typst shows Typst', await shows('typst', /^binom\(\s*n\s*,\s*k\s*\)$/), await source.inputValue());
+    await page.evaluate(() => document.querySelector('math-field').setValue('\\frac{1}{2}'));
+    check('Show as Spoken text shows the words', await shows('speech', /^one half$/), await source.inputValue());
+    // A fraction is one braille word, so the box marks no line break inside it.
+    check('Show as Nemeth braille shows braille cells', await shows('braille', /^⠹⠂⠌⠆⠼$/), await source.inputValue());
+    check(
+      'the Nemeth maps load from the extension origin',
+      extensionRequests.some((url) => url.endsWith('/sre/mathmaps/nemeth.json')),
+    );
+    const brailleFont = await source.evaluate((el) => getComputedStyle(el).fontFamily);
+    check('braille is set in a braille face', /Segoe UI Symbol/.test(brailleFont), brailleFont);
+
+    await page.locator('#source-copy').click();
+    await page.waitForFunction(() => window.__clipboard.length > 0, undefined, { timeout: 5000 }).catch(() => {});
+    check('Copy copies the braille shown', (await page.evaluate(() => window.__clipboard[0])) === '⠹⠂⠌⠆⠼');
+    await page
+      .waitForFunction(() => document.querySelector('#sr-status')?.textContent?.includes('Copied as Nemeth'), undefined, { timeout: 5000 })
+      .catch(() => {});
+    const status = await page.locator('#sr-status').textContent();
+    check('the copy is announced', status.includes('Copied as Nemeth braille. Paste into your document.'), status);
+
+    // Speech after braille: the field's own announcements and Read aloud.
+    const fieldSpoken = await page.evaluate(() => {
+      const field = document.querySelector('math-field');
+      field.setValue('\\sqrt{x}');
+      return field.getValue('spoken').trim();
+    });
+    check('the field still speaks after braille', fieldSpoken === 'the square root of x', fieldSpoken);
+    await page.evaluate(() => {
+      window.__spoken = [];
+      // Read aloud speaks only through a local voice; headless Chromium has none.
+      const local = { name: 'Daniel', lang: 'en-GB', localService: true, default: true, voiceURI: 'Daniel' };
+      speechSynthesis.getVoices = () => [local];
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) {
+          this.text = text;
+          this.voice = null;
+        }
+        addEventListener() {}
+      };
+      speechSynthesis.speak = (utterance) => window.__spoken.push(utterance.text);
+      document.querySelector('math-field').setValue('\\frac{1}{2}');
+    });
+    await page.locator('.actions-bar > button.btn--quiet').click();
+    await page.waitForFunction(() => window.__spoken.length > 0, null, { timeout: 10000 }).catch(() => {});
+    const readAloud = await page.evaluate(() => window.__spoken[0]);
+    check('Read aloud still speaks after braille', readAloud === 'one half', readAloud);
+    await page.locator('.actions-bar > button.btn--quiet').click();
+
+    await page.locator('#display-format').selectOption('latex');
     await page.evaluate(() => document.querySelector('math-field').setValue(''));
   });
 
@@ -1183,7 +1408,7 @@ try {
     await page.keyboard.press('Space');
     await page.waitForTimeout(300);
     check(
-      'a key pressed on the Recent tab keeps focus in the grid',
+      'a key pressed in the Recent category keeps focus in the grid',
       await page.evaluate(() => document.activeElement?.classList.contains('palette__btn') === true),
       await page.evaluate(() => document.activeElement?.tagName),
     );
@@ -1194,6 +1419,44 @@ try {
     check('hiding the palette moves focus to the field', rescued, await page.evaluate(() => document.activeElement?.tagName));
     await setSymbolsShown(true);
     await page.locator('.palette__tab').first().waitFor({ state: 'visible', timeout: 5000 });
+  });
+
+  await section('copy as image', async () => {
+    // Copy as image, pressed from the keyboard, puts a PNG and an HTML
+    // <img> carrying the spoken text as alt on the clipboard, drawn on the
+    // panel's own origin.
+    await reloadPanel();
+    // Reading the clipboard back needs a permission the panel itself never asks for.
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+    await page.evaluate(() => {
+      const field = document.querySelector('math-field');
+      field.setValue('\\frac{a}{b}');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const source = page.locator('details.source');
+    const wasOpen = await source.evaluate((el) => el.open);
+    if (!wasOpen) await page.locator('details.source > summary').click();
+    await page.locator('#copy-image-button').focus();
+    await page.keyboard.press('Enter');
+    const status = page.locator('.actions-bar__status');
+    await status.filter({ hasText: 'Copied as an image' }).waitFor({ timeout: 10000 });
+    check('the result line says the image was copied', (await status.textContent()).includes('Paste into your document'));
+    const clip = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      const png = await item.getType('image/png');
+      const bitmap = await createImageBitmap(png);
+      const html = await (await item.getType('text/html')).text();
+      return { types: item.types, width: bitmap.width, height: bitmap.height, html };
+    });
+    check('the clipboard holds a PNG and an HTML image', clip.types.includes('image/png') && clip.types.includes('text/html'), clip.types.join(', '));
+    check('the PNG has the equation in it', clip.width > 20 && clip.height > 40, `${clip.width}×${clip.height}`);
+    const alt = /alt="([^"]*)"/.exec(clip.html)?.[1] ?? '';
+    check('the HTML image carries the spoken text as alt', /\ba\b.*\bb\b/.test(alt), alt);
+    check('focus stays on Copy as image', await page.evaluate(() => document.activeElement?.id === 'copy-image-button'));
+    if (!wasOpen) {
+      await page.locator('details.source > summary').click();
+      await storedSettingsHave({ sourceOpen: false });
+    }
   });
 
   await section('the equation survives a reload', async () => {
@@ -1214,8 +1477,52 @@ try {
     check('the equation is back after a reload', kept, await page.evaluate(() => document.querySelector('math-field').getValue('latex')));
   });
 
+  await section('typing straight after opening', async () => {
+    // 7b. Start-up work must not block keys typed the moment the panel
+    //     opens. A fresh panel at 4× CPU throttle types straight after
+    //     focus; the speech engine and the symbol index must wait for a
+    //     pause, and no task may hold the main thread for long. Typing
+    //     tasks here run near 60 ms, and the speech engine's set-up over
+    //     400 ms, so the limit leaves room for slower machines.
+    const LONGEST_TASK_LIMIT_MS = 200;
+    const probe = await context.newPage();
+    try {
+      await probe.setViewportSize({ width: 400, height: 900 });
+      await probe.addInitScript(() => {
+        window.__longTasks = [];
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) window.__longTasks.push({ start: entry.startTime, duration: entry.duration });
+        }).observe({ type: 'longtask', buffered: true });
+      });
+      const cdp = await context.newCDPSession(probe);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      const requests = [];
+      probe.on('request', (request) => requests.push({ file: request.url().split('/').pop(), typing: Boolean(probe.__typing) }));
+      await probe.goto(`chrome-extension://${extensionId}/${panelPath}`);
+      await probe.waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD', undefined, { timeout: 30000 });
+      const fontsBeforeFocus = requests.filter((r) => /^KaTeX_.*\.woff2$/.test(r.file)).length;
+      const typingFrom = await probe.evaluate(() => performance.now());
+      probe.__typing = true;
+      for (const key of 'x+y=2ab-c+d=e+f-g=h+i') {
+        await probe.keyboard.type(key);
+        await probe.waitForTimeout(100);
+      }
+      probe.__typing = false;
+      const longest = await probe.evaluate(
+        (from) => Math.round(Math.max(0, ...window.__longTasks.filter((t) => t.start >= from).map((t) => t.duration))),
+        typingFrom,
+      );
+      const lazy = requests.filter((r) => r.typing && /^(sre-|symbol-index-|minisearch|base\.json|en\.json|nemeth\.json)/.test(r.file));
+      check('the speech engine and symbol index wait for a pause in typing', lazy.length === 0, lazy.map((r) => r.file).join(', '));
+      check(`no task over ${LONGEST_TASK_LIMIT_MS} ms while typing straight after opening`, longest <= LONGEST_TASK_LIMIT_MS, `longest ${longest} ms`);
+      check('only the maths fonts in use load before the field takes focus', fontsBeforeFocus <= 4, `${fontsBeforeFocus} KaTeX files`);
+    } finally {
+      await probe.close();
+    }
+  });
+
   await section('LaTeX cannot fetch a remote address', async () => {
-    // 7b. LaTeX that names a URL must not reach it. A local server stands in
+    // 7c. LaTeX that names a URL must not reach it. A local server stands in
     //     for the remote host, and a second page keeps the refusal Chrome
     //     logs out of the main page's error count.
     const hits = [];
@@ -1228,13 +1535,27 @@ try {
     try {
       await probe.goto(`chrome-extension://${extensionId}/${panelPath}`);
       await probe.locator('math-field').waitFor({ timeout: 15000 });
-      const rendered = await probe.evaluate((port) => {
+      const outcome = await probe.evaluate(async (port) => {
+        const url = `http://127.0.0.1:${port}/beacon.png`;
+        // The policy's refusal is the proof that the page tried: without it,
+        // an empty hit list could mean the request had not been made yet.
+        const refused = new Promise((resolve) => {
+          document.addEventListener('securitypolicyviolation', (event) => {
+            if (event.blockedURI.includes('/beacon.png')) resolve(true);
+          });
+          setTimeout(() => resolve(false), 5000);
+        });
         const field = document.querySelector('math-field');
-        field.setValue(`\\htmlStyle{background-image:url(http://127.0.0.1:${port}/beacon.png)}{x}`);
-        return field.getValue().includes('beacon.png');
+        field.setValue(`\\htmlStyle{background-image:url(${url})}{x}`);
+        // MathLive may drop the URL itself, so a box styled outside it makes
+        // sure the page has something to fetch in the same frame.
+        const control = document.createElement('div');
+        control.style.cssText = `width:8px;height:8px;background-image:url(${url}?control)`;
+        document.body.append(control);
+        return { kept: field.getValue().includes('beacon.png'), refused: await refused };
       }, server.address().port);
-      await probe.waitForTimeout(1000);
-      check('the field keeps the LaTeX that names a URL', rendered, 'the field dropped the URL, so the next check proves nothing');
+      check('the field keeps the LaTeX that names a URL', outcome.kept, 'the field dropped the URL, so the next check proves nothing');
+      check('the policy refuses a URL the page tries to load', outcome.refused, 'no refusal seen, so the next check proves nothing');
       check('LaTeX with a URL makes no request', hits.length === 0, hits.join(', '));
     } finally {
       await probe.close();

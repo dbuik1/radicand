@@ -3,54 +3,42 @@
  *
  * Search first (find anything by describing it), then the category strip
  * and the keys. The keyboard path is the design: from the tab bar, Tab
- * lands on the search box, then the category tabs, then the key grid (one
- * stop each). Enter/Space
- * inserts at the caret WITHOUT moving focus, so consecutive inserts cost
+ * lands on the search box, then the categories, then the key grid (one
+ * stop each). Enter/Space inserts at the caret WITHOUT moving focus, so consecutive inserts cost
  * one keypress each; Escape from the tabs or the grid returns focus to the
  * field (the Pearson Accessible Equation Editor / MathType convention). It
  * is a convenience layer, never a ceiling – the full LaTeX command set
- * remains typeable directly into the field, and the LaTeX source view
- * (source.ts) shows/edits it.
+ * remains typeable directly into the field, and the Equation source
+ * (source.ts) shows and edits it.
  *
- * The palette can be hidden (Ctrl+Shift+Y, persisted): a single "Symbols"
- * row with the shortcut hint stays behind, and reopens it. The persisted
- * flag is reacted to by the workspace (workspace.ts), which owns what the
- * middle zone shows; the palette only exposes the collapse.
+ * Ctrl+Shift+Y hides all four tabs, this one included (the persisted
+ * `parts.symbols` flag); the workspace (workspace.ts) owns the tab bar
+ * and the palette only answers for its own pieces.
  *
  * Accessibility:
  * - Categories use the ARIA `tablist`/`tab`/`tabpanel` pattern: arrow keys
- *   move between tabs (wrapping; Home/End to the ends) and reveal the
- *   matching panel. The selected category persists per user. On narrow
- *   panels the strip scrolls sideways (a fade and chevron signal more);
- *   the selected tab is always scrolled into view.
+ *   move between categories (wrapping; Home/End to the ends) and reveal the
+ *   matching panel. The selected category persists per user. The strip
+ *   wraps onto as many rows as the width needs, so every category is in
+ *   view at once and none hides behind a sideways scroll.
  * - Each panel is a roving-tabindex grid – a single Tab stop with
  *   two-dimensional arrow-key navigation between symbols.
  * - Every button has a meaningful programmatic accessible name
  *   (`aria-label`), not just its glyph. Targets are >= 24x24 CSS px
  *   (SC 2.5.8); symbol keys are 44px.
  */
+import { convertLatexToMarkup } from 'mathlive';
 import type { EditorController } from './editor';
 import { addRecent, getRecent, loadRecent, onRecentChange } from './recent';
 import { getSettings, onSettingsChange, updateSettings } from './settings';
 import { announce } from './a11y';
 import { createSymbolSearch } from './symbol-search';
 import { wireRovingTabindex } from './roving';
+import { writeGlyph } from './glyph';
 import { buildStyleKeys } from './style-keys';
 import { bindToSettings, isPartShown } from './part-visibility';
-
-interface PaletteItem {
-  /** Visible glyph shown on the button. */
-  glyph: string;
-  /** Meaningful accessible name (announced instead of the glyph). */
-  label: string;
-  /** LaTeX inserted on activation; `#?` marks tab-navigable placeholders. */
-  latex: string;
-}
-
-interface PaletteCategory {
-  name: string;
-  items: PaletteItem[];
-}
+import { CATEGORIES } from './palette-categories';
+import type { PaletteItem } from './palette-categories';
 
 /** LaTeX for an r x c pmatrix whose every cell is a tab-navigable placeholder. */
 export function matrixLatex(rows: number, columns: number): string {
@@ -58,137 +46,6 @@ export function matrixLatex(rows: number, columns: number): string {
   const body = Array.from({ length: rows }, () => row).join('\\\\');
   return `\\begin{pmatrix}${body}\\end{pmatrix}`;
 }
-
-const CATEGORIES: PaletteCategory[] = [
-  {
-    name: 'Layout',
-    items: [
-      { glyph: '½', label: 'Fraction', latex: '\\frac{#?}{#?}' },
-      { glyph: '√', label: 'Square root', latex: '\\sqrt{#?}' },
-      { glyph: 'ⁿ√', label: 'nth root', latex: '\\sqrt[#?]{#?}' },
-      { glyph: 'xⁿ', label: 'Superscript (power)', latex: '#?^{#?}' },
-      { glyph: 'xₙ', label: 'Subscript', latex: '#?_{#?}' },
-      { glyph: 'xⁿₘ', label: 'Subscript and superscript', latex: '#?_{#?}^{#?}' },
-      { glyph: '()', label: 'Parentheses', latex: '\\left(#?\\right)' },
-      { glyph: '[]', label: 'Square brackets', latex: '\\left[#?\\right]' },
-      { glyph: '{}', label: 'Curly braces', latex: '\\left\\{#?\\right\\}' },
-      { glyph: '|x|', label: 'Absolute value', latex: '\\left|#?\\right|' },
-      { glyph: 'x⃗', label: 'Vector', latex: '\\vec{#?}' },
-      { glyph: 'x̂', label: 'Hat', latex: '\\hat{#?}' },
-      { glyph: 'x̄', label: 'Bar (overline)', latex: '\\overline{#?}' },
-    ],
-  },
-  {
-    name: 'Operators',
-    items: [
-      { glyph: '×', label: 'Multiplication sign', latex: '\\times' },
-      { glyph: '÷', label: 'Division sign', latex: '\\div' },
-      { glyph: '±', label: 'Plus-minus sign', latex: '\\pm' },
-      { glyph: '∓', label: 'Minus-plus sign', latex: '\\mp' },
-      { glyph: '⋅', label: 'Dot operator', latex: '\\cdot' },
-      { glyph: '∗', label: 'Asterisk operator', latex: '\\ast' },
-      { glyph: '∘', label: 'Composition (ring operator)', latex: '\\circ' },
-      { glyph: '∞', label: 'Infinity', latex: '\\infty' },
-      { glyph: '∂', label: 'Partial derivative symbol', latex: '\\partial' },
-      { glyph: '∇', label: 'Nabla (del)', latex: '\\nabla' },
-      // Relations share the chip: one strip stop fewer, and ≤ ≠ ≈ sit
-      // beside × ÷ ± where users look for them.
-      { glyph: '≤', label: 'Less than or equal to', latex: '\\le' },
-      { glyph: '≥', label: 'Greater than or equal to', latex: '\\ge' },
-      { glyph: '≠', label: 'Not equal to', latex: '\\ne' },
-      { glyph: '≈', label: 'Approximately equal to', latex: '\\approx' },
-      { glyph: '≡', label: 'Identical to', latex: '\\equiv' },
-      { glyph: '∝', label: 'Proportional to', latex: '\\propto' },
-      { glyph: '≪', label: 'Much less than', latex: '\\ll' },
-      { glyph: '≫', label: 'Much greater than', latex: '\\gg' },
-    ],
-  },
-  {
-    name: 'Greek',
-    items: [
-      { glyph: 'α', label: 'Greek small letter alpha', latex: '\\alpha' },
-      { glyph: 'β', label: 'Greek small letter beta', latex: '\\beta' },
-      { glyph: 'γ', label: 'Greek small letter gamma', latex: '\\gamma' },
-      { glyph: 'δ', label: 'Greek small letter delta', latex: '\\delta' },
-      // MathLive renders \epsilon as the lunate ϵ (and \phi below as ϕ);
-      // the keys show what will actually be inserted.
-      { glyph: 'ϵ', label: 'Greek small letter epsilon', latex: '\\epsilon' },
-      { glyph: 'θ', label: 'Greek small letter theta', latex: '\\theta' },
-      { glyph: 'λ', label: 'Greek small letter lambda', latex: '\\lambda' },
-      { glyph: 'μ', label: 'Greek small letter mu', latex: '\\mu' },
-      { glyph: 'π', label: 'Greek small letter pi', latex: '\\pi' },
-      { glyph: 'ρ', label: 'Greek small letter rho', latex: '\\rho' },
-      { glyph: 'σ', label: 'Greek small letter sigma', latex: '\\sigma' },
-      { glyph: 'ϕ', label: 'Greek small letter phi', latex: '\\phi' },
-      { glyph: 'ω', label: 'Greek small letter omega', latex: '\\omega' },
-      { glyph: 'Δ', label: 'Greek capital letter delta', latex: '\\Delta' },
-      { glyph: 'Σ', label: 'Greek capital letter sigma', latex: '\\Sigma' },
-      { glyph: 'Ω', label: 'Greek capital letter omega', latex: '\\Omega' },
-    ],
-  },
-  // The Styles category renders toggle keys for the text styles rather than
-  // symbols to insert – see style-keys.ts.
-  { name: 'Styles', items: [] },
-  {
-    name: 'Sets',
-    items: [
-      { glyph: '∈', label: 'Element of', latex: '\\in' },
-      { glyph: '∉', label: 'Not an element of', latex: '\\notin' },
-      { glyph: '⊂', label: 'Subset of', latex: '\\subset' },
-      { glyph: '⊆', label: 'Subset of or equal to', latex: '\\subseteq' },
-      { glyph: '∪', label: 'Union', latex: '\\cup' },
-      { glyph: '∩', label: 'Intersection', latex: '\\cap' },
-      { glyph: '∅', label: 'Empty set', latex: '\\emptyset' },
-      { glyph: '∀', label: 'For all', latex: '\\forall' },
-      { glyph: '∃', label: 'There exists', latex: '\\exists' },
-      { glyph: 'ℝ', label: 'Set of real numbers', latex: '\\mathbb{R}' },
-      { glyph: 'ℤ', label: 'Set of integers', latex: '\\mathbb{Z}' },
-      { glyph: 'ℕ', label: 'Set of natural numbers', latex: '\\mathbb{N}' },
-      { glyph: 'ℚ', label: 'Set of rational numbers', latex: '\\mathbb{Q}' },
-      { glyph: 'ℂ', label: 'Set of complex numbers', latex: '\\mathbb{C}' },
-    ],
-  },
-  {
-    name: 'Arrows',
-    items: [
-      { glyph: '→', label: 'Rightwards arrow', latex: '\\to' },
-      { glyph: '←', label: 'Leftwards arrow', latex: '\\leftarrow' },
-      { glyph: '↔', label: 'Left right arrow', latex: '\\leftrightarrow' },
-      { glyph: '⇒', label: 'Implies', latex: '\\Rightarrow' },
-      { glyph: '⇐', label: 'Is implied by', latex: '\\Leftarrow' },
-      { glyph: '⇔', label: 'If and only if', latex: '\\Leftrightarrow' },
-      { glyph: '↦', label: 'Maps to', latex: '\\mapsto' },
-      { glyph: '↑', label: 'Upwards arrow', latex: '\\uparrow' },
-      { glyph: '↓', label: 'Downwards arrow', latex: '\\downarrow' },
-    ],
-  },
-  {
-    name: 'Functions',
-    items: [
-      { glyph: 'sin', label: 'Sine function', latex: '\\sin' },
-      { glyph: 'cos', label: 'Cosine function', latex: '\\cos' },
-      { glyph: 'tan', label: 'Tangent function', latex: '\\tan' },
-      { glyph: 'csc', label: 'Cosecant function', latex: '\\csc' },
-      { glyph: 'sec', label: 'Secant function', latex: '\\sec' },
-      { glyph: 'cot', label: 'Cotangent function', latex: '\\cot' },
-      { glyph: 'sin⁻¹', label: 'Inverse sine (arcsine)', latex: '\\arcsin' },
-      { glyph: 'cos⁻¹', label: 'Inverse cosine (arccosine)', latex: '\\arccos' },
-      { glyph: 'tan⁻¹', label: 'Inverse tangent (arctangent)', latex: '\\arctan' },
-      { glyph: '∑', label: 'Summation', latex: '\\sum_{#?}^{#?}' },
-      { glyph: '∏', label: 'Product', latex: '\\prod_{#?}^{#?}' },
-      { glyph: '∫', label: 'Integral', latex: '\\int_{#?}^{#?}' },
-      { glyph: '∬', label: 'Double integral', latex: '\\iint_{#?}^{#?}' },
-      { glyph: '∭', label: 'Triple integral', latex: '\\iiint_{#?}^{#?}' },
-      { glyph: '∮', label: 'Contour integral', latex: '\\oint_{#?}^{#?}' },
-      { glyph: 'lim', label: 'Limit', latex: '\\lim_{#?}' },
-      { glyph: 'd/dx', label: 'Derivative', latex: '\\frac{d}{d#?}' },
-      { glyph: '∂/∂x', label: 'Partial derivative', latex: '\\frac{\\partial}{\\partial #?}' },
-    ],
-  },
-  // The Matrix category renders quick sizes + the custom size picker rather
-  // than a plain symbol grid – see buildMatrixPanel.
-  { name: 'Matrix', items: [] },
-];
 
 /**
  * Categories folded into others since the stored `paletteCategory` was
@@ -258,8 +115,11 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   popover.setAttribute('aria-labelledby', 'matrix-picker-heading');
   popover.hidden = true;
 
+  // The group's name for assistive tech; on screen the Rows and Columns
+  // fields and the Insert button's label say the size, so a visible heading
+  // would only repeat them.
   const heading = document.createElement('div');
-  heading.className = 'matrix-picker__heading';
+  heading.className = 'visually-hidden';
   heading.id = 'matrix-picker-heading';
   heading.textContent = 'Custom matrix size';
 
@@ -289,10 +149,12 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
     cells.push(row);
   }
 
-  const status = document.createElement('div');
-  status.className = 'matrix-picker__status';
-  status.setAttribute('aria-hidden', 'true');
-  status.textContent = '2 rows × 2 columns';
+  // Insert names the size it will insert, written as the preset keys write
+  // theirs, so the picker needs no caption.
+  const insertBtn = document.createElement('button');
+  insertBtn.type = 'button';
+  insertBtn.className = 'btn btn--secondary';
+  insertBtn.textContent = 'Insert 2×2 matrix';
 
   // Selection state: which cell is selected (user chose it)
   let selectedRow = 2;
@@ -301,11 +163,8 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   let focusedRow = 1;
   let focusedCol = 1;
 
-  const plural = (n: number, unit: string): string =>
-    `${n} ${unit}${n === 1 ? '' : 's'}`;
-
   const updateDisplay = (): void => {
-    status.textContent = `${plural(selectedRow, 'row')} × ${plural(selectedCol, 'column')}`;
+    insertBtn.textContent = `Insert ${selectedRow}×${selectedCol} matrix`;
     cells.forEach((row, ri) => {
       row.forEach((cell, ci) => {
         const r = ri + 1;
@@ -429,9 +288,12 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
 
   wireGridNavigation(cells);
 
-  // Manual entry path: labels above the inputs, Insert alongside.
+  // Manual entry path, beside the grid: the two inputs with labels above
+  // them, and Insert under them.
   const manual = document.createElement('div');
   manual.className = 'matrix-picker__manual';
+  const inputs = document.createElement('div');
+  inputs.className = 'matrix-picker__inputs';
 
   const rowsField = document.createElement('div');
   rowsField.className = 'matrix-picker__field';
@@ -484,10 +346,6 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   rowsInput.addEventListener('change', () => updateFromInputs(true));
   colsInput.addEventListener('change', () => updateFromInputs(true));
 
-  const insertBtn = document.createElement('button');
-  insertBtn.type = 'button';
-  insertBtn.className = 'btn btn--primary';
-  insertBtn.textContent = 'Insert matrix';
   insertBtn.addEventListener('click', () => {
     editor.insert(matrixLatex(selectedRow, selectedCol));
     announce(`Inserted ${selectedRow} by ${selectedCol} matrix`);
@@ -495,14 +353,10 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
     trigger.setAttribute('aria-expanded', 'false');
   });
 
-  manual.appendChild(rowsField);
-  manual.appendChild(colsField);
-  manual.appendChild(insertBtn);
+  inputs.append(rowsField, colsField);
+  manual.append(inputs, insertBtn);
 
-  popover.appendChild(heading);
-  popover.appendChild(grid);
-  popover.appendChild(status);
-  popover.appendChild(manual);
+  popover.append(heading, grid, manual);
 
   trigger.addEventListener('click', () => {
     popover.hidden = !popover.hidden;
@@ -512,7 +366,10 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
       focusedCol = selectedCol;
       const cellIndex = Math.min(selectedRow - 1, cells.length - 1);
       const colIndex = Math.min(selectedCol - 1, cells[0]!.length - 1);
-      cells[cellIndex]![colIndex]!.focus();
+      cells[cellIndex]![colIndex]!.focus({ preventScroll: true });
+      // The whole picker comes into view, its Insert button included, by the
+      // least scroll; the field above the scroller never moves.
+      popover.scrollIntoView?.({ block: 'nearest' });
     }
   });
 
@@ -531,8 +388,7 @@ function createMatrixSizePicker(editor: EditorController): HTMLElement {
   return container;
 }
 
-/** Hooks the palette needs from the workspace it lives in. */
-/** The built palette: its element and the collapse the workspace drives. */
+/** The built palette. */
 export interface PaletteView {
   root: HTMLElement;
 }
@@ -547,7 +403,10 @@ export interface PaletteView {
  * piece has exactly one function deciding whether it is on screen, so two
  * rules can never fight over the same element.
  */
-export function createPalette(editor: EditorController): PaletteView {
+export function createPalette(
+  editor: EditorController,
+  { onDraw }: { onDraw?: () => void } = {},
+): PaletteView {
   const root = document.createElement('div');
   root.className = 'palette';
   root.id = 'symbols';
@@ -557,8 +416,8 @@ export function createPalette(editor: EditorController): PaletteView {
   content.id = 'symbols-content';
 
   // Search first – find anything by describing it – then the curated tabs.
-  // The tabs step aside while the search shows results, so the list is the
-  // only thing under the box, and stay away entirely while the categories
+  // The tabs step aside while the search shows results or finds nothing,
+  // so its answer is the only thing under the box, and stay away entirely while the categories
   // are switched off: both answers come from this one function, so neither
   // can overwrite the other.
   const tabs = buildCategoryTabs(editor);
@@ -574,6 +433,7 @@ export function createPalette(editor: EditorController): PaletteView {
         listOpen = open;
         syncTabs();
       },
+      ...(onDraw ? { onDraw } : {}),
     }),
     tabs,
   );
@@ -592,6 +452,34 @@ export function createPalette(editor: EditorController): PaletteView {
 }
 
 /**
+ * The keys drawn from LaTeX rather than a glyph, by the LaTeX they insert,
+ * so a Recent key for one of them is drawn the same way.
+ */
+const RENDERED_KEYS = new Map(
+  CATEGORIES.flatMap((category) =>
+    category.items.flatMap((item) => (item.render === undefined ? [] : [[item.latex, item.render] as const])),
+  ),
+);
+
+/** Draw a key's face: its glyph in the maths face, or its structure rendered. */
+function writeKeyFace(btn: HTMLButtonElement, item: Pick<PaletteItem, 'glyph' | 'latex'>): void {
+  const render = RENDERED_KEYS.get(item.latex);
+  if (render === undefined) {
+    writeGlyph(btn, item.glyph);
+    return;
+  }
+  const face = document.createElement('span');
+  face.className = 'palette__render';
+  face.setAttribute('aria-hidden', 'true');
+  try {
+    face.innerHTML = convertLatexToMarkup(render);
+  } catch {
+    face.textContent = item.glyph;
+  }
+  btn.replaceChildren(face);
+}
+
+/**
  * Insert a symbol and record it as recently used. `focus` decides whether the
  * field takes focus: pointer activation moves the caret back into view, while
  * keyboard activation from the grid leaves focus on the key so the next
@@ -601,36 +489,6 @@ function useItem(editor: EditorController, item: PaletteItem, focus: boolean): v
   editor.insert(item.latex, { focus });
   addRecent(item);
   announce(`Inserted ${item.label}`);
-}
-
-/** Subscript letters the maths face lacks, as the letters they lower. */
-const SUBSCRIPT_LETTERS: Record<string, string> = {
-  ₕ: 'h', ₖ: 'k', ₗ: 'l', ₘ: 'm', ₙ: 'n', ₚ: 'p', ₛ: 's', ₜ: 't',
-};
-
-/**
- * Write a key's glyph, drawing each subscript letter the maths face lacks
- * as its letter in a <sub>, so the whole key is drawn in STIX Two rather
- * than part of it in a fallback font. scripts/math-font.mjs knows the same
- * set when it builds the font subset.
- */
-function writeGlyph(target: HTMLElement, glyph: string): void {
-  target.replaceChildren();
-  let run = '';
-  for (const char of glyph) {
-    const letter = SUBSCRIPT_LETTERS[char];
-    if (letter === undefined) {
-      run += char;
-      continue;
-    }
-    if (run !== '') target.append(run);
-    run = '';
-    const sub = document.createElement('sub');
-    sub.className = 'palette__sub';
-    sub.textContent = letter;
-    target.append(sub);
-  }
-  if (run !== '') target.append(run);
 }
 
 /**
@@ -651,6 +509,7 @@ function buildGrid(
   editor: EditorController,
   items: PaletteItem[],
   label: string,
+  { wholeRows = false }: { wholeRows?: boolean } = {},
 ): HTMLElement {
   const grid = document.createElement('div');
   grid.className = 'palette__grid';
@@ -661,7 +520,7 @@ function buildGrid(
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'palette__btn';
-    writeGlyph(btn, item.glyph);
+    writeKeyFace(btn, item);
     btn.setAttribute('aria-label', item.label);
     btn.title = item.label;
     btn.tabIndex = buttons.length === 0 ? 0 : -1;
@@ -681,11 +540,39 @@ function buildGrid(
     grid.appendChild(empty);
     return grid;
   }
-  wireRovingTabindex(grid, buttons, {
+  const roving = wireRovingTabindex(grid, buttons, {
     columns: () => measureColumns(buttons),
     onEscape: () => editor.focus(),
   });
+  if (wholeRows) showWholeRows(grid, buttons, roving.reset);
   return grid;
+}
+
+/** The one Recent grid being fitted to whole rows; a refresh replaces it. */
+let wholeRowsObserver: ResizeObserver | undefined;
+
+/**
+ * Show only as many keys as fill whole rows at the grid's current width, so
+ * a list that is a convenience, not a catalogue, never ends in a short row.
+ * A list shorter than one row shows whole. The hidden keys leave `buttons`
+ * (read live by the roving tabindex), so the arrow keys never land on one.
+ */
+function showWholeRows(grid: HTMLElement, buttons: HTMLButtonElement[], reset: () => void): void {
+  if (typeof ResizeObserver === 'undefined') return;
+  const all = [...buttons];
+  const fit = (): void => {
+    const template = getComputedStyle(grid).gridTemplateColumns;
+    if (template === 'none' || template === '') return; // not laid out
+    const columns = template.split(' ').length;
+    const keep = all.length <= columns ? all.length : all.length - (all.length % columns);
+    if (keep === buttons.length) return;
+    all.forEach((btn, index) => (btn.hidden = index >= keep));
+    buttons.splice(0, buttons.length, ...all.slice(0, keep));
+    reset();
+  };
+  wholeRowsObserver?.disconnect();
+  wholeRowsObserver = new ResizeObserver(fit);
+  wholeRowsObserver.observe(grid);
 }
 
 /**
@@ -738,22 +625,10 @@ function buildCategoryTabs(editor: EditorController): HTMLElement {
   const wrap = document.createElement('div');
   wrap.className = 'palette__tabs';
 
-  // The strip: the tablist scrolls sideways on narrow panels (wrapping into
-  // rows would push the well down); a fade and chevron at the end signal
-  // that more chips are off-screen.
-  const strip = document.createElement('div');
-  strip.className = 'palette__strip';
-
   const tablist = document.createElement('div');
   tablist.className = 'palette__tablist';
   tablist.setAttribute('role', 'tablist');
   tablist.setAttribute('aria-label', 'Symbol categories');
-
-  const more = document.createElement('span');
-  more.className = 'palette__strip-more';
-  more.setAttribute('aria-hidden', 'true');
-  more.textContent = '›';
-  strip.append(tablist, more);
 
   const names = ['Recent', ...CATEGORIES.map((c) => c.name)];
   // The selected category persists per user; fall back to Recent for an
@@ -798,7 +673,7 @@ function buildCategoryTabs(editor: EditorController): HTMLElement {
       panel.appendChild(buildStyleKeys(editor));
     } else {
       const items = index === 0 ? getRecent() : CATEGORIES[index - 1]!.items;
-      panel.appendChild(buildGrid(editor, items, `${name} symbols`));
+      panel.appendChild(buildGrid(editor, items, `${name} symbols`, { wholeRows: index === 0 }));
     }
 
     panels.push(panel);
@@ -811,28 +686,15 @@ function buildCategoryTabs(editor: EditorController): HTMLElement {
   // the symbol just used now sits.
   const refreshRecent = (): void => {
     const held = panels[0]!.contains(document.activeElement);
-    const grid = buildGrid(editor, getRecent(), 'Recent symbols');
+    const grid = buildGrid(editor, getRecent(), 'Recent symbols', { wholeRows: true });
     panels[0]!.firstElementChild!.replaceWith(grid);
     if (held) grid.querySelector<HTMLElement>('button')?.focus();
   };
   onRecentChange(refreshRecent);
   void loadRecent(); // async; fires onRecentChange when ready
 
-  // Overflow indicator: shown while chips extend past the strip's right
-  // edge. Cheap enough to recompute on every scroll and resize.
-  const syncOverflow = (): void => {
-    const overflow = tablist.scrollWidth - tablist.clientWidth - tablist.scrollLeft > 1;
-    strip.classList.toggle('palette__strip--more', overflow);
-  };
-  tablist.addEventListener('scroll', syncOverflow, { passive: true });
-  if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(syncOverflow).observe(tablist);
-  }
-
   const select = wireTabs(tabs, panels, {
     onSelect: (index) => {
-      // Bring the chip fully into the strip (no-op when the strip wraps).
-      tabs[index]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
       if (getSettings().paletteCategory !== names[index]) {
         void updateSettings({ paletteCategory: names[index]! });
       }
@@ -848,17 +710,17 @@ function buildCategoryTabs(editor: EditorController): HTMLElement {
     }
   });
 
-  wrap.appendChild(strip);
+  wrap.appendChild(tablist);
   for (const panel of panels) wrap.appendChild(panel);
   return wrap;
 }
 
 /**
- * ARIA tablist keyboard pattern: arrow keys move between tabs (wrapping),
- * Home/End jump to the ends, and selecting a tab reveals its panel. Activation
- * follows focus (automatic), which suits this lightweight panel. Escape
- * returns focus to the equation field. Returns the select function so the
- * caller can drive selection programmatically.
+ * ARIA tablist keyboard pattern: arrow keys move between categories
+ * (wrapping), Home/End jump to the ends, and selecting a category reveals
+ * its panel. Activation follows focus (automatic), which suits this
+ * lightweight panel. Escape returns focus to the equation field. Returns the
+ * select function so the caller can drive selection programmatically.
  */
 function wireTabs(
   tabs: HTMLButtonElement[],

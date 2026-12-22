@@ -9,6 +9,7 @@ declare module 'speech-rule-engine' {
   export function setupEngine(
     feature: Record<string, string | boolean>,
   ): Promise<string>;
+  export function engineSetup(): Record<string, unknown>;
   export function engineReady(): Promise<unknown>;
   export function toSpeech(expr: string): string;
   export const version: string;

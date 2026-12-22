@@ -15,16 +15,29 @@ const REGION_IDS: Record<Politeness, string> = {
 };
 
 /**
- * Announce a message to assistive technology without moving focus.
- *
- * `polite` (default) is for routine status – "Copied as MathML", a setting
- * change. `assertive` is reserved for errors that should interrupt.
- *
- * We briefly clear the region first so that announcing the *same* string
- * twice in a row is still spoken (some screen readers suppress identical
- * consecutive values).
+ * Announce a change of state to assistive technology without moving focus:
+ * "Bold on", a list count, a setting echo. Always polite. A result the user
+ * acted for, and every error, goes through {@link report} instead, so it is
+ * shown as well as spoken.
  */
-export function announce(message: string, politeness: Politeness = 'polite'): void {
+export function announce(message: string): void {
+  speak(message, 'polite');
+}
+
+/**
+ * Interrupt with a form error that is already shown beside its field. The
+ * result line stays out of it, so the message is not on screen twice.
+ */
+export function announceFieldError(message: string): void {
+  speak(message, 'assertive');
+}
+
+/**
+ * Write to a live region. The region is cleared first so that the *same*
+ * string twice in a row is still spoken (some screen readers suppress
+ * identical consecutive values).
+ */
+function speak(message: string, politeness: Politeness): void {
   const region = document.getElementById(REGION_IDS[politeness]);
   if (!region) return;
 
@@ -39,13 +52,27 @@ export function announce(message: string, politeness: Politeness = 'polite'): vo
 export type ResultKind = 'done' | 'error';
 
 let showResult: ((message: string, kind: ResultKind) => void) | null = null;
+let hideResult: (() => void) | null = null;
 
 /**
- * Register the on-screen place where results appear (the caption under the
- * actions bar). Absent where that bar is not mounted.
+ * Register the on-screen place where results appear (the result line under
+ * the actions), and how to empty it. Absent where that line is not mounted.
  */
-export function setResultDisplay(show: (message: string, kind: ResultKind) => void): void {
+export function setResultDisplay(
+  show: (message: string, kind: ResultKind) => void,
+  hide?: () => void,
+): void {
   showResult = show;
+  hideResult = hide ?? null;
+}
+
+/**
+ * Empty the on-screen result line. Called when the user moves to another
+ * view or form, where a result about the last one would read as news about
+ * the new one. What the live region said is not taken back.
+ */
+export function clearResult(): void {
+  hideResult?.();
 }
 
 /**
@@ -54,6 +81,6 @@ export function setResultDisplay(show: (message: string, kind: ResultKind) => vo
  * that only a screen reader hears leaves a sighted user unsure it happened.
  */
 export function report(message: string, kind: ResultKind = 'done'): void {
-  announce(message, kind === 'error' ? 'assertive' : 'polite');
+  speak(message, kind === 'error' ? 'assertive' : 'polite');
   showResult?.(message, kind);
 }

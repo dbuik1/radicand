@@ -36,4 +36,4 @@ Review of 2026-11-26 (link in AGENTS.md). Layout B1 approved by the owner: the e
 - Nothing the user typed is lost by closing the panel.
 
 ## Accessibility & Inclusion
-Targets of at least 44 px in the redesign, visible focus on every control, no information by colour alone, reduced motion respected, speech in the ClearSpeak or MathSpeak speech style.
+Targets of 44 px for main buttons, symbol keys and text fields, 36 px for tabs, slim buttons, summaries and compact selects, and never under 24 px; visible focus on every control, no information by colour alone, reduced motion respected, speech in the ClearSpeak or MathSpeak speech style.

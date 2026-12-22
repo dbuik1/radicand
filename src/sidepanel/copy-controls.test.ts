@@ -12,6 +12,7 @@ function fakeEditor(): EditorController {
     getSpokenText: () => 'x',
     setLatex: () => {},
     insert: () => {},
+    insertEntry: () => false,
     isEmpty: () => false,
     focus: () => {},
     onChange: () => () => {},
@@ -101,9 +102,10 @@ describe('copy result line', () => {
     document.body.append(group, status);
     group.querySelector<HTMLButtonElement>('#copy-button')!.click();
     await vi.waitFor(() =>
-      expect(status.textContent).toBe('Copied as MathML'),
+      expect(status.textContent).toBe('Copied as MathML. Paste into your document.'),
     );
     expect(status.hidden).toBe(false);
+    expect(status.querySelector('strong')?.textContent).toBe('Copied as MathML.');
     expect(status.classList.contains('actions-bar__status--done')).toBe(true);
     vi.advanceTimersByTime(60_000);
     expect(status.hidden).toBe(true);
@@ -117,11 +119,33 @@ describe('copy result line', () => {
     const stop = installCopyShortcut(editor);
     document.dispatchEvent(new KeyboardEvent('keydown', { altKey: true, code: 'KeyC' }));
     await vi.waitFor(() =>
-      expect(status.textContent).toBe('Copied as MathML'),
+      expect(status.textContent).toBe('Copied as MathML. Paste into your document.'),
     );
     changeListeners.forEach((listener) => listener());
     expect(status.hidden).toBe(true);
     stop();
+  });
+
+  it('clears a done result when the user scrolls or acts, once it has settled', async () => {
+    const editor = fakeEditor();
+    const status = createCopyStatus(editor);
+    const group = createCopyControls(editor);
+    const region = document.createElement('p');
+    region.id = 'sr-status';
+    document.body.append(group, status, region);
+    group.querySelector<HTMLButtonElement>('#copy-button')!.click();
+    await vi.waitFor(() => expect(status.hidden).toBe(false));
+    // The step that reported it may still be scrolling the panel.
+    document.dispatchEvent(new Event('scroll'));
+    expect(status.hidden).toBe(false);
+    vi.advanceTimersByTime(600);
+    // A modifier on its own is not an action.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
+    expect(status.hidden).toBe(false);
+    document.body.dispatchEvent(new Event('scroll'));
+    expect(status.hidden).toBe(true);
+    // The live region keeps its words for a screen reader still speaking.
+    expect(region.textContent).toBe('Copied as MathML. Paste into your document.');
   });
 
   it('shows why nothing was copied when the equation is empty', async () => {
@@ -165,7 +189,7 @@ describe('copy result line', () => {
     await vi.waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText).toHaveBeenLastCalledWith(editor.getValue('latex'));
     await vi.waitFor(() =>
-      expect(status.textContent).toBe('Copied as LaTeX'),
+      expect(status.textContent).toBe('Copied as LaTeX. Paste into your document.'),
     );
     expect(getSettings().copyFormat).toBe('mathml');
   });

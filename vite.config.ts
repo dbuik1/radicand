@@ -21,6 +21,9 @@ export default defineConfig({
     // several-fold and end users never consume them. Re-enable locally when
     // debugging a production build.
     sourcemap: false,
+    // The panel's CSP allows fonts from 'self' only, so a font is never
+    // inlined as a data: URL, however small.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     rollupOptions: {
       onwarn(warning, defaultHandler) {
         // SRE's only `eval` is `eval("require")` inside a Node-require shim

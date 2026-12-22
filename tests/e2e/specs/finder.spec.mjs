@@ -48,6 +48,18 @@ const activeLabel = (page) =>
     OPTIONS,
   );
 
+/** A list cut short says how many commands match. */
+export async function aCutShortListCountsTheMatches(page) {
+  await typeCommand(page, ['s', 'u']);
+  const cut = await page.evaluate(() => {
+    const count = document.querySelector('.command-finder__count');
+    return { hidden: count?.hidden ?? null, text: count?.textContent ?? '' };
+  });
+  if (cut.hidden !== false || !/^6 of \d+$/.test(cut.text) || Number(cut.text.split(' of ')[1]) <= 6) {
+    throw new Error(`\\su lists 6 of more than 6; count line ${JSON.stringify(cut)}`);
+  }
+}
+
 /** MathLive's popover was replaced per keystroke; ours must not be. */
 export async function optionNodesSurviveTwentyArrows(page) {
   await typeCommand(page, ['s', 'u']);

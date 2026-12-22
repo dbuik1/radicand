@@ -32,11 +32,11 @@ export function buildStyleKeys(editor: EditorController): HTMLElement {
   const mf = editor.element;
 
   /** Tri-state for one style from the field's current selection. */
-  const stateOf = (name: string): 'true' | 'mixed' | 'false' => {
+  const stateOf = (name: string, empty: boolean): 'true' | 'mixed' | 'false' => {
     // queryStyle is unreliable in an empty field (no previous atom to derive
     // the implicit style from): there, a key is pressed exactly when its
     // style is armed pending the first content (styling.ts).
-    if (mf.getValue('latex').trim() === '') return String(pendingStyleNames(mf).has(name)) as 'true' | 'false';
+    if (empty) return String(pendingStyleNames(mf).has(name)) as 'true' | 'false';
     const state = mf.queryStyle(STYLE_COMMANDS[name]!.style);
     return state === 'all' ? 'true' : state === 'some' ? 'mixed' : 'false';
   };
@@ -70,11 +70,30 @@ export function buildStyleKeys(editor: EditorController): HTMLElement {
     return btn;
   });
 
+  // Reading the states serialises the whole equation and queries every
+  // style, so it runs only while the keys can be seen: every keystroke fires
+  // both events below, and the keys sit in a palette category that is
+  // usually hidden. A hidden grid is marked stale and caught up the moment
+  // it is shown again.
+  let stale = false;
   const sync = (): void => {
-    for (const btn of buttons) btn.setAttribute('aria-pressed', stateOf(btn.dataset.style!));
+    stale = false;
+    const empty = mf.getValue('latex').trim() === '';
+    for (const btn of buttons) btn.setAttribute('aria-pressed', stateOf(btn.dataset.style!, empty));
   };
-  mf.addEventListener('selection-change', sync);
-  mf.addEventListener('input', sync);
+  const syncIfShown = (): void => {
+    if (grid.checkVisibility?.() === false) stale = true;
+    else sync();
+  };
+  mf.addEventListener('selection-change', syncIfShown);
+  mf.addEventListener('input', syncIfShown);
+  const catchUp = (): void => {
+    if (stale && grid.checkVisibility?.() !== false) sync();
+  };
+  grid.addEventListener('focusin', catchUp);
+  if (typeof IntersectionObserver === 'function') {
+    new IntersectionObserver(catchUp).observe(grid);
+  }
   sync();
 
   wireRovingTabindex(grid, buttons, {

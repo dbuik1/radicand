@@ -51,9 +51,9 @@ AA" as a conformance claim:
 
 > Radicand targets WCAG 2.2 AA and is checked by an automated audit and
 > keyboard tests on every change. Known issues remain, chiefly in the
-> equation field the MathLive library provides, and are being worked on.
-> Radicand changes quickly and has not had an independent accessibility
-> audit; reports from people who use assistive technology are welcome.
+> equation field the MathLive library provides. Radicand has not had an
+> independent accessibility audit; reports from people who use assistive
+> technology are welcome at https://github.com/dbuik1/radicand/issues.
 
 Update the statement when either half stops being true: when the known
 issues are fixed, or when an independent audit is done.

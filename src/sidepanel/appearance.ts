@@ -23,6 +23,6 @@ export function applyAppearance(settings: Settings): void {
     root.dataset.theme = settings.theme;
   }
   root.style.setProperty('--font-size-scale', String(settings.fontScale));
-  // Equation text size is independent of the UI font size.
+  // The equation size is independent of the panel's text size.
   root.style.setProperty('--equation-scale', String(settings.equationScale));
 }

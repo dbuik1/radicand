@@ -20,9 +20,9 @@ node scripts/generate-store-images.mjs
 **Description**:
 
 ```text
-Radicand is a maths equation editor that lives in Chrome's side panel. Type LaTeX or pick symbols, see the result as you go, and copy it out as MathML or LaTeX. Everything works from the keyboard and with a screen reader, and nothing leaves your browser.
+Radicand is a maths equation editor that lives in Chrome's side panel. Type LaTeX or pick symbols, see the result as you go, and copy it out as MathML or LaTeX. Everything works from the keyboard and with a screen reader, and it makes no network requests.
 
-• Visual editing with LaTeX underneath – type \sqrt, \alpha or / and see the maths; open the source view to edit the LaTeX directly.
+• Visual editing with LaTeX underneath – type \sqrt, \alpha or / and see the maths; open the Equation source to edit the LaTeX directly.
 • Find any symbol – search over 700 symbols by description ("for all", "open face R"), browse the palette, or draw the symbol and pick from the matches.
 • Copy anywhere – MathML pastes as real maths into maths-aware word processors; LaTeX for everything else.
 • Hear it – spoken maths in the ClearSpeak or MathSpeak speech style.
@@ -31,9 +31,9 @@ Radicand is a maths equation editor that lives in Chrome's side panel. Type LaTe
 
 Open the panel with the toolbar icon or Ctrl+Shift+U (Cmd+Shift+U on a Mac).
 
-Accessibility: the editor targets WCAG 2.2 AA and is checked by an automated audit and keyboard tests on every change. It works at 400% zoom and in Windows High Contrast. Known issues remain, chiefly in the equation field the MathLive library provides, and are being worked on. Radicand changes quickly and has not had an independent accessibility audit.
+Accessibility: the editor targets WCAG 2.2 AA and is checked by an automated audit and keyboard tests on every change. It works at 400% zoom and in Windows High Contrast. Known issues remain, chiefly in the equation field the MathLive library provides. Radicand has not had an independent accessibility audit; report problems at https://github.com/dbuik1/radicand/issues
 
-Privacy: no analytics, no network requests and no access to the pages you visit. Your library and settings stay in your browser.
+Privacy: no analytics, no network requests and no access to the pages you visit. Settings sync through your Chrome profile when Chrome sync is on; everything else stays on this computer.
 
 Free and open source under the MIT License: https://github.com/dbuik1/radicand
 User guide: https://github.com/dbuik1/radicand/blob/main/docs/user-guide.md
@@ -83,7 +83,7 @@ Write maths equations in the browser's side panel and copy them as MathML or LaT
   ```
 - `storage`:
   ```text
-  Saves the user's formula library, custom LaTeX shortcuts, recently used symbols and settings in the browser, so they are kept between sessions. Nothing is sent anywhere.
+  Saves the user's formula library, custom LaTeX shortcuts, recently used symbols and settings, so they are kept between sessions. Settings are saved in Chrome's synced storage, so Chrome sync, when on, copies them to the user's other computers; the extension itself sends nothing anywhere.
   ```
 - `clipboardWrite`:
   ```text

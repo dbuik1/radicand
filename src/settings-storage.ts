@@ -27,3 +27,44 @@ export function hasSettingsStorage(): boolean {
 export function getSettingsStorageArea(): chrome.storage.StorageArea {
   return chrome.storage.sync || chrome.storage.local;
 }
+
+/**
+ * Part keys that only versions before 1.2.0 wrote. Those versions wrote
+ * every part key on each save and later versions never write these, so a
+ * stored record that holds one, or that has only the pre-`parts`
+ * `symbolsOpen` flag, was last saved by an older version.
+ */
+const OLD_PART_KEYS = ['styleMenu', 'moreMenu', 'symbolSources'];
+
+/**
+ * Bring a stored settings record from before 1.2.0 into the current shape.
+ *
+ * There, `parts.symbols` (and `symbolsOpen` before it) hid the symbol
+ * palette only; now it hides every tab below the field, Library included. A
+ * user who hid the palette keeps it hidden through the symbol search and
+ * keys flags, and keeps the tabs. The old keys are dropped, so the first
+ * save from this version removes what marks the record as old and the remap
+ * never runs over a choice made since. Any other record comes back as is.
+ */
+export function migrateSettingsRecord(raw: unknown): unknown {
+  if (raw === null || typeof raw !== 'object') return raw;
+  const { symbolsOpen, ...record } = raw as Record<string, unknown>;
+  const stored = record.parts;
+  const parts =
+    stored !== null && typeof stored === 'object' ? { ...(stored as Record<string, unknown>) } : undefined;
+  const oldParts = parts !== undefined && OLD_PART_KEYS.some((key) => key in parts);
+  const preParts = typeof parts?.symbols !== 'boolean' && typeof symbolsOpen === 'boolean';
+  if (!oldParts && !preParts) return raw;
+
+  const next = { ...(parts ?? {}) };
+  for (const key of OLD_PART_KEYS) delete next[key];
+  const paletteShown = preParts ? symbolsOpen : next.symbols;
+  if (paletteShown === false) {
+    next.symbols = true;
+    next.symbolSearch = false;
+    next.symbolCategories = false;
+  } else if (preParts) {
+    next.symbols = true;
+  }
+  return { ...record, parts: next };
+}

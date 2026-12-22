@@ -1,6 +1,6 @@
 {
  "version": 1,
- "mathlive": "0.110.0",
+ "mathlive": "0.111.4",
  "extraCommands": [
   "left",
   "right",

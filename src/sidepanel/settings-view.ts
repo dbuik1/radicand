@@ -7,24 +7,34 @@
  * keyboard shortcut reference is shortcuts-view.ts's – Settings holds
  * preferences only.
  *
- * The form is chunked into labelled fieldsets (Copy, Appearance, Typing,
- * Speech, Window, Interface) with labels above full-width controls, the one
- * position that never truncates at 320px. Every control is a native form element with an
+ * The form is chunked into collapsible groups (Copy, Appearance, Speech,
+ * Typing, Window, Interface), each a native `<details>` whose open state
+ * persists, with labels above full-width controls, the one position that
+ * never truncates at 320px. Every control is a native form element with an
  * associated `<label>`, so it is keyboard-operable and correctly named for
- * assistive tech (WCAG 4.1.2). The form is the body of the workspace's
- * Settings mode; the starter-pack toggle lives with the other library tools.
+ * assistive tech (WCAG 4.1.2). A native control already speaks its new
+ * state, so a change is announced only where its effect lands outside the
+ * control. The form is the body of the workspace's Settings mode; adding
+ * and removing the starter formulae lives with the other Library tools.
  */
 import type { InterfacePartSpec } from './interface-parts';
 import { INTERFACE_PARTS } from './interface-parts';
 import { hiddenParts, setPart, showEveryPart } from './part-visibility';
-import type { Settings, Surface, Theme, SpeechRuleSet, SpeechVerbosity } from '../types';
-import { getSettings, updateSettings, onSettingsChange } from './settings';
+import type { LatexWrap, Settings, Surface, Theme, SpeechRuleSet, SpeechVerbosity } from '../types';
+import {
+  getSettings,
+  updateSettings,
+  onSettingsChange,
+  SPEECH_RATE_MAX,
+  SPEECH_RATE_MIN,
+} from './settings';
+import { automaticVoice, browserLanguage, currentVoices, offeredVoices, onVoicesChange, voicesReady } from './voices';
 import { announce } from './a11y';
 import { openInTab, openInWindow } from './presentation';
 
 /**
- * Discrete font-size multipliers offered to the user. The multiplier maps the
- * 18px root: Small 16 · Medium 18 · Large 20 · Larger 22 · Largest 24 px.
+ * The Text size steps. Each multiplies the 18px root: Small 16, Medium 18,
+ * Large 20, Larger 22 and Largest 24 px.
  */
 const FONT_SCALES: { label: string; value: number }[] = [
   { label: 'Small', value: 16 / 18 },
@@ -80,18 +90,130 @@ function labelledSelect<T extends string>(
   return wrap;
 }
 
-/** A labelled fieldset grouping related settings. */
-function group(legendText: string, ...children: HTMLElement[]): HTMLFieldSetElement {
-  const fieldset = document.createElement('fieldset');
-  fieldset.className = 'settings__group';
+/**
+ * A short choice shown whole as one row of segments: native radios in a
+ * labelled radiogroup (arrow keys move and choose, as for any radio
+ * group), each drawn as a cell around its words. The id names the group;
+ * each radio is `${id}-${value}`.
+ */
+function segmentedChoice<T extends string>(
+  id: string,
+  labelText: string,
+  options: SelectOption<T>[],
+  selected: T,
+  onChange: (value: T) => void,
+): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'field';
 
-  const legend = document.createElement('legend');
-  legend.className = 'settings__legend';
-  legend.textContent = legendText;
-  fieldset.appendChild(legend);
+  const label = document.createElement('span');
+  label.id = `${id}-label`;
+  label.className = 'field__label';
+  label.textContent = labelText;
 
-  fieldset.append(...children);
-  return fieldset;
+  const group = document.createElement('div');
+  group.id = id;
+  group.className = 'segmented';
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-labelledby', label.id);
+  for (const option of options) {
+    const cell = document.createElement('label');
+    cell.className = 'segmented__option';
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.className = 'segmented__input';
+    input.name = id;
+    input.id = `${id}-${option.value}`;
+    input.value = option.value;
+    input.checked = option.value === selected;
+    input.addEventListener('change', () => {
+      if (input.checked) onChange(option.value);
+    });
+    const text = document.createElement('span');
+    text.className = 'segmented__text';
+    text.dataset.label = option.label;
+    text.textContent = option.label;
+    cell.append(input, text);
+    group.appendChild(cell);
+  }
+
+  wrap.append(label, group);
+  return wrap;
+}
+
+/** The Settings groups, in form order. */
+type SettingsGroup = 'copy' | 'appearance' | 'speech' | 'typing' | 'window' | 'interface';
+
+/**
+ * Open until the user closes them: the two a visit most often comes for.
+ * The rest start closed, so Settings first opens about one panel tall.
+ */
+const OPEN_BY_DEFAULT: ReadonlySet<SettingsGroup> = new Set(['copy', 'appearance']);
+
+/**
+ * A collapsible group of related settings. Its controls form a group named
+ * by the summary, as a fieldset's are by its legend, and its open state
+ * persists per user.
+ */
+function group(id: SettingsGroup, title: string, ...children: HTMLElement[]): HTMLDetailsElement {
+  const details = document.createElement('details');
+  details.className = 'settings__group';
+  details.dataset.group = id;
+  details.open = getSettings().settingsGroupsOpen[id] ?? OPEN_BY_DEFAULT.has(id);
+
+  const summary = document.createElement('summary');
+  summary.id = `set-group-${id}`;
+  summary.className = 'disclosure__summary settings__summary';
+  summary.textContent = title;
+
+  const fields = document.createElement('div');
+  fields.className = 'settings__fields';
+  fields.setAttribute('role', 'group');
+  fields.setAttribute('aria-labelledby', summary.id);
+  fields.append(...children);
+
+  details.append(summary, fields);
+  details.addEventListener('toggle', () => {
+    const open = getSettings().settingsGroupsOpen;
+    if ((open[id] ?? OPEN_BY_DEFAULT.has(id)) === details.open) return;
+    void updateSettings({ settingsGroupsOpen: { ...open, [id]: details.open } });
+  });
+  return details;
+}
+
+/**
+ * Each unit's drawn width in ems of the unit's own text: "%" is nearly
+ * twice as wide as "×", so one width for both would misplace the value.
+ */
+const UNIT_WIDTHS = { '%': 1.0, '×': 0.7, ms: 1.45 } as const;
+/** Gap before the unit: "%" sits tight, as in "100%" everywhere else. */
+const UNIT_GAPS: Partial<Record<keyof typeof UNIT_WIDTHS, string>> = { '%': '0px' };
+type UnitText = keyof typeof UNIT_WIDTHS;
+
+/**
+ * A number box with its unit inside its right edge, so the unit reads as
+ * part of the value and every box in the form keeps one right edge. The
+ * unit is drawn for the eye; screen readers hear it from the box's
+ * description, spelled out where the symbol would be read as letters.
+ */
+function withUnit(input: HTMLInputElement, unitText: UnitText, spoken: string = unitText): HTMLElement {
+  const box = document.createElement('span');
+  box.className = 'unit-box';
+  box.style.setProperty('--unit-width', String(UNIT_WIDTHS[unitText]));
+  const gap = UNIT_GAPS[unitText];
+  if (gap !== undefined) box.style.setProperty('--unit-gap', gap);
+  const unit = document.createElement('span');
+  unit.className = 'unit-box__unit';
+  unit.setAttribute('aria-hidden', 'true');
+  unit.textContent = unitText;
+  const said = document.createElement('span');
+  said.className = 'visually-hidden';
+  said.id = `${input.id}-unit`;
+  said.textContent = spoken;
+  const describedBy = input.getAttribute('aria-describedby');
+  input.setAttribute('aria-describedby', describedBy ? `${said.id} ${describedBy}` : said.id);
+  box.append(input, unit, said);
+  return box;
 }
 
 /**
@@ -141,10 +263,6 @@ function createEquationSizeControl(): HTMLElement {
   // Named by the visible "Equation size" label via htmlFor – no aria-label,
   // which would override that association with a near-duplicate.
 
-  const unit = document.createElement('span');
-  unit.className = 'eq-size__unit';
-  unit.setAttribute('aria-hidden', 'true');
-  unit.textContent = '%';
 
   const error = document.createElement('span');
   error.className = 'field__error';
@@ -192,7 +310,167 @@ function createEquationSizeControl(): HTMLElement {
   onSettingsChange((settings) => render(toPct(settings.equationScale)));
   render(toPct(getSettings().equationScale));
 
-  wrap.append(label, range, number, unit, error);
+  wrap.append(label, range, withUnit(number, '%'), error);
+  return wrap;
+}
+
+/**
+ * The Voice select: Automatic, then each voice that runs on this computer.
+ * Remote voices are never listed. The browser fills its voice list after
+ * the panel opens, so the options are rebuilt when it changes; with no
+ * local voice at all there is nothing to choose, so a line saying what to
+ * install stands in the select's place.
+ */
+function buildVoiceField(): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'field';
+
+  const label = document.createElement('label');
+  label.htmlFor = 'set-voice';
+  label.className = 'field__label';
+  label.textContent = 'Voice';
+
+  const select = document.createElement('select');
+  select.id = 'set-voice';
+  select.className = 'field__control';
+  select.addEventListener('change', () => void updateSettings({ speechVoice: select.value }));
+
+  const none = document.createElement('p');
+  none.id = 'set-voice-none';
+  none.className = 'settings__voice-none';
+  none.textContent = 'No voice installed. Add one in your system’s speech settings.';
+  none.hidden = true;
+
+  let listLoaded = false;
+  let optionsKey = '';
+  const render = (): void => {
+    const all = currentVoices();
+    const offered = offeredVoices(all);
+    const auto = automaticVoice(all, browserLanguage());
+    const missing = listLoaded && offered.length === 0;
+    const options: [string, string][] = [
+      ['', auto ? `Automatic (${auto.name})` : 'Automatic'],
+      ...offered.map((voice): [string, string] => [voice.voiceURI, voice.name]),
+    ];
+    // Rebuilding the options while the list is open would close it.
+    const key = JSON.stringify(options);
+    if (key !== optionsKey) {
+      optionsKey = key;
+      select.replaceChildren(
+        ...options.map(([value, text]) => {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = text;
+          return option;
+        }),
+      );
+    }
+    // A voice chosen on another computer stays saved; here Automatic reads.
+    const chosen = getSettings().speechVoice;
+    select.value = offered.some((voice) => voice.voiceURI === chosen) ? chosen : '';
+
+    select.hidden = missing;
+    none.hidden = !missing;
+  };
+
+  onVoicesChange(render);
+  onSettingsChange(render);
+  void voicesReady().then(() => {
+    listLoaded = true;
+    render();
+  });
+  render();
+
+  wrap.append(label, select, none);
+  return wrap;
+}
+
+/**
+ * "Speaking rate": a slider and a typed number, kept in sync, laid out like
+ * Equation size. The number is the non-drag path (SC 2.5.7) and shows the
+ * value; an out-of-range number shows a message beside the danger border.
+ */
+function createSpeakingRateControl(): HTMLElement {
+  const MIN = SPEECH_RATE_MIN;
+  const MAX = SPEECH_RATE_MAX;
+  const round = (value: number): number => Math.round(Math.min(MAX, Math.max(MIN, value)) * 10) / 10;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'eq-size';
+  wrap.setAttribute('role', 'group');
+  wrap.setAttribute('aria-labelledby', 'speech-rate-label');
+
+  const label = document.createElement('label');
+  label.id = 'speech-rate-label';
+  label.htmlFor = 'speech-rate-number';
+  label.className = 'eq-size__label';
+  label.textContent = 'Speaking rate';
+
+  const range = document.createElement('input');
+  range.type = 'range';
+  range.id = 'speech-rate-range';
+  range.className = 'eq-size__range';
+  range.min = String(MIN);
+  range.max = String(MAX);
+  range.step = '0.1';
+  range.setAttribute('aria-label', 'Speaking rate (times normal speed)');
+
+  const number = document.createElement('input');
+  number.type = 'number';
+  number.id = 'speech-rate-number';
+  number.className = 'eq-size__number';
+  number.min = String(MIN);
+  number.max = String(MAX);
+  number.step = '0.1';
+  number.setAttribute('aria-describedby', 'speech-rate-error');
+
+
+  const error = document.createElement('span');
+  error.className = 'field__error';
+  error.id = 'speech-rate-error';
+  error.hidden = true;
+  error.textContent = `Enter a rate between ${MIN} and ${MAX}.`;
+
+  const setInvalid = (invalid: boolean): void => {
+    error.hidden = !invalid;
+    number.classList.toggle('field__control--invalid', invalid);
+    number.setAttribute('aria-invalid', String(invalid));
+  };
+
+  const render = (rate: number): void => {
+    const v = String(rate);
+    if (Number(range.value) !== rate) range.value = v;
+    // One decimal always, so normal speed reads 1.0 and the box does not
+    // change width as the rate moves.
+    if (Number(number.value) !== rate || number.value === '') number.value = rate.toFixed(1);
+    range.style.setProperty('--slider-fill', `${((rate - MIN) / (MAX - MIN)) * 100}%`);
+  };
+
+  const apply = (value: number): void => {
+    const speechRate = round(value);
+    render(speechRate);
+    void updateSettings({ speechRate });
+  };
+
+  range.addEventListener('input', () => apply(Number(range.value)));
+  number.addEventListener('input', () => {
+    const n = Number(number.value);
+    if (number.value.trim() !== '' && Number.isFinite(n) && n >= MIN && n <= MAX) {
+      setInvalid(false);
+      apply(n);
+    } else {
+      setInvalid(number.value.trim() !== '');
+    }
+  });
+  number.addEventListener('change', () => {
+    setInvalid(false);
+    apply(Number(number.value) || 1);
+  });
+
+  onSettingsChange((settings) => render(settings.speechRate));
+  render(getSettings().speechRate);
+
+  wrap.append(label, range, withUnit(number, '×'), error);
   return wrap;
 }
 
@@ -248,22 +526,23 @@ function buildPartField(spec: InterfacePartSpec, shown: boolean): HTMLElement {
  * The Interface group: what the panel shows around the equation field. The
  * field is not in it – it is the one thing that is always there – so the
  * group can be emptied completely and the editor still works, by keyboard as
- * much as by pointer. The one control that is not a piece – which surface
- * the toolbar icon opens – sits here because it too decides what the editor
- * looks like when it appears.
+ * much as by pointer.
  *
- * "Show every piece" is the way back from that state in one action, and is
+ * "Show everything" is the way back from that state in one action, and is
  * inert while nothing is hidden rather than absent, so the group reads the
- * same whichever state it is in.
+ * same whichever state it is in. It is marked `aria-disabled` rather than
+ * `disabled`: a disabled button drops the focus it holds to `<body>`, where
+ * Escape no longer closes Settings.
  */
 function buildInterfaceGroup(settings: Settings): HTMLElement {
   const restore = document.createElement('button');
   restore.type = 'button';
   restore.id = 'set-parts-restore';
   restore.className = 'btn btn--secondary';
-  restore.textContent = 'Show every piece';
-  restore.disabled = hiddenParts(settings).length === 0;
+  restore.textContent = 'Show everything';
+  setInert(restore, hiddenParts(settings).length === 0);
   restore.addEventListener('click', () => {
+    if (restore.getAttribute('aria-disabled') === 'true') return;
     void showEveryPart();
   });
 
@@ -272,6 +551,7 @@ function buildInterfaceGroup(settings: Settings): HTMLElement {
   actions.appendChild(restore);
 
   return group(
+    'interface',
     'Interface',
     ...INTERFACE_PARTS.map((spec) => buildPartField(spec, settings.parts[spec.part])),
     actions,
@@ -323,52 +603,39 @@ function buildWindowGroup(settings: Settings): HTMLElement {
     },
   );
 
-  return group('Window', actions, surface);
+  return group('window', 'Window', actions, surface);
 }
 
 /**
- * The Copy group: which format the main Copy button and its shortcut use.
- * Radios, because there are two options and both should be on screen.
+ * The Copy group: which format the main Copy button and its shortcut use,
+ * as segments because there are two options and both should be on screen,
+ * then how copied LaTeX is tidied and wrapped.
  */
 function buildCopyGroup(settings: Settings): HTMLElement {
-  const wrap = document.createElement('div');
-  wrap.className = 'field field--radios';
-  wrap.setAttribute('role', 'radiogroup');
-  wrap.setAttribute('aria-labelledby', 'set-copy-format-label');
-
-  const label = document.createElement('span');
-  label.id = 'set-copy-format-label';
-  label.className = 'field__label';
-  label.textContent = 'Main copy format';
-  wrap.appendChild(label);
-
-  for (const [value, text] of [
-    ['latex', 'LaTeX'],
-    ['mathml', 'MathML'],
-  ] as const) {
-    const id = `set-copy-format-${value}`;
-    const input = document.createElement('input');
-    input.type = 'radio';
-    input.name = 'set-copy-format';
-    input.id = id;
-    input.value = value;
-    input.className = 'field__checkbox';
-    input.checked = settings.copyFormat === value;
-    input.addEventListener('change', () => {
-      if (!input.checked) return;
-      void updateSettings({ copyFormat: value });
-      announce(`Main copy format set to ${text}`);
-    });
-    const optionLabel = document.createElement('label');
-    optionLabel.htmlFor = id;
-    optionLabel.className = 'field__label field__label--checkbox';
-    optionLabel.textContent = text;
-    const row = document.createElement('div');
-    row.className = 'field__row';
-    row.append(input, optionLabel);
-    wrap.appendChild(row);
-  }
-  return group('Copy', wrap, buildTidyBracketsField(settings.tidyBrackets));
+  const wrap = segmentedChoice<Settings['copyFormat']>(
+    'set-copy-format',
+    'Main copy format',
+    [
+      { label: 'LaTeX', value: 'latex' },
+      { label: 'MathML', value: 'mathml' },
+    ],
+    settings.copyFormat,
+    (copyFormat) => void updateSettings({ copyFormat }),
+  );
+  const latexWrap = labelledSelect<LatexWrap>(
+    'set-latex-wrap',
+    'Wrap copied LaTeX in',
+    [
+      { label: 'None', value: 'none' },
+      { label: '$ … $', value: 'dollar' },
+      { label: '\\( … \\)', value: 'paren' },
+      { label: '$$ … $$', value: 'double-dollar' },
+      { label: '\\[ … \\]', value: 'bracket' },
+    ],
+    settings.latexWrap,
+    (value) => void updateSettings({ latexWrap: value }),
+  );
+  return group('copy', 'Copy', wrap, buildTidyBracketsField(settings.tidyBrackets), latexWrap);
 }
 
 /** Render the settings form (the body of the Settings mode). */
@@ -385,8 +652,9 @@ export function createSettingsView(): HTMLElement {
     FONT_SCALES.find((s) => s.value === settings.fontScale)?.value ?? 1;
   form.appendChild(
     group(
+      'appearance',
       'Appearance',
-      labelledSelect<Theme>(
+      segmentedChoice<Theme>(
         'set-theme',
         'Theme',
         [
@@ -396,40 +664,23 @@ export function createSettingsView(): HTMLElement {
           { label: 'High contrast', value: 'high-contrast' },
         ],
         settings.theme,
-        (theme) => {
-          void updateSettings({ theme });
-          announce(`Theme set to ${theme.replace('-', ' ')}`);
-        },
+        (theme) => void updateSettings({ theme }),
       ),
-      labelledSelect<string>(
+      segmentedChoice<string>(
         'set-fontsize',
-        'Font size',
+        'Text size',
         FONT_SCALES.map((s) => ({ label: s.label, value: String(s.value) })),
         String(currentScale),
-        (value) => {
-          const fontScale = Number(value);
-          void updateSettings({ fontScale });
-          const name = FONT_SCALES.find((s) => s.value === fontScale)?.label ?? value;
-          announce(`Font size set to ${name.toLowerCase()}`);
-        },
+        (value) => void updateSettings({ fontScale: Number(value) }),
       ),
       createEquationSizeControl(),
-    ),
-  );
-
-  // --- Editing ---
-  form.appendChild(
-    group(
-      'Typing',
-      buildSlashFractionField(settings.slashFraction),
-      buildAutoFitField(settings.autoFit),
-      buildCommandDelayField(settings.commandDelay),
     ),
   );
 
   // --- Speech ---
   form.appendChild(
     group(
+      'speech',
       'Speech',
       labelledSelect<SpeechRuleSet>(
         'set-ruleset',
@@ -439,12 +690,7 @@ export function createSettingsView(): HTMLElement {
           { label: 'MathSpeak', value: 'mathspeak' },
         ],
         settings.speechRuleSet,
-        (speechRuleSet) => {
-          void updateSettings({ speechRuleSet });
-          announce(
-            `Speech style changed to ${speechRuleSet === 'mathspeak' ? 'MathSpeak' : 'ClearSpeak'}`,
-          );
-        },
+        (speechRuleSet) => void updateSettings({ speechRuleSet }),
       ),
       labelledSelect<SpeechVerbosity>(
         'set-verbosity',
@@ -455,11 +701,21 @@ export function createSettingsView(): HTMLElement {
           { label: 'Verbose', value: 'verbose' },
         ],
         settings.speechVerbosity,
-        (speechVerbosity) => {
-          void updateSettings({ speechVerbosity });
-          announce(`Speech verbosity set to ${speechVerbosity}`);
-        },
+        (speechVerbosity) => void updateSettings({ speechVerbosity }),
       ),
+      buildVoiceField(),
+      createSpeakingRateControl(),
+    ),
+  );
+
+  // --- Typing ---
+  form.appendChild(
+    group(
+      'typing',
+      'Typing',
+      buildSlashFractionField(settings.slashFraction),
+      buildAutoFitField(settings.autoFit),
+      buildCommandDelayField(settings.commandDelay),
     ),
   );
 
@@ -484,9 +740,6 @@ function buildCommandDelayField(value: number): HTMLElement {
   label.className = 'field__label';
   label.textContent = 'Autocomplete delay';
 
-  const row = document.createElement('div');
-  row.className = 'field__row';
-
   const input = document.createElement('input');
   input.type = 'number';
   input.id = 'set-command-delay';
@@ -495,26 +748,13 @@ function buildCommandDelayField(value: number): HTMLElement {
   input.max = '1000';
   input.step = '50';
   input.value = String(value);
-  input.setAttribute('aria-describedby', 'set-command-delay-hint');
   input.addEventListener('change', () => {
     const next = Math.max(0, Math.min(1000, Number(input.value) || 0));
     input.value = String(next);
     void updateSettings({ commandDelay: next });
-    announce(`Autocomplete delay set to ${next} milliseconds`);
   });
 
-  const unit = document.createElement('span');
-  unit.className = 'field__unit';
-  unit.textContent = 'ms';
-
-  row.append(input, unit);
-
-  const hint = document.createElement('span');
-  hint.id = 'set-command-delay-hint';
-  hint.className = 'field__hint';
-  hint.textContent = 'The wait before a typed \\command fills in';
-
-  wrap.append(label, row, hint);
+  wrap.append(label, withUnit(input, 'ms', 'milliseconds'));
   return wrap;
 }
 
@@ -540,7 +780,6 @@ function buildSlashFractionField(value: boolean): HTMLElement {
   input.checked = value;
   input.addEventListener('change', () => {
     void updateSettings({ slashFraction: input.checked });
-    announce(input.checked ? 'Slash inserts a fraction' : 'Slash types a plain slash');
   });
 
   // Label follows the checkbox (the common native-control convention); it is
@@ -549,7 +788,7 @@ function buildSlashFractionField(value: boolean): HTMLElement {
   const label = document.createElement('label');
   label.htmlFor = 'set-slash-fraction';
   label.className = 'field__label field__label--checkbox';
-  label.textContent = 'Typing / inserts a fraction';
+  label.textContent = 'Slash makes a fraction';
 
   labelWrap.append(label);
   row.append(input, labelWrap);
@@ -577,7 +816,6 @@ function buildAutoFitField(value: boolean): HTMLElement {
   input.checked = value;
   input.addEventListener('change', () => {
     void updateSettings({ autoFit: input.checked });
-    announce(input.checked ? 'Large equations will shrink to fit' : 'Large equations will no longer shrink to fit');
   });
 
   const labelWrap = document.createElement('div');
@@ -612,11 +850,6 @@ function buildTidyBracketsField(value: boolean): HTMLElement {
   input.setAttribute('aria-describedby', 'set-tidy-brackets-hint');
   input.addEventListener('change', () => {
     void updateSettings({ tidyBrackets: input.checked });
-    announce(
-      input.checked
-        ? 'Copied LaTeX will use plain brackets where possible'
-        : 'Copied LaTeX will keep growing brackets',
-    );
   });
 
   const labelWrap = document.createElement('div');
@@ -650,12 +883,20 @@ function syncControls(root: HTMLElement, settings: Settings): void {
     }
     if (el.value !== value) el.value = value;
   };
-  set('set-theme', settings.theme);
-  set('set-fontsize', String(settings.fontScale));
+  // Radio groups: a value with no radio (a font scale this build no longer
+  // offers) leaves the group as it is.
+  const choose = (name: string, value: string): void => {
+    const radios = Array.from(root.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`));
+    const match = radios.find((radio) => radio.value === value);
+    if (match && !match.checked) match.checked = true;
+  };
+  choose('set-theme', settings.theme);
+  choose('set-fontsize', String(settings.fontScale));
   set('set-surface', settings.defaultSurface);
   set('set-command-delay', String(settings.commandDelay));
   set('set-ruleset', settings.speechRuleSet);
   set('set-verbosity', settings.speechVerbosity);
+  set('set-latex-wrap', settings.latexWrap);
 
   for (const radio of root.querySelectorAll<HTMLInputElement>('input[name="set-copy-format"]')) {
     radio.checked = radio.value === settings.copyFormat;
@@ -676,5 +917,10 @@ function syncControls(root: HTMLElement, settings: Settings): void {
     if (box && box.checked !== shown) box.checked = shown;
   }
   const restore = root.querySelector<HTMLButtonElement>('#set-parts-restore');
-  if (restore) restore.disabled = hiddenParts(settings).length === 0;
+  if (restore) setInert(restore, hiddenParts(settings).length === 0);
+}
+
+/** Mark a button inert or live without taking it out of the focus order. */
+function setInert(button: HTMLButtonElement, inert: boolean): void {
+  button.setAttribute('aria-disabled', String(inert));
 }

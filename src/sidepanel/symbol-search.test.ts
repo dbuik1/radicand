@@ -7,6 +7,7 @@ import {
   loadSearchEngine,
 } from './symbol-search';
 import type { EditorController } from './editor';
+import { shownCommand } from './symbol-list';
 
 /**
  * Ranking tests run against the real generated index and the real MiniSearch
@@ -41,32 +42,52 @@ describe('symbol search ranking', () => {
   it('finds symbols by colloquial description', async () => {
     const engine = (await loadSearchEngine())!;
     expect(engine).not.toBeNull();
-    expect(engine.search('open face R')[0]?.c).toBe('\\mathbb{R}');
-    expect(engine.search('for all')[0]?.c).toBe('\\forall');
-    expect(engine.search('empty set')[0]?.c).toMatch(/^\\(varnothing|emptyset)$/);
-    expect(engine.search('infinity')[0]?.c).toBe('\\infty');
+    expect(engine.search('open face R').entries[0]?.c).toBe('\\mathbb{R}');
+    expect(engine.search('for all').entries[0]?.c).toBe('\\forall');
+    expect(engine.search('empty set').entries[0]?.c).toMatch(/^\\(varnothing|emptyset)$/);
+    expect(engine.search('infinity').entries[0]?.c).toBe('\\infty');
   });
 
   it('finds structural templates by description', async () => {
     const engine = (await loadSearchEngine())!;
-    expect(engine.search('fraction')[0]?.c).toBe('\\frac{#?}{#?}');
-    const rootResults = engine.search('square root').map((entry) => entry.c);
+    expect(engine.search('fraction').entries[0]?.c).toBe('\\frac{#?}{#?}');
+    const rootResults = engine.search('square root').entries.map((entry) => entry.c);
     expect(rootResults[0]).toBe('\\sqrt{#?}');
-    expect(engine.search('piecewise').some((e) => e.c.includes('cases'))).toBe(true);
-    expect(engine.search('determinant').some((e) => e.c.includes('vmatrix'))).toBe(true);
+    expect(engine.search('piecewise').entries.some((e) => e.c.includes('cases'))).toBe(true);
+    expect(engine.search('determinant').entries.some((e) => e.c.includes('vmatrix'))).toBe(true);
   });
 
   it('finds symbols by entity-style aliases and synonyms', async () => {
     const engine = (await loadSearchEngine())!;
-    expect(engine.search('reals')[0]?.c).toBe('\\mathbb{R}');
-    expect(engine.search('planck').some((e) => e.c === '\\hbar')).toBe(true);
-    expect(engine.search('tensor product')[0]?.c).toBe('\\otimes');
+    expect(engine.search('reals').entries[0]?.c).toBe('\\mathbb{R}');
+    expect(engine.search('planck').entries.some((e) => e.c === '\\hbar')).toBe(true);
+    expect(engine.search('tensor product').entries[0]?.c).toBe('\\otimes');
+    // A symbol a key inserts outranks rarer namesakes with longer names.
+    expect(engine.search('integral').entries[0]?.u).toBe('∫');
+    // The list holds the best eight and says how many matched in all.
+    expect(engine.search('integral').total).toBeGreaterThan(8);
+  });
+
+  it('leads "arrow" with the arrows written most, and lists every match on request', async () => {
+    const engine = (await loadSearchEngine())!;
+    const arrows = engine.search('arrow');
+    expect(arrows.entries.slice(0, 4).map((entry) => entry.u)).toEqual(['→', '←', '↔', '⇒']);
+    expect(engine.search('arrow', true).entries).toHaveLength(arrows.total);
+  });
+
+  it('shows two entries a row would draw alike as one row', async () => {
+    const engine = (await loadSearchEngine())!;
+    const { entries } = engine.search('integral');
+    const looks = entries.map((entry) => `${entry.u} ${shownCommand(entry.c)}`);
+    expect(new Set(looks).size).toBe(looks.length);
+    // The integral template and the bare sign are both ∫ \int.
+    expect(looks.filter((look) => look === '∫ \\int')).toHaveLength(1);
   });
 
   it('returns nothing for gibberish, and caps the result count', async () => {
     const engine = (await loadSearchEngine())!;
-    expect(engine.search('zzzyqqx')).toHaveLength(0);
-    expect(engine.search('a').length).toBeLessThanOrEqual(8);
+    expect(engine.search('zzzyqqx').entries).toHaveLength(0);
+    expect(engine.search('a').entries.length).toBeLessThanOrEqual(8);
   });
 });
 
@@ -80,26 +101,26 @@ describe('library entries in the search', () => {
       keywords: 'spread; dispersion',
     });
 
-    const byName = engine.search('standard deviation');
-    expect(byName[0]?.libraryId).toBe(entry.id);
+    const byName = engine.search('standard deviation').entries;
+    expect(byName[0]?.own?.id).toBe(entry.id);
     expect(byName[0]?.c).toBe(entry.body);
 
-    const byKeyword = engine.search('dispersion');
-    expect(byKeyword.some((hit) => hit.libraryId === entry.id)).toBe(true);
+    const byKeyword = engine.search('dispersion').entries;
+    expect(byKeyword.some((hit) => hit.own?.id === entry.id)).toBe(true);
 
     // The built-ins still win the queries they should: "sigma" surfaces
     // the Greek letter above the user's entry.
-    const sigma = engine.search('sigma');
+    const sigma = engine.search('sigma').entries;
     expect(sigma.length).toBeGreaterThan(0);
-    expect(sigma[0]?.libraryId).toBeUndefined();
+    expect(sigma[0]?.own?.id).toBeUndefined();
 
     // A rename is searchable within the same synchronous notification…
     library.updateLibraryEntry(entry.id, { name: 'Population spread' });
-    expect(engine.search('population spread')[0]?.libraryId).toBe(entry.id);
+    expect(engine.search('population spread').entries[0]?.own?.id).toBe(entry.id);
 
     // …and a deletion disappears immediately.
     library.deleteLibraryEntry(entry.id);
-    expect(engine.search('population spread').some((hit) => hit.libraryId === entry.id)).toBe(
+    expect(engine.search('population spread').entries.some((hit) => hit.own?.id === entry.id)).toBe(
       false,
     );
   });
@@ -117,18 +138,18 @@ describe('custom shortcuts in the search', () => {
     });
     const bare = shortcuts.addShortcut({ trigger: 'dxq', latex: '\\,dx' });
 
-    const byName = engine.search('real numbers');
-    expect(byName[0]).toMatchObject({ shortcutId: named.id, trigger: 'RR', c: '\\mathbb{R}' });
-    expect(engine.search('reals').some((hit) => hit.shortcutId === named.id)).toBe(true);
+    const byName = engine.search('real numbers').entries;
+    expect(byName[0]).toMatchObject({ own: { id: named.id, trigger: 'RR' }, c: '\\mathbb{R}' });
+    expect(engine.search('reals').entries.some((hit) => hit.own?.id === named.id)).toBe(true);
     // The trigger letters themselves find an unnamed shortcut.
-    expect(engine.search('dxq')[0]?.shortcutId).toBe(bare.id);
+    expect(engine.search('dxq').entries[0]?.own?.id).toBe(bare.id);
 
     shortcuts.updateShortcut(bare.id, { name: 'Differential' });
-    expect(engine.search('differential')[0]?.shortcutId).toBe(bare.id);
+    expect(engine.search('differential').entries[0]?.own?.id).toBe(bare.id);
 
     shortcuts.deleteShortcut(named.id);
     shortcuts.deleteShortcut(bare.id);
-    expect(engine.search('real numbers').some((hit) => hit.shortcutId !== undefined)).toBe(false);
+    expect(engine.search('real numbers').entries.some((hit) => hit.own !== undefined)).toBe(false);
   });
 });
 
@@ -187,6 +208,26 @@ describe('symbol search combobox', () => {
     expect(input.getAttribute('aria-activedescendant')).toBe(options[1]?.id);
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     expect(input.getAttribute('aria-activedescendant')).toBe(options[0]?.id);
+  });
+
+  it('ends a list cut short in a "Show all" option that lists the rest', async () => {
+    const { editor } = stubEditor();
+    document.body.appendChild(createSymbolSearch(editor));
+    const input = document.getElementById('symbol-search-input') as HTMLInputElement;
+
+    await type(input, 'arrow');
+    const options = Array.from(document.querySelectorAll('[role="option"]'));
+    const more = options.at(-1)!;
+    expect(more.textContent).toMatch(/^Show all \d+$/);
+    const total = Number(more.textContent!.slice('Show all '.length));
+    expect(options).toHaveLength(9);
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(input.getAttribute('aria-activedescendant')).toBe(more.id);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await vi.waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(total));
+    // The highlight carries on from the first row that was not shown before.
+    expect(input.getAttribute('aria-activedescendant')).toBe('symbol-search-option-8');
   });
 
   it('Escape closes the list, then clears the query, then returns to the field', async () => {
@@ -281,7 +322,23 @@ describe('symbol search combobox', () => {
     await type(input, 'zzzyqqx');
     const emptyNote = document.querySelector('.symbol-search__empty') as HTMLElement;
     expect(emptyNote.hidden).toBe(false);
+    expect(emptyNote.textContent).toBe('No matching symbols – try a shorter word');
     expect(input.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('offers Draw when nothing matches, and makes room for the note', async () => {
+    const { editor } = stubEditor();
+    const onDraw = vi.fn();
+    const toggles: boolean[] = [];
+    document.body.appendChild(createSymbolSearch(editor, { onDraw, onListToggle: (open) => toggles.push(open) }));
+    const input = document.getElementById('symbol-search-input') as HTMLInputElement;
+
+    await type(input, 'zzzyqqx');
+    const draw = document.querySelector<HTMLButtonElement>('.symbol-search__draw')!;
+    expect(draw.hidden).toBe(false);
+    expect(toggles).toEqual([true]);
+    draw.click();
+    expect(onDraw).toHaveBeenCalledOnce();
   });
 });
 
@@ -375,6 +432,25 @@ describe('the quick search and its Ctrl+/ shortcut', () => {
     quick.open();
     elsewhere.focus();
     expect(quick.isOpen()).toBe(false);
+  });
+
+  it('goes to the Symbols box instead while that box is on screen', async () => {
+    const { quick, editor, insert, focus } = mount();
+    document.body.appendChild(createSymbolSearch(editor));
+    const box = document.getElementById('symbol-search-input') as HTMLInputElement;
+    box.checkVisibility = () => true;
+    box.value = 'left over';
+
+    press(document.body, { ctrlKey: true });
+    expect(quick.root.hidden).toBe(true);
+    expect(document.activeElement).toBe(box);
+    expect(quick.isOpen()).toBe(true);
+
+    // Pressed again, it goes back to the field and leaves the box empty.
+    press(document.body, { ctrlKey: true });
+    expect(focus).toHaveBeenCalled();
+    expect(box.value).toBe('');
+    expect(insert).not.toHaveBeenCalled();
   });
 
   it('leaves a plain / and every other combination alone', () => {

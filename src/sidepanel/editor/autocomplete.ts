@@ -10,12 +10,13 @@ import { STYLE_COMMANDS } from './styling';
 import { readTypedCommand } from './typed-command';
 
 /**
- * A command completes by itself only when no longer command starts with it:
- * finishing `\le` on the spot would take `\leq`, `\left` and `\lessgtr` away
- * from someone still typing them. The names that qualify are generated from
- * MathLive's full command list (scripts/auto-accept-map.mjs), so the map
- * cannot drift from what the editor can parse; every other command simply
- * needs space, Tab or Enter to confirm.
+ * A command completes by itself only when it is not the start of a longer
+ * command: finishing `\le` on the spot would take `\leq`, `\left` and
+ * `\lessgtr` away from someone still typing them. The names that qualify
+ * are generated from MathLive's full command list
+ * (scripts/auto-accept-map.mjs), so the map cannot drift from what the
+ * editor can parse; every other command needs space, Tab or Enter to
+ * confirm.
  */
 const AUTO_ACCEPT_COMMANDS: ReadonlySet<string> = new Set(autoAcceptIndex.names);
 

@@ -46,8 +46,15 @@ export const SAVE_SHORTCUT_LABEL = isMacPlatform() ? 'Option+S' : 'Alt+S';
 export const PRIMARY_MODIFIER_LABEL = isMacPlatform() ? 'Cmd' : 'Ctrl';
 export const PRIMARY_MODIFIER_KEY = isMacPlatform() ? 'Meta' : 'Control';
 
-/** Add a matrix row / column: Ctrl on every keyboard, a Mac's included. */
-export const MATRIX_SHORTCUT_LABEL = 'Ctrl+Enter / Ctrl+Shift+Enter';
+/**
+ * Redo in the field: MathLive binds Ctrl+Y and Ctrl+Shift+Z on PC keyboards
+ * and only Cmd+Shift+Z on a Mac (Cmd+Y is the browser's History there).
+ */
+export const REDO_SHORTCUT_LABEL = isMacPlatform() ? 'Cmd+Shift+Z' : 'Ctrl+Y or Ctrl+Shift+Z';
+
+/** Add a matrix row or column: Ctrl on every keyboard, a Mac's included. */
+export const MATRIX_ROW_SHORTCUT_LABEL = 'Ctrl+Enter';
+export const MATRIX_COLUMN_SHORTCUT_LABEL = 'Ctrl+Shift+Enter';
 
 /** Put focus in the Symbols search box, from anywhere in the panel. */
 export const SEARCH_SHORTCUT_LABEL = `${PRIMARY_MODIFIER_LABEL}+/`;
@@ -57,7 +64,7 @@ export const SEARCH_SHORTCUT_KEYS = `${PRIMARY_MODIFIER_KEY}+/`;
 /** Open or close the side panel: the browser command's default binding. */
 export const PANEL_SHORTCUT_LABEL = `${PRIMARY_MODIFIER_LABEL}+Shift+U`;
 
-/** Show or hide the symbols: the browser command's default binding. */
+/** Show or hide the tabs: the browser command's default binding. */
 export const SYMBOLS_SHORTCUT_LABEL = `${PRIMARY_MODIFIER_LABEL}+Shift+Y`;
 
 /**

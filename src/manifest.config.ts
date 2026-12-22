@@ -57,7 +57,8 @@ export default defineManifest({
   //   natively toggles the panel open/closed; otherwise background.ts opens the
   //   chosen window or tab. No description field (Chrome supplies the action's title).
   // - 'toggle-symbols': Custom command handled in background.ts to open the panel
-  //   and show or hide the symbols workspace.
+  //   and show or hide all four tabs. The id predates the tabs and stays, so
+  //   a binding the user changed is kept.
   commands: {
     '_execute_action': {
       suggested_key: {
@@ -70,7 +71,7 @@ export default defineManifest({
         default: 'Ctrl+Shift+Y',
         mac: 'Command+Shift+Y',
       },
-      description: 'Show or hide the symbols (opens the panel if closed)',
+      description: 'Show or hide the tabs (opens the panel if closed)',
     },
   },
   permissions: ['sidePanel', 'storage', 'clipboardWrite'],

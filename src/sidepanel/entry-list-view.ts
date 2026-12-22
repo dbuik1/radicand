@@ -21,9 +21,11 @@
  * names what comes next.
  */
 import { convertLatexToMarkup } from 'mathlive';
-import { announce, report } from './a11y';
+import { announce, clearResult, report } from './a11y';
 import { wireRovingTabindex } from './roving';
+import { previewLatex, radioGroup } from './library-form';
 import { renderName } from './name-maths';
+import { foldForMatch } from './entry-store';
 import type { ImportResult, ImportStrategy, StoredEntry } from './entry-store';
 
 /** Session cache of rendered previews, keyed by LaTeX. */
@@ -33,7 +35,7 @@ export function renderPreview(target: HTMLElement, latex: string): void {
   let markup = previewCache.get(latex);
   if (markup === undefined) {
     try {
-      markup = convertLatexToMarkup(latex);
+      markup = convertLatexToMarkup(previewLatex(latex));
     } catch {
       markup = '';
     }
@@ -79,16 +81,24 @@ export interface RowContent {
   label: string;
   /** A tooltip, where the visible text can be cut short. */
   title?: string;
-  /** Lower-cased text the filter matches against. */
+  /** The text the filter matches against, folded by foldForMatch. */
   search: string;
   /** Elements to fill with rendered LaTeX once the row is on screen. */
   previews: { target: HTMLElement; latex: string }[];
 }
 
+/** A heading the list groups rows under. */
+export interface RowGroup {
+  /** The heading's text. */
+  label: string;
+  /** Groups show in ascending rank. */
+  rank: number;
+}
+
 /** What a form needs from the view that hosts it. */
 export interface FormHooks {
-  /** The Delete control for an edit form; absent when adding. */
-  deleteButton?: HTMLButtonElement;
+  /** The edit form's Delete control. */
+  deleteButton: HTMLButtonElement;
   /** Back to the list, focusing `target` when it is on screen. */
   close: (target?: HTMLElement | null) => void;
 }
@@ -99,7 +109,7 @@ export interface ImportPlan {
   /** Extra lines and choices for the import form, under the strategy. */
   parts: HTMLElement[];
   /** Import with the chosen strategy; returns what the result line adds. */
-  run: (strategy: ImportStrategy, form: HTMLFormElement) => { result: ImportResult; skipped: number; note: string };
+  run: (strategy: ImportStrategy) => { result: ImportResult; skipped: number; note: string };
 }
 
 export interface EntryListConfig<E extends StoredEntry> {
@@ -109,6 +119,13 @@ export interface EntryListConfig<E extends StoredEntry> {
   noun: { one: string; many: string };
   store: EntryListStore<E>;
   exportFileName: string;
+  /** A document to read beside the JSON backup, offered under Import and export. */
+  documentExport?: {
+    label: string;
+    fileName: string;
+    type: string;
+    build: (entries: readonly E[]) => string;
+  };
   /** How an entry is named on screen (may hold maths between $ signs). */
   displayName: (entry: E) => string;
   /** The same name as words, for announcements. */
@@ -119,14 +136,36 @@ export interface EntryListConfig<E extends StoredEntry> {
   order: (entries: readonly E[]) => E[];
   /** A filter beyond the text filter, such as a category. */
   matches?: (entry: E) => boolean;
+  /**
+   * The heading a row sits under, or null for no headings. Headings show
+   * once the rows on screen span two groups or more; within a group the
+   * rows keep `order`.
+   */
+  group?: (entry: E) => RowGroup | null;
   /** Controls beside the filter: a sort order, an Add button. */
   extraControls?: HTMLElement[];
-  /** Above everything in the list view: the Library's Save button. */
+  /**
+   * Above everything in the list view: the Library's Save button, the
+   * view's one filled button whether or not the list has entries.
+   */
   leading?: HTMLElement;
   /** Shown in place of the list while there are no entries. */
   emptyView?: HTMLElement;
+  /** While there are no entries, a line above `leading` saying what fills the list. */
+  emptyIntro?: HTMLElement;
   editForm: (entry: E, hooks: FormHooks) => HTMLElement;
-  starter: { addLabel: string; removeLabel: string; add: () => void };
+  starter: {
+    addLabel: string;
+    removeLabel: string;
+    /** Add the set; returns how many entries it added. */
+    add: () => number;
+    /** How many of the set are not in the list yet; none hides the Add button. */
+    missing: () => number;
+    /** Reported when the whole set is already there. */
+    alreadyAdded: string;
+  };
+  /** After entries are added or imported: how to use them, as one sentence. */
+  nextStep?: string;
   /** Inspect a parsed file before the import form opens. */
   planImport: (imported: E[], fileName: string) => ImportPlan;
   /** Called at the start of every rebuild, with every entry. */
@@ -136,7 +175,7 @@ export interface EntryListConfig<E extends StoredEntry> {
 
 export interface EntryListView<E extends StoredEntry> {
   element: HTMLElement;
-  /** The tab's status line: the count, cleared while a form, which has its own heading, is open. */
+  /** The tab's status line: "No … yet" while the list is empty, otherwise empty (the filter's label counts). */
   status: HTMLElement;
   filter: HTMLInputElement;
   /** Land focus on the first control of whatever is showing. */
@@ -158,6 +197,8 @@ export interface EntryListView<E extends StoredEntry> {
   openEdit: (entry: E, opener: HTMLElement) => void;
   /** Open the file chooser for an import, returning focus to `opener`. */
   chooseFile: (opener: HTMLElement) => void;
+  /** Add the starter set and report what it added. */
+  addStarter: () => void;
 }
 
 type RowButton = 'insert' | 'edit';
@@ -195,6 +236,13 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   filter.className = 'library-panel__filter';
   filter.autocomplete = 'off';
   controls.append(filterLabel, filter, ...(config.extraControls ?? []));
+  // Group headings stick under the filter where it sticks too, so they
+  // need its height, which changes with the text size and the window.
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() =>
+      listView.style.setProperty('--list-controls-height', `${controls.offsetHeight}px`),
+    ).observe(controls);
+  }
 
   const undoBtn = button('Undo delete', 'btn btn--secondary btn--slim');
   undoBtn.hidden = true;
@@ -215,15 +263,30 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   listHost.className = 'library-panel__list-host';
   listHost.appendChild(list);
 
-  const tools = document.createElement('div');
+  // Rarely used next to inserting, so it sits closed under the list; it
+  // opens by itself while the list is empty, when the starter set and an
+  // import are the ways to fill it.
+  const tools = document.createElement('details');
   tools.className = 'library-panel__tools';
-  const exportBtn = button(`Export ${noun.many}`, 'btn btn--secondary btn--slim');
+  const toolsSummary = document.createElement('summary');
+  toolsSummary.className = 'disclosure__summary';
+  toolsSummary.textContent = 'Import and export';
+  const toolsActions = document.createElement('div');
+  toolsActions.className = 'library-panel__tools-actions';
+  // Beside a second format the backup names its own, so the two read apart.
+  const exportBtn = button(
+    config.documentExport ? 'Export as JSON' : `Export ${noun.many}`,
+    'btn btn--secondary btn--slim',
+  );
+  const documentBtn = config.documentExport
+    ? button(config.documentExport.label, 'btn btn--secondary btn--slim')
+    : null;
   const importBtn = button(`Import ${noun.many}…`, 'btn btn--secondary btn--slim');
   const starterBtn = button(config.starter.addLabel, 'btn btn--secondary btn--slim');
   const starterHint = document.createElement('span');
   starterHint.id = `${id}-starter-hint`;
   starterHint.className = 'field__hint library-panel__tools-hint';
-  starterHint.textContent = 'Ones you edited stay';
+  starterHint.textContent = `Keeps ${noun.many} you edited`;
   starterBtn.setAttribute('aria-describedby', starterHint.id);
   // Fully hidden: only the Import buttons open it.
   const fileInput = document.createElement('input');
@@ -231,10 +294,20 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   fileInput.accept = '.json,application/json';
   fileInput.hidden = true;
   fileInput.setAttribute('aria-label', `Import ${noun.many} file`);
-  tools.append(exportBtn, importBtn, starterBtn, fileInput, starterHint);
+  toolsActions.append(
+    exportBtn,
+    ...(documentBtn ? [documentBtn] : []),
+    importBtn,
+    starterBtn,
+    fileInput,
+    starterHint,
+  );
+  tools.append(toolsSummary, toolsActions);
 
   const empty = config.emptyView ?? null;
+  const emptyIntro = config.emptyIntro ?? null;
   listView.append(
+    ...(emptyIntro ? [emptyIntro] : []),
     ...(config.leading ? [config.leading] : []),
     controls,
     undoBtn,
@@ -254,7 +327,10 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
 
   const syncStatus = (): void => {
     const total = store.get().length;
-    status.textContent = !formHost.hidden ? '' : total === 0 ? `No ${noun.many} yet` : count(total);
+    // The count is the list's status, so the filter's label carries it;
+    // the status line speaks only while there is nothing to filter.
+    status.textContent = !formHost.hidden || total > 0 ? '' : `No ${noun.many} yet`;
+    filterLabel.textContent = total > 0 ? `Filter ${count(total)}` : `Filter ${noun.many}`;
   };
 
   const focusFirst = (): void => {
@@ -263,12 +339,17 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
       return;
     }
     const first = [config.leading, ...listView.querySelectorAll<HTMLElement>('input, select, button')].find(
-      (control) => control && !control.closest('[hidden]') && !(control as HTMLButtonElement).disabled,
+      (control) =>
+        control &&
+        !control.closest('[hidden]') &&
+        !(control as HTMLButtonElement).disabled &&
+        (control.closest('details')?.open ?? true),
     );
     first?.focus();
   };
 
   const showForm = (form: HTMLElement, opener: HTMLElement | null): void => {
+    clearResult();
     formOpener = opener;
     formHost.replaceChildren(form);
     formHost.hidden = false;
@@ -389,7 +470,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
       else renderPreview(target, latex);
     }
 
-    const edit = button('Edit', 'btn btn--secondary btn--slim library-row__edit');
+    const edit = button('Edit', 'btn btn--ghost btn--slim library-row__edit');
     edit.setAttribute('aria-label', `Edit ${config.spokenName(entry)}`);
     edit.tabIndex = -1;
     edit.addEventListener('click', () => openEdit(entry, edit));
@@ -405,6 +486,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   let ordered: { all: readonly E[]; entries: E[] } | null = null;
   /** A use count moved: the order may be out of date until `reorder()`. */
   let orderStale = false;
+  let wasEmpty = false;
 
   const rebuild = (): { shown: number; total: number } => {
     const active = document.activeElement;
@@ -423,7 +505,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     if (ordered === null || ordered.all !== all || orderStale) {
       ordered = { all, entries: config.order(all) };
     }
-    const needle = currentFilter.trim().toLowerCase();
+    const needle = foldForMatch(currentFilter.trim());
     const shown: Row<E>[] = [];
     for (const entry of ordered.entries) {
       const row = rowFor(entry);
@@ -433,13 +515,35 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
       shown.push(row);
     }
 
+    // Headings only once the rows span two groups: one heading over every
+    // row would only repeat the tab's name.
+    const groupOf = new Map<Row<E>, RowGroup | null>(
+      shown.map((row) => [row, config.group?.(row.entry) ?? null]),
+    );
+    const labels = new Set([...groupOf.values()].map((group) => group?.label ?? null));
+    const grouped = labels.size > 1 && !labels.has(null);
+    if (grouped) {
+      shown.sort((a, b) => groupOf.get(a)!.rank - groupOf.get(b)!.rank);
+    }
+
     buttons.length = 0;
     const next = new Map<string, Record<RowButton, HTMLButtonElement>>();
+    const children: HTMLElement[] = [];
+    let heading: string | null = null;
     for (const row of shown) {
       buttons.push(row.insert, row.edit);
       next.set(row.entry.id, { insert: row.insert, edit: row.edit });
+      const label = grouped ? groupOf.get(row)!.label : null;
+      if (label !== null && label !== heading) {
+        heading = label;
+        const title = document.createElement('h3');
+        title.className = 'library-panel__group';
+        title.textContent = label;
+        children.push(title);
+      }
+      children.push(row.element);
     }
-    list.replaceChildren(...shown.map((row) => row.element));
+    list.replaceChildren(...children);
     roving.reset();
     rowButtons = next;
     orderStale = false;
@@ -450,8 +554,22 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     controls.hidden = isEmpty;
     listHost.hidden = shown.length === 0;
     if (empty) empty.hidden = !isEmpty || readOnly;
+    if (emptyIntro) emptyIntro.hidden = !isEmpty || readOnly;
+    // The leading action is filled only while it is the way to fill an
+    // empty list. Once the list has entries it takes the outline, so the
+    // main copy button stays the one filled button above the tabs; a list
+    // it cannot write to never fills it.
+    if (config.leading) {
+      const lead = isEmpty && !readOnly;
+      config.leading.classList.toggle('btn--primary', lead);
+      config.leading.classList.toggle('btn--secondary', !lead);
+    }
     exportBtn.hidden = isEmpty;
+    if (documentBtn) documentBtn.hidden = isEmpty;
     tools.hidden = isEmpty && empty !== null && !empty.hidden;
+    if (isEmpty) tools.open = true;
+    else if (wasEmpty && !tools.contains(document.activeElement)) tools.open = false;
+    wasEmpty = isEmpty;
 
     message.hidden = true;
     if (problem !== null) {
@@ -473,6 +591,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     }
     const seeded = store.hasSeeded();
     starterBtn.textContent = seeded ? config.starter.removeLabel : config.starter.addLabel;
+    starterBtn.hidden = !seeded && config.starter.missing() === 0;
     starterHint.hidden = !seeded;
     syncStatus();
 
@@ -500,29 +619,40 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
   });
 
   // ------------------------------------------------------- starter set
+  const withNextStep = (done: string): string => (config.nextStep ? `${done}. ${config.nextStep}` : done);
+  const addStarter = (): void => {
+    const added = config.starter.add();
+    report(added === 0 ? config.starter.alreadyAdded : withNextStep(`Added ${count(added)}`));
+  };
   starterBtn.addEventListener('click', () => {
     if (store.hasSeeded()) {
       const removed = store.removeSeeded();
-      report(`Removed ${count(removed)}. Ones you edited stay.`);
+      report(`Removed ${count(removed)}. Kept the ${noun.many} you edited.`);
       // With nothing left the button may be gone: land on what shows.
       if (starterBtn.closest('[hidden]')) focusFirst();
     } else {
-      config.starter.add();
+      addStarter();
     }
   });
 
   // ------------------------------------------------------ export / import
-  const doExport = (): void => {
-    const blob = new Blob([store.exportJson()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
+  const download = (text: string, type: string, fileName: string): void => {
+    const url = URL.createObjectURL(new Blob([text], { type }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = config.exportFileName;
+    link.download = fileName;
     link.click();
     URL.revokeObjectURL(url);
-    report(`Exported ${count(store.get().length)} to ${config.exportFileName}`);
+    report(`Exported ${count(store.get().length)} to ${fileName}`);
   };
+  const doExport = (): void => download(store.exportJson(), 'application/json', config.exportFileName);
   exportBtn.addEventListener('click', doExport);
+  const { documentExport } = config;
+  if (documentBtn && documentExport) {
+    documentBtn.addEventListener('click', () =>
+      download(documentExport.build(store.get()), documentExport.type, documentExport.fileName),
+    );
+  }
 
   let importOpener: HTMLElement = importBtn;
   const chooseFile = (opener: HTMLElement): void => {
@@ -557,27 +687,21 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     heading.textContent = `Import ${noun.many}`;
     form.setAttribute('aria-labelledby', heading.id);
 
-    const radios = document.createElement('fieldset');
-    radios.className = 'library-form__field';
-    const legend = document.createElement('legend');
-    legend.className = 'library-form__label';
-    legend.textContent = 'Duplicates of what you have';
-    radios.appendChild(legend);
-    const strategies: { value: ImportStrategy; label: string }[] = [
-      { value: 'skip', label: 'Skip them' },
-      { value: 'keep-both', label: 'Keep both copies' },
-      { value: 'replace', label: `Replace all my ${noun.many}` },
-    ];
-    strategies.forEach(({ value, label }, index) => {
-      const row = document.createElement('label');
-      row.className = 'library-form__radio';
-      const radio = document.createElement('input');
-      radio.type = 'radio';
-      radio.name = `${id}-import-strategy`;
-      radio.value = value;
-      radio.checked = index === 0;
-      row.append(radio, document.createTextNode(` ${label}`));
-      radios.appendChild(row);
+    const held = store.get().length;
+    const radios = radioGroup<ImportStrategy>({
+      name: `${id}-import-strategy`,
+      // A clash is the same content in the Library and the same trigger in
+      // Shortcuts; the summary above the choices says which.
+      legend: `${noun.many[0]!.toUpperCase()}${noun.many.slice(1)} you already have`,
+      choices: [
+        { value: 'skip', label: 'Skip them' },
+        { value: 'keep-both', label: 'Keep both copies' },
+        {
+          value: 'replace',
+          label: `Replace all my ${noun.many}`,
+          ...(held > 0 ? { warning: `Deletes your ${count(held)} first` } : {}),
+        },
+      ],
     });
 
     const confirm = document.createElement('button');
@@ -590,11 +714,9 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     exportFirst.hidden = true;
     exportFirst.addEventListener('click', doExport);
 
-    const chosen = (): ImportStrategy =>
-      (form.querySelector<HTMLInputElement>(`input[name="${id}-import-strategy"]:checked`)?.value ??
-        'skip') as ImportStrategy;
+    const chosen = radios.value;
     let replaceArmed = false;
-    radios.addEventListener('change', () => {
+    radios.element.addEventListener('change', () => {
       exportFirst.hidden = chosen() !== 'replace' || store.get().length === 0;
       replaceArmed = false;
       confirm.textContent = importLabel;
@@ -612,13 +734,15 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
         announce(`Replacing removes all ${count(current)}. Press the button again to confirm.`);
         return;
       }
-      const { result, skipped, note } = plan.run(strategy, form);
+      const { result, skipped, note } = plan.run(strategy);
       closeForm();
       const first =
         strategy === 'replace'
           ? `Replaced your ${noun.many}: ${count(result.added)} imported, ${result.removed} removed`
           : `Imported ${count(result.added)}`;
-      report(`${first}${skipped > 0 ? `, skipped ${skipped}` : ''}.${note}`);
+      const done = `${first}${skipped > 0 ? `, skipped ${skipped}` : ''}`;
+      // A note already makes this two sentences; a third would not fit the line.
+      report(note ? `${done}.${note}` : withNextStep(done));
     });
     cancel.addEventListener('click', () => closeForm());
     form.addEventListener('keydown', (event: KeyboardEvent) => {
@@ -635,7 +759,7 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     const summary = document.createElement('p');
     summary.className = 'library-panel__summary';
     summary.textContent = `${fileName} holds ${count(imported.length)}.${plan.summary ? ` ${plan.summary}` : ''}`;
-    form.append(heading, summary, radios, ...plan.parts, row);
+    form.append(heading, summary, radios.element, ...plan.parts, row);
     showForm(form, importOpener);
     queueMicrotask(() => form.querySelector('input')?.focus());
   };
@@ -682,5 +806,6 @@ export function createEntryListView<E extends StoredEntry>(config: EntryListConf
     rowButton,
     openEdit,
     chooseFile,
+    addStarter,
   };
 }

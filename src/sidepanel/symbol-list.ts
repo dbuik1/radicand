@@ -10,6 +10,7 @@
  * description, and the glyph and the LaTeX are decorative and hidden from
  * assistive technology.
  */
+import { writeGlyph } from './glyph';
 
 /** The shape both lists share; the search adds library fields of its own. */
 export interface ListEntry {
@@ -58,6 +59,24 @@ export interface OptionSpec {
   labelIsCommand?: boolean;
 }
 
+/**
+ * A template's command as the row shows it: the command it starts with
+ * (`\int` for `\int_{#?}^{#?}`, `\begin{cases}` for a cases grid), since
+ * the placeholders say nothing a reader can type. A template that starts
+ * with none is shown without its placeholders (`^` for a superscript).
+ */
+export function shownCommand(latex: string): string {
+  if (!latex.includes('#?')) return latex;
+  const delimiter = '(?:\\\\[a-zA-Z]+|\\\\?.)';
+  const lead = new RegExp(`^\\\\(?:begin\\{[a-z*]+\\}|left${delimiter}|[a-zA-Z]+)`).exec(latex)?.[0];
+  if (lead !== undefined) {
+    // A bracket pair names both ends: \left( \right).
+    const right = lead.startsWith('\\left') ? new RegExp(`\\\\right${delimiter}$`).exec(latex)?.[0] : undefined;
+    return right === undefined ? lead : `${lead} ${right}`;
+  }
+  return latex.replaceAll('#?', '').replace(/\{\}/g, '');
+}
+
 /** Render LaTeX into a row's glyph slot, best effort (never throws). */
 function renderLatexInto(target: HTMLElement, latex: string): void {
   void import('mathlive')
@@ -87,18 +106,21 @@ export function createOption(spec: OptionSpec): HTMLLIElement {
     glyph.classList.add('symbol-list__glyph--rendered');
     renderLatexInto(glyph, spec.glyphLatex);
   } else {
-    glyph.textContent = spec.glyph ?? '';
+    writeGlyph(glyph, spec.glyph ?? '');
   }
 
   const name = document.createElement('span');
   name.className = 'symbol-list__name';
   if (spec.labelIsCommand === true) name.classList.add('symbol-list__name--command');
   name.textContent = spec.label;
+  // A long name ends in an ellipsis so every row is one line; the pointer
+  // still finds it whole here, and the option's label carries it whole.
+  name.title = spec.label;
 
   const command = document.createElement('span');
   command.className = 'symbol-list__cmd';
   command.setAttribute('aria-hidden', 'true');
-  command.textContent = spec.command ?? '';
+  command.textContent = shownCommand(spec.command ?? '');
 
   option.append(glyph, name, command);
   return option;

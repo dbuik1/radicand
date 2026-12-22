@@ -12,7 +12,7 @@
  *
  * Environment knobs (both optional): PROTOS overrides the prototypes kept
  * per class (default 4); BENCH_N the held-out drawings benchmarked per
- * class (default 6 – the published figures used BENCH_N=4).
+ * class (default 4, as in `npm run draw:benchmark`).
  *
  * (the folder must hold detexify.sql.gz and symbols.json, as published at
  * github.com/kirel/detexify-data).
@@ -28,7 +28,7 @@
  * 3. Picks PROTOTYPES_PER_CLASS representative drawings per class –
  *    the medoid first, then greedy farthest-point coverage – using the
  *    app's own $P cloud distance.
- * 4. Benchmarks the app's own matcher (draw/matcher.ts) on the held-out
+ * 4. Benchmarks the app's own recognise() (draw/matcher.ts) on the held-out
  *    drawings and prints per-rank accuracy
  *    plus the score distributions the runtime thresholds are calibrated
  *    from.
@@ -41,7 +41,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { convertLatexToMarkup } from 'mathlive';
 import { toCloud, cloudDistance } from '../src/sidepanel/draw/recogniser.ts';
-import { groupAdjacently } from '../src/sidepanel/draw/matching-policy.ts';
 import { createMatcher } from '../src/sidepanel/draw/matcher.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -369,33 +368,39 @@ for (const store of kept) {
 entries.sort((a, b) => (a.c < b.c ? -1 : a.c > b.c ? 1 : 0)); // codepoint order – locale-independent
 
 console.log('benchmarking on held-out human drawings…');
-const { rank: match } = createMatcher(entries);
+const matcher = createMatcher(entries);
+const match = matcher.rank;
+// The same protocol as `npm run draw:benchmark`: the app's recognise(), so a
+// drawing rejected as no close match is a miss, and the first BENCH_N
+// held-out drawings per class.
+const BENCH_N = Number(process.env.BENCH_N ?? 4);
 const benchmarkedClasses = new Set();
 let total = 0;
 let top1 = 0;
 let top3 = 0;
 let top5 = 0;
+let noMatch = 0;
 const correctScores = [];
 const wrongScores = [];
 const correctMargins = [];
 const wrongMargins = [];
 for (const store of kept) {
-  for (const strokes of store.test.slice(0, Number(process.env.BENCH_N ?? 6))) {
-    const ranked = match(strokes);
-    if (ranked.length === 0) continue;
+  for (const strokes of store.test.slice(0, BENCH_N)) {
     total++;
     benchmarkedClasses.add(store.meta.latex);
-    // Top-k describes the displayed list, where grouped classes sit
-    // adjacently; score and margin stats stay on the raw ranking.
-    const rank = groupAdjacently(ranked, (r) => r.latex).findIndex(
-      (r) => r.latex === store.meta.latex,
-    );
+    const { candidates } = matcher.recognise(strokes);
+    if (candidates.length === 0) {
+      noMatch++;
+      continue;
+    }
+    const rank = candidates.findIndex((r) => r.latex === store.meta.latex);
     if (rank === 0) top1++;
     if (rank >= 0 && rank < 3) top3++;
     if (rank >= 0 && rank < 5) top5++;
-    (rank === 0 ? correctScores : wrongScores).push(ranked[0].score);
-    const runner = ranked.find((r) => r.score > ranked[0].score + 1e-9);
-    if (runner) (rank === 0 ? correctMargins : wrongMargins).push(runner.score - ranked[0].score);
+    const best = candidates[0];
+    (rank === 0 ? correctScores : wrongScores).push(best.score);
+    const runner = candidates.find((r) => r.score > best.score + 1e-9);
+    if (runner) (rank === 0 ? correctMargins : wrongMargins).push(runner.score - best.score);
   }
 }
 const pct = (a, p) => {
@@ -403,8 +408,9 @@ const pct = (a, p) => {
   return b[Math.floor(p * (b.length - 1))]?.toFixed(2);
 };
 console.log(
-  `held-out accuracy over ${total} drawings, ${benchmarkedClasses.size} of ${entries.length} classes: ` +
-    `top-1 ${((100 * top1) / total).toFixed(1)}%  top-3 ${((100 * top3) / total).toFixed(1)}%  top-5 ${((100 * top5) / total).toFixed(1)}%`,
+  `held-out accuracy over ${total} drawings (BENCH_N=${BENCH_N}), ${benchmarkedClasses.size} of ${entries.length} classes: ` +
+    `top-1 ${((100 * top1) / total).toFixed(1)}%  top-3 ${((100 * top3) / total).toFixed(1)}%  top-5 ${((100 * top5) / total).toFixed(1)}%  ` +
+    `no close match ${((100 * noMatch) / total).toFixed(1)}%`,
 );
 console.log(
   `winning score when correct: p50 ${pct(correctScores, 0.5)} p90 ${pct(correctScores, 0.9)} | when wrong: p10 ${pct(wrongScores, 0.1)} p50 ${pct(wrongScores, 0.5)}`,

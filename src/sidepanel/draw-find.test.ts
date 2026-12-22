@@ -145,6 +145,31 @@ describe('draw-to-find', () => {
     expect(options[0]!.classList.contains('draw-find__option--best')).toBe(true);
   });
 
+  it('lays the matches out as tiles, the caption naming the chosen one in place of the status', async () => {
+    const { load } = fakeRecogniser(
+      recognition(
+        [FOR_ALL, candidate('\\Lambda', 'Greek capital letter lambda', 'Λ', 1.9)],
+        { confident: true },
+      ),
+    );
+    const { toggle, surface, status, listbox } = mount(load);
+    toggle.click();
+    drawStroke(surface);
+    await tick();
+
+    expect(listbox.getAttribute('aria-orientation')).toBe('horizontal');
+    const caption = listbox.parentElement!.querySelector<HTMLElement>('.draw-find__caption')!;
+    expect(caption.hidden).toBe(false);
+    expect(caption.getAttribute('aria-hidden')).toBe('true');
+    expect(caption.textContent).toBe('For all\\forall');
+    // The status still announces, off screen: on screen it would repeat the caption.
+    expect(status.textContent).toBe('Best match: For all');
+    expect(status.classList.contains('draw-find__status--offscreen')).toBe(true);
+
+    listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    expect(caption.textContent).toBe('Greek capital letter lambda\\Lambda');
+  });
+
   it('nudges towards more strokes while the match is weak, announcing the best', async () => {
     const { load } = fakeRecogniser(
       recognition(
@@ -177,6 +202,16 @@ describe('draw-to-find', () => {
     expect(undoBtn.disabled).toBe(true);
   });
 
+  it('names the text search when recognition cannot load', async () => {
+    const { toggle, surface, status } = mount(() => Promise.resolve(null));
+
+    toggle.click();
+    drawStroke(surface);
+    await tick();
+
+    expect(status.textContent).toBe('Drawing recognition is unavailable – search by name instead (Ctrl+/)');
+  });
+
   it('says there is no close match and hands over to the text search', async () => {
     const { load } = fakeRecogniser(recognition([]));
     const { toggle, surface, status, region, onSearchInstead } = mount(load);
@@ -185,7 +220,7 @@ describe('draw-to-find', () => {
     drawStroke(surface);
     await tick();
 
-    expect(status.textContent).toBe('No close match');
+    expect(status.textContent).toBe('No close match – add a stroke, or search by name (Ctrl+/)');
     region.querySelector<HTMLButtonElement>('.draw-find__search-instead')!.click();
     expect(onSearchInstead).toHaveBeenCalledTimes(1);
   });
@@ -199,20 +234,22 @@ describe('draw-to-find', () => {
     const searchInstead = region.querySelector<HTMLButtonElement>('.draw-find__search-instead')!;
     expect(searchInstead.hidden).toBe(false);
     expect(searchInstead.disabled).toBe(false);
-    expect(searchInstead.closest('.draw-find__controls')).not.toBeNull();
+    // One row with the ink controls, so it never sits alone on a line.
+    expect(searchInstead.parentElement?.className).toBe('draw-find__controls');
+    expect(searchInstead.parentElement?.lastElementChild).toBe(searchInstead);
     expect(searchInstead.textContent).toMatch(/^Search instead/);
     expect(searchInstead.title).toMatch(/Ctrl\+\/|Cmd\+\//);
-    expect(surface.getAttribute('aria-label')).toBe('Drawing area');
+    expect(surface.getAttribute('aria-label')).toBe('Draw a symbol');
     const description = surface
       .getAttribute('aria-describedby')!
       .split(' ')
       .map((id) => document.getElementById(id)!.textContent)
       .join(' ');
-    expect(description).toContain('Draw a symbol');
+    expect(description).not.toContain('Draw a symbol');
     expect(description).toMatch(/Search instead ?(Ctrl\+\/|Cmd\+\/)/);
   });
 
-  it('Undo stroke steps back; Clear returns to the empty state', async () => {
+  it('Undo stroke steps back; Clear drawing returns to the empty state', async () => {
     const { load, recognise } = fakeRecogniser(recognition([FOR_ALL], { confident: true }));
     const { toggle, surface, status, listbox } = mount(load);
     toggle.click();

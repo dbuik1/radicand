@@ -131,6 +131,20 @@ describe('service worker: the toolbar icon opens the chosen surface', () => {
     expect(sidePanelOpen).toHaveBeenCalledWith({ windowId: 3 });
   });
 
+  it('flips the tabs flag of a record saved before 1.2.0 with its current meaning', async () => {
+    await load();
+    // 1.1.0 saved this for a user who hid the symbol palette: the tabs are
+    // still on screen, so the shortcut hides them.
+    stored.settings = { theme: 'dark', parts: { moreMenu: true, symbols: false, symbolSearch: true } };
+    (listeners.command as (c: string, tab: object) => void)('toggle-symbols', { windowId: 3 });
+    await settled();
+    const set = (chrome.storage.sync.set as ReturnType<typeof vi.fn>).mock.calls[0]![0] as {
+      settings: { theme: string; parts: Record<string, boolean> };
+    };
+    expect(set.settings.theme).toBe('dark');
+    expect(set.settings.parts).toEqual({ symbols: false, symbolSearch: false, symbolCategories: false });
+  });
+
   it('focuses an editor tab already open instead of opening another', async () => {
     await load('tab');
     getContexts.mockResolvedValue([{ tabId: 7, windowId: 2 }]);

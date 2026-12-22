@@ -40,25 +40,27 @@ describe('trailingStructure', () => {
 describe('removeFocusedScript', () => {
   const PH = '\\placeholder{}';
 
-  it('removes the focused limit first (rank 0 = top limit for an integral)', () => {
+  it('removes the focused limit first (rank 0 = bottom limit for an integral)', () => {
     const full = `\\int_{${PH}}^{${PH}}`;
-    // Just-created integral: the top limit (superscript) is focused → rank 0.
-    const noSup = removeFocusedScript(full, 0);
-    expect(noSup).toBe(`\\int_{${PH}}`);
-    const bare = removeFocusedScript(noSup!, 0);
+    // Just-created integral: the bottom limit (subscript) is focused → rank 0.
+    const noSub = removeFocusedScript(full, 0);
+    expect(noSub).toBe(`\\int^{${PH}}`);
+    const bare = removeFocusedScript(noSub!, 0);
     expect(bare).toBe('\\int');
     expect(removeFocusedScript(bare!, 0)).toBeNull(); // bare operator: delete whole
   });
 
-  it('removes the bottom limit first when it is focused (rank 1)', () => {
-    // Tab to the lower limit → rank 1 → subscript removed first.
-    expect(removeFocusedScript(`\\int_{${PH}}^{${PH}}`, 1)).toBe(`\\int^{${PH}}`);
+  it('removes the top limit first when it is focused (rank 1)', () => {
+    // Tab to the upper limit → rank 1 → superscript removed first.
+    expect(removeFocusedScript(`\\int_{${PH}}^{${PH}}`, 1)).toBe(`\\int_{${PH}}`);
   });
 
   it('handles single-script operators and script templates', () => {
     expect(removeFocusedScript(`\\lim_{${PH}}`, 0)).toBe('\\lim');
     expect(removeFocusedScript(`${PH}^{${PH}}`, 1)).toBe(PH);
+    // A placeholder base comes first: base, subscript, superscript.
     expect(removeFocusedScript(`${PH}_{${PH}}^{${PH}}`, 1)).toBe(`${PH}^{${PH}}`);
+    expect(removeFocusedScript(`${PH}_{${PH}}^{${PH}}`, 2)).toBe(`${PH}_{${PH}}`);
   });
 
   it('returns null for structures without scripts (deleted whole)', () => {

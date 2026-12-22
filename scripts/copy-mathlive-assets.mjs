@@ -8,7 +8,9 @@
  * - MathLive's KaTeX fonts and optional keypress sounds
  *   (`fontsDirectory` / `soundsDirectory`).
  * - Speech Rule Engine's locale "mathmaps". We ship only English
- *   (`base.json` + `en.json`) to keep the bundle lean – the UI is en-GB.
+ *   (`base.json` + `en.json`) to keep the bundle lean – the UI is en-GB –
+ *   plus `nemeth.json` for Nemeth braille, fetched only when the source
+ *   view shows braille.
  *
  * The same run writes `public/THIRD-PARTY-NOTICES.txt`: every third-party
  * component that reaches `dist/` (MathLive, the KaTeX fonts, STIX Two Math, Inter,
@@ -46,11 +48,11 @@ for (const { from, to } of dirJobs) {
   console.log(`copied ${from} -> ${to}`);
 }
 
-/** Selected SRE locale maps (English only). */
+/** Selected SRE locale maps: English speech and Nemeth braille. */
 const sreMaps = resolve(root, 'public', 'sre', 'mathmaps');
 await rm(sreMaps, { recursive: true, force: true });
 await mkdir(sreMaps, { recursive: true });
-for (const file of ['base.json', 'en.json']) {
+for (const file of ['base.json', 'en.json', 'nemeth.json']) {
   const from = resolve(sre, 'lib', 'mathmaps', file);
   await cp(from, resolve(sreMaps, file));
   console.log(`copied ${from} -> ${resolve(sreMaps, file)}`);

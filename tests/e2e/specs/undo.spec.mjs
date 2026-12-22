@@ -10,7 +10,7 @@ export async function undoRestoresPeeledLimit(page) {
   await insertTemplate(page, '\\int_{#?}^{#?}');
   assertEqual(await latex(page), `\\int_{${PH}}^{${PH}}`, 'after insert');
   await backspace(page);
-  assertEqual(await latex(page), `\\int_{${PH}}`, 'after backspace (peel)');
+  assertEqual(await latex(page), `\\int^{${PH}}`, 'after backspace (peel)');
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(50);
   assertEqual(await latex(page), `\\int_{${PH}}^{${PH}}`, 'after Ctrl+Z restores full template');

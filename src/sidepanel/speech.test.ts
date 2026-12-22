@@ -15,10 +15,18 @@ import {
 vi.mock('speech-rule-engine', () => {
   throw new Error('unavailable in this test');
 });
-import { DEFAULT_SETTINGS } from './settings';
+import { DEFAULT_SETTINGS, updateSettings } from './settings';
+import { shareSpeechRules } from './speech';
 import type { Settings } from '../types';
 
 const base: Settings = { ...DEFAULT_SETTINGS };
+
+/** A voice as the browser lists it. */
+function voice(name: string, lang: string, localService: boolean, isDefault = false) {
+  return { name, lang, localService, default: isDefault, voiceURI: name } as SpeechSynthesisVoice;
+}
+const LOCAL_GB = voice('Daniel', 'en-GB', true);
+const REMOTE_GB = voice('Google UK English Female', 'en-GB', false);
 
 describe('speechEngineOptions', () => {
   it('uses the clearspeak domain with default style', () => {
@@ -112,6 +120,7 @@ describe('speakAloud lifecycle', () => {
   class FakeUtterance {
     text: string;
     lang = '';
+    rate = 1;
     voice: unknown = null;
     private handlers = new Map<string, Handler[]>();
     constructor(text: string) {
@@ -132,7 +141,7 @@ describe('speakAloud lifecycle', () => {
     vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
     vi.stubGlobal('speechSynthesis', {
       cancel: vi.fn(),
-      getVoices: () => [],
+      getVoices: () => [LOCAL_GB],
       speak: (utterance: FakeUtterance) => utterances.push(utterance),
     });
   });
@@ -199,5 +208,131 @@ describe('speakAloud lifecycle', () => {
     await speak();
     expect(events).toEqual(['error']);
     stop();
+  });
+});
+
+/**
+ * Read aloud never hands maths to a remote voice: those send the text to a
+ * server. Only voices with `localService` are used, and with none the
+ * panel is told instead of the browser choosing one.
+ */
+describe('speakAloud voice choice', () => {
+  type Handler = () => void;
+  interface Spoken {
+    text: string;
+    voice: SpeechSynthesisVoice | null;
+    lang: string;
+    rate: number;
+  }
+  let spoken: Spoken[] = [];
+  let voices: SpeechSynthesisVoice[] = [];
+  let voicesChanged: Handler[] = [];
+
+  class FakeUtterance {
+    lang = '';
+    rate = 1;
+    voice: SpeechSynthesisVoice | null = null;
+    constructor(public text: string) {}
+    addEventListener(): void {}
+  }
+
+  const speak = () => speakAloud('<math><mi>x</mi></math>', () => 'x');
+
+  beforeEach(() => {
+    spoken = [];
+    voicesChanged = [];
+    voices = [];
+    vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
+    vi.stubGlobal('speechSynthesis', {
+      cancel: vi.fn(),
+      getVoices: () => voices,
+      speak: (utterance: Spoken) => spoken.push(utterance),
+      addEventListener: (_type: string, handler: Handler) => voicesChanged.push(handler),
+      removeEventListener: (_type: string, handler: Handler) => {
+        voicesChanged = voicesChanged.filter((h) => h !== handler);
+      },
+    });
+  });
+
+  afterEach(async () => {
+    stopSpeaking();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    await updateSettings({ speechVoice: '', speechRate: 1 });
+  });
+
+  it('uses a local voice even when a remote one is listed first', async () => {
+    voices = [REMOTE_GB, LOCAL_GB];
+    await speak();
+    expect(spoken).toHaveLength(1);
+    expect(spoken[0]!.voice).toBe(LOCAL_GB);
+    expect(spoken[0]!.lang).toBe('en-GB');
+  });
+
+  it('sends nothing and reports no-voice when every voice is remote', async () => {
+    voices = [REMOTE_GB, voice('Google US English', 'en-US', false)];
+    const events: SpeechEvent[] = [];
+    const states: boolean[] = [];
+    const stopEvents = onSpeechEvent((event) => events.push(event));
+    const stopStates = onSpeakingChange((speaking) => states.push(speaking));
+    await speak();
+    expect(spoken).toEqual([]);
+    expect(events).toEqual(['no-voice']);
+    expect(states).toEqual([]);
+    stopEvents();
+    stopStates();
+  });
+
+  it('waits for the voice list to load before choosing', async () => {
+    const pending = speak();
+    await vi.waitFor(() => expect(voicesChanged).toHaveLength(1));
+    voices = [LOCAL_GB];
+    for (const handler of voicesChanged) handler();
+    await pending;
+    expect(spoken[0]!.voice).toBe(LOCAL_GB);
+    expect(voicesChanged).toEqual([]);
+  });
+
+  it('reports no-voice when the list stays empty', async () => {
+    vi.useFakeTimers();
+    const events: SpeechEvent[] = [];
+    const stop = onSpeechEvent((event) => events.push(event));
+    const pending = speak();
+    await vi.advanceTimersByTimeAsync(2000);
+    await pending;
+    expect(spoken).toEqual([]);
+    expect(events).toEqual(['no-voice']);
+    stop();
+  });
+
+  it('uses the voice and rate chosen in Settings', async () => {
+    const karen = voice('Karen', 'en-AU', true);
+    voices = [LOCAL_GB, karen];
+    await updateSettings({ speechVoice: 'Karen', speechRate: 1.6 });
+    await speak();
+    expect(spoken[0]!.voice).toBe(karen);
+    expect(spoken[0]!.rate).toBe(1.6);
+  });
+
+  it('falls back to the automatic voice when the chosen one is remote or missing', async () => {
+    voices = [REMOTE_GB, LOCAL_GB];
+    await updateSettings({ speechVoice: REMOTE_GB.voiceURI });
+    await speak();
+    expect(spoken[0]!.voice).toBe(LOCAL_GB);
+  });
+
+  it("routes the field's own speak commands through the local voice", async () => {
+    voices = [REMOTE_GB, LOCAL_GB];
+    const host = {
+      textToSpeechRules: 'mathlive',
+      textToSpeechRulesOptions: {},
+      textToSpeechMarkup: '',
+      speakHook: (_text: string): void => undefined,
+    };
+    shareSpeechRules(host);
+    host.speakHook("'X' squared");
+    await vi.waitFor(() => expect(spoken).toHaveLength(1));
+    expect(spoken[0]!.voice).toBe(LOCAL_GB);
+    expect(spoken[0]!.text).toBe('X squared');
   });
 });

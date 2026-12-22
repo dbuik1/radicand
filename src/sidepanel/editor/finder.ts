@@ -19,10 +19,10 @@ import { announce } from '../a11y';
 import { SEARCH_SHORTCUT_LABEL } from '../shortcut-labels';
 import { createOption, setActiveOption } from '../symbol-list';
 import { loadCommandCandidates } from './command-index';
-import { matchCommands } from './command-match';
+import { MAX_SUGGESTIONS, matchCommands } from './command-match';
 import { readTypedCommand } from './typed-command';
 import type { CommandCandidate } from './command-match';
-import type { EditorTriggers, TriggerEntry } from './index';
+import type { EditorTriggers, FinderInsertListener, TriggerEntry } from './contracts';
 
 /**
  * The empty state, seen and heard. It points at the way in that does not
@@ -33,9 +33,6 @@ const NO_MATCH = `No matching command – ${SEARCH_SHORTCUT_LABEL} searches by d
 
 /** How long the list must sit still before its size is announced. */
 const ANNOUNCE_DELAY_MS = 400;
-
-/** A symbol the finder has just inserted; the host keeps the recent list. */
-export type FinderInsertListener = (symbol: { glyph: string; label: string; latex: string }) => void;
 
 /**
  * The user's own trigger as a finder row: the trigger where the command
@@ -84,7 +81,7 @@ export function createCommandFinder(
   listbox.id = 'command-finder-listbox';
   listbox.className = 'symbol-list command-finder__list';
   listbox.setAttribute('role', 'listbox');
-  listbox.setAttribute('aria-label', 'Matching commands');
+  listbox.setAttribute('aria-label', 'Command list');
   listbox.hidden = true;
 
   const empty = document.createElement('p');
@@ -92,10 +89,18 @@ export function createCommandFinder(
   empty.textContent = NO_MATCH;
   empty.hidden = true;
 
-  root.append(listbox, empty);
+  // "6 of 14" under a list cut short, so it is plain that more commands
+  // match and typing on narrows them. For the eye: the count is announced.
+  const count = document.createElement('p');
+  count.className = 'command-finder__count';
+  count.setAttribute('aria-hidden', 'true');
+  count.hidden = true;
+
+  root.append(listbox, empty, count);
 
   let candidates: CommandCandidate[] | null = null;
   let results: CommandCandidate[] = [];
+  let total = 0;
   let activeIndex = 0;
   let renderedFor = ' '; // a query no keystroke can produce
   let dismissedQuery: string | null = null;
@@ -113,6 +118,7 @@ export function createCommandFinder(
     listbox.hidden = true;
     listbox.replaceChildren();
     empty.hidden = true;
+    count.hidden = true;
   };
 
   const insert = (candidate: CommandCandidate): void => {
@@ -126,13 +132,15 @@ export function createCommandFinder(
       mf.insert(candidate.latex, { focus: true, selectionMode: 'placeholder' });
       mf.executeCommand('scrollIntoView');
     }
-    if (candidate.triggerId !== undefined) {
-      triggers?.recordUse(candidate.triggerId);
-    } else if (candidate.glyph !== '' && onInserted) {
-      onInserted({ glyph: candidate.glyph, label: candidate.label, latex: candidate.latex });
-    }
     clearTimeout(announceTimer);
-    announce(`Inserted ${candidate.label}${wrapped ? ' around the selection' : ''}`);
+    if (candidate.triggerId !== undefined && triggers !== undefined) {
+      triggers.inserted({ id: candidate.triggerId, name: candidate.label }, wrapped);
+    } else {
+      if (candidate.glyph !== '' && onInserted) {
+        onInserted({ glyph: candidate.glyph, label: candidate.label, latex: candidate.latex });
+      }
+      announce(`Inserted ${candidate.label}`);
+    }
     close();
   };
 
@@ -144,6 +152,8 @@ export function createCommandFinder(
 
   const render = (query: string): void => {
     const names = results.map((result) => result.name).join(' ');
+    count.hidden = total <= results.length;
+    count.textContent = `${results.length} of ${total}`;
     if (names === renderedFor) {
       // Same suggestions as the last keystroke produced: leave the nodes
       // alone. Replacing nodes under a held arrow key flashes the list and
@@ -205,7 +215,9 @@ export function createCommandFinder(
       return;
     }
     const own = triggers ? triggers.list().map(triggerCandidate) : [];
-    results = matchCommands(query, own.length === 0 ? candidates : [...own, ...candidates]);
+    const pool = own.length === 0 ? candidates : [...own, ...candidates];
+    results = matchCommands(query, pool);
+    total = results.length < MAX_SUGGESTIONS ? results.length : matchCommands(query, pool, Infinity).length;
     render(query);
     clearTimeout(announceTimer);
     announceTimer = setTimeout(() => {
@@ -213,7 +225,7 @@ export function createCommandFinder(
       announce(
         results.length === 0
           ? NO_MATCH
-          : `${results.length} suggestion${results.length === 1 ? '' : 's'}`,
+          : `${results.length} command${results.length === 1 ? '' : 's'}`,
       );
     }, ANNOUNCE_DELAY_MS);
   };

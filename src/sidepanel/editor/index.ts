@@ -15,7 +15,7 @@
  * through {@link EditorOptions}, so the field mounts without them.
  */
 import { MathfieldElement } from 'mathlive';
-import type { OutputFormat } from '../../types';
+import type { TextFormat } from '../../types';
 import { assetUrl } from '../runtime';
 import { getSettings, onSettingsChange } from '../settings';
 import { announce } from '../a11y';
@@ -32,8 +32,11 @@ import { installAccentClickRedirect, installLimitArrowKeys } from './navigation'
 import { installMatrixKeys } from './matrix';
 import { depthAtOffset } from './offsets';
 import { createCommandFinder } from './finder';
+import { drawRadicalSign } from './radical-sign';
 import { installSelectionCapture, wrapIntoFirstSlot } from './selection-wrap';
-import type { FinderInsertListener } from './finder';
+import type { EditorTriggers, FinderInsertListener } from './contracts';
+
+export type { EditorTriggers, TriggerEntry, UserEntry } from './contracts';
 
 const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 
@@ -71,7 +74,7 @@ export interface EditorController {
   /** The underlying custom element (already mounted). */
   readonly element: MathfieldElement;
   /** Current value in a requested export format. */
-  getValue(format: OutputFormat): string;
+  getValue(format: TextFormat): string;
   /** Raw LaTeX, convenient for round-tripping. */
   getLatex(): string;
   /** MathLive's spoken-text string (used as a speech fallback source). */
@@ -87,6 +90,13 @@ export interface EditorController {
    * grid cost one keypress each (Pearson AEE / MathType convention).
    */
   insert(latex: string, options?: { focus?: boolean }): void;
+  /**
+   * Insert a library formula's or shortcut's body as `insert` does, except
+   * that a selection in the field goes into the body's first empty slot,
+   * as it does when the entry's `\`-trigger is typed. Returns whether it
+   * wrapped the selection.
+   */
+  insertEntry(body: string, options?: { focus?: boolean }): boolean;
   /** Whether the field currently holds an equation. */
   isEmpty(): boolean;
   /** Move keyboard focus into the field. */
@@ -99,31 +109,6 @@ export interface EditorController {
    * edited, so a half-typed `\frac` there is not rewritten mid-edit.
    */
   setAutoBoxEnabled(enabled: boolean): void;
-}
-
-/** A shortcut or library formula reached by typing its `\`-trigger. */
-export interface TriggerEntry {
-  id: string;
-  /** The letters typed after the `\`. */
-  trigger: string;
-  /** Announced as "Inserted <name>"; the finder's row label. */
-  name: string;
-  /** The LaTeX to insert, placeholders selected. */
-  body: string;
-  /** '; '-separated synonyms the finder matches by description. */
-  keywords?: string;
-}
-
-/** The host's `\`-trigger store, resolved by name as the user types. */
-export interface EditorTriggers {
-  /** Is `prefix` the start of at least one trigger? Keeps the buffer alive. */
-  isPrefix(prefix: string): boolean;
-  /** The entry for a fully typed trigger, or null when none matches. */
-  lookup(name: string): TriggerEntry | null;
-  /** Every trigger, for the finder's suggestions. */
-  list(): readonly TriggerEntry[];
-  /** Called once an entry has been inserted. */
-  recordUse(id: string): void;
 }
 
 export interface EditorOptions {
@@ -149,8 +134,8 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
   mf.setAttribute('aria-label', 'Equation');
   // `math` names the field as a mathematical expression; WAI-ARIA 1.2 keeps
   // its children exposed, so MathLive's focusable textbox stays reachable
-  // inside it. axe-core still reports nested-interactive here (see
-  // tests/a11y/known-issues.json).
+  // inside it. axe-core's role table still says otherwise, so the a11y run
+  // corrects it before scanning.
   mf.setAttribute('role', 'math');
 
   // Keep the in-extension experience focused and accessible: MathLive's
@@ -165,9 +150,10 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
   // thick `\;`.
   mf.mathModeSpace = '\\ ';
 
-  // Ctrl+C in the field puts the same LaTeX on the clipboard as Copy in
-  // LaTeX: MathLive's default wraps it in `$$ … $$`, which pastes as stray
-  // dollar signs everywhere but a TeX document.
+  // Ctrl+C in the field copies LaTeX tidied as Copy LaTeX tidies it, but
+  // never wrapped in delimiters, whatever Settings › Copy says: a selection
+  // is usually a fragment pasted back into an equation, where delimiters are
+  // stray characters. MathLive's default wraps it in `$$ … $$`.
   mf.onExport = (_mf, latex) => (getSettings().tidyBrackets ? stripRedundantFences(latex) : latex);
 
   // The rendered maths size is set by the `.math-field` font-size in CSS
@@ -182,14 +168,26 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
   const frame = document.createElement('div');
   frame.className = 'radical';
   host.appendChild(frame);
+  frame.appendChild(drawRadicalSign(frame));
   frame.appendChild(mf);
   // The frame is taller than a one-line equation; a press on the space
   // above or below the field belongs to the field.
   frame.addEventListener('pointerdown', (event) => {
     if (event.target !== frame) return;
     event.preventDefault();
-    mf.focus();
+    focusField();
   });
+
+  // MathLive's focus() moves DOM focus into the field only after 60 ms, and
+  // drops the request if focus has gone anywhere else by then – including
+  // the browser moving it off a control the same handler just hid (Escape
+  // in the quick search). Until then it also ignores further focus() calls.
+  // Focusing its keyboard sink directly moves focus at once, and MathLive
+  // takes that as the field being focused.
+  const focusField = (): void => {
+    mf.shadowRoot?.querySelector<HTMLElement>('.ML__keyboard-sink')?.focus();
+    mf.focus();
+  };
 
   // MathLive's internal keyboard sink (its hidden key-capture surface) ships
   // without an accessible name, which fails axe's aria-input-field-name.
@@ -216,6 +214,16 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
   // typing those letters literally. Commands are only created via an explicit
   // leading `\` (or the palette). `inlineShortcuts` throws if the field is not
   // yet mounted, so guard it.
+  // MathLive's context menu opens on a right-click but not from the
+  // keyboard, and offers inserts, colours and copy formats under other names
+  // than the palette and the Copy buttons. An empty menu keeps right-click
+  // from opening it, so every route to a command is one the panel shows.
+  try {
+    mf.menuItems = [];
+  } catch (error) {
+    console.error('Could not clear the context menu:', error);
+  }
+
   try {
     mf.inlineShortcuts = {};
   } catch (error) {
@@ -429,9 +437,7 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
       accept: (name) => {
         const entry = triggers.lookup(name);
         if (entry === null) return false;
-        const wrapped = insertTrigger(entry.body);
-        triggers.recordUse(entry.id);
-        announce(`Inserted ${entry.name}${wrapped ? ' around the selection' : ''}`);
+        triggers.inserted(entry, insertTrigger(entry.body));
         return true;
       },
     },
@@ -473,8 +479,18 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
     autoBoxTimer = setTimeout(boxTrailingStructure, getSettings().commandDelay);
   });
 
-  const getValue = (format: OutputFormat): string => {
+  const insertAtCaret = (latex: string, focus: boolean): void => {
+    if (focus) focusField();
+    mf.insert(latex, { focus, selectionMode: 'placeholder' });
+    // Keep the caret/inserted structure visible when the field has scrolled
+    // (e.g. inserting near the right edge of a long equation).
+    mf.executeCommand('scrollIntoView');
+  };
+
+  const getValue = (format: TextFormat): string => {
     if (format === 'mathml') return toMathMlDocument(mf.getValue('math-ml'));
+    if (format === 'asciimath') return mf.getValue('ascii-math');
+    if (format === 'typst') return mf.getValue('typst');
     return mf.getValue('latex');
   };
 
@@ -484,16 +500,18 @@ export function createEditor(host: HTMLElement, options: EditorOptions = {}): Ed
     getLatex: () => mf.getValue('latex'),
     getSpokenText: () => mf.getValue('spoken'),
     setLatex: (latex: string) => mf.setValue(latex),
-    insert: (latex: string, options?: { focus?: boolean }) => {
-      const focus = options?.focus ?? true;
-      if (focus) mf.focus();
-      mf.insert(latex, { focus, selectionMode: 'placeholder' });
-      // Keep the caret/inserted structure visible when the field has scrolled
-      // (e.g. inserting near the right edge of a long equation).
-      mf.executeCommand('scrollIntoView');
+    insert: (latex: string, options?: { focus?: boolean }) => insertAtCaret(latex, options?.focus ?? true),
+    insertEntry: (body: string, options?: { focus?: boolean }) => {
+      // Read from the field itself: a row or search pick has no `\`
+      // keystroke for the selection capture to see. The selection survives
+      // focus leaving the field, so a pick from the tabs still finds it.
+      const selected = mf.mode === 'math' && !mf.selectionIsCollapsed ? mf.getValue(mf.selection, 'latex') : '';
+      const wrapped = selected.trim() === '' ? null : wrapIntoFirstSlot(body, selected);
+      insertAtCaret(wrapped ?? body, options?.focus ?? true);
+      return wrapped !== null;
     },
     isEmpty: () => mf.getValue('latex').trim().length === 0,
-    focus: () => mf.focus(),
+    focus: focusField,
     onChange: (listener: () => void) => {
       mf.addEventListener('input', listener);
       return () => mf.removeEventListener('input', listener);

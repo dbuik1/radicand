@@ -5,7 +5,7 @@
  * writes use the async Clipboard API and provide the richest representation
  * appropriate to the format so paste targets get the best version.
  */
-import type { OutputFormat } from '../types';
+import type { LatexWrap, OutputFormat } from '../types';
 import type { EditorController } from './editor';
 import { report, setResultDisplay } from './a11y';
 import { stripRedundantFences } from './latex-clean';
@@ -15,7 +15,7 @@ import { COPY_SHORTCUT_KEYS, COPY_SHORTCUT_LABEL } from './shortcut-labels';
 interface FormatMeta {
   readonly id: OutputFormat;
   readonly label: string;
-  /** Spoken/announced confirmation, e.g. "Copied as MathML". */
+  /** The format's name in the copy confirmation, e.g. "Copied as MathML". */
   readonly announceName: string;
 }
 
@@ -24,6 +24,15 @@ const FORMATS: readonly FormatMeta[] = [
   { id: 'mathml', label: 'MathML', announceName: 'MathML' },
   { id: 'latex', label: 'LaTeX', announceName: 'LaTeX' },
 ];
+
+/** The opening and closing delimiter for each {@link LatexWrap}. */
+const LATEX_DELIMITERS: Record<LatexWrap, readonly [string, string]> = {
+  none: ['', ''],
+  dollar: ['$', '$'],
+  paren: ['\\(', '\\)'],
+  bracket: ['\\[', '\\]'],
+  'double-dollar': ['$$', '$$'],
+};
 
 /** A clipboard payload: always plain text, optionally a richer HTML variant. */
 export interface ClipboardPayload {
@@ -47,10 +56,12 @@ export function buildPayload(
     }
     case 'latex': {
       const latex = editor.getValue('latex');
-      // Tidy at the copy boundary only – the editor and the two-way source
-      // view keep MathLive's growing fences (see latex-clean.ts).
+      // Tidy and wrap at the copy boundary only – the editor and the two-way
+      // source view keep MathLive's growing fences (see latex-clean.ts).
+      const { tidyBrackets, latexWrap } = getSettings();
+      const [open, close] = LATEX_DELIMITERS[latexWrap];
       return {
-        plain: getSettings().tidyBrackets ? stripRedundantFences(latex) : latex,
+        plain: `${open}${tidyBrackets ? stripRedundantFences(latex) : latex}${close}`,
       };
     }
     default: {
@@ -85,16 +96,18 @@ export async function copyToClipboard(payload: ClipboardPayload): Promise<void> 
 }
 
 /**
- * A labelled `<select>` for choosing a format. Reused for the "Copy as" control
- * here and the "Show as" control in the source view. Keeps itself in sync if
- * the underlying setting changes elsewhere.
+ * A labelled `<select>` for choosing a format, used for "Show as" in the
+ * source view. Keeps itself in sync if the underlying setting changes
+ * elsewhere.
  */
-export function createFormatSelect(options: {
+export function createFormatSelect<T extends string>(options: {
   id: string;
   label: string;
-  formats: readonly OutputFormat[];
-  get: () => OutputFormat;
-  set: (format: OutputFormat) => void;
+  formats: readonly T[];
+  /** The format's name as the option shows it. */
+  name: (format: T) => string;
+  get: () => T;
+  set: (format: T) => void;
 }): HTMLElement {
   const wrap = document.createElement('span');
   wrap.className = 'format-select';
@@ -108,14 +121,13 @@ export function createFormatSelect(options: {
   select.id = options.id;
   select.className = 'format-select__control';
   for (const id of options.formats) {
-    const meta = FORMATS.find((f) => f.id === id);
     const el = document.createElement('option');
     el.value = id;
-    el.textContent = meta?.label ?? id;
+    el.textContent = options.name(id);
     if (id === options.get()) el.selected = true;
     select.appendChild(el);
   }
-  select.addEventListener('change', () => options.set(select.value as OutputFormat));
+  select.addEventListener('change', () => options.set(select.value as T));
 
   onSettingsChange(() => {
     const value = options.get();
@@ -174,6 +186,12 @@ export function createCopyControls(editor: EditorController): HTMLElement {
 const COPY_STATUS_TIMEOUT_MS = 3000;
 /** Longer results stay longer: this much reading time for each character. */
 const STATUS_MS_PER_CHARACTER = 70;
+/**
+ * A done result also clears when the user scrolls or acts, but not within
+ * this long of showing: the step that reported it may still be scrolling
+ * the panel or releasing its key.
+ */
+const STATUS_SETTLE_MS = 500;
 
 /** Name a copy format in the user's terms. */
 function formatName(format: OutputFormat): string {
@@ -188,27 +206,79 @@ function formatName(format: OutputFormat): string {
  * so a screen reader would otherwise hear it twice. The line clears after
  * {@link COPY_STATUS_TIMEOUT_MS} or as soon as the equation changes,
  * whichever comes first, so a stale "Copied" never sits under new content.
+ * A done result also clears when the user scrolls, clicks or types, so it
+ * never lingers over what they turned to next; the live region keeps its
+ * words, so clearing the line never cuts a screen reader short.
  */
 export function createCopyStatus(editor: EditorController): HTMLElement {
   const element = document.createElement('p');
   element.className = 'actions-bar__status';
   element.setAttribute('aria-hidden', 'true');
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let settle: ReturnType<typeof setTimeout> | undefined;
+
+  // Scroll does not bubble, so the listener captures it from any scroller.
+  const onMove = (event: Event): void => {
+    if (event instanceof KeyboardEvent && ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
+    idle();
+  };
+  const listen = (on: boolean): void => {
+    const method = on ? 'addEventListener' : 'removeEventListener';
+    for (const type of ['scroll', 'pointerdown', 'keydown']) document[method](type, onMove, true);
+  };
 
   const idle = (): void => {
     clearTimeout(timer);
+    clearTimeout(settle);
     timer = undefined;
+    listen(false);
     element.textContent = '';
     element.hidden = true;
     element.classList.remove('actions-bar__status--done', 'actions-bar__status--error');
   };
   const show = (text: string, kind: 'done' | 'error'): void => {
     clearTimeout(timer);
-    element.textContent = text;
+    clearTimeout(settle);
+    listen(false);
+    // A result in two sentences leads with what happened and then names the
+    // next step; the first sentence is set in bold so it reads at a glance.
+    // The words are one inline run in one box, so the line wraps as a
+    // paragraph beside the mark rather than as two columns.
+    const [, first, rest] = /^(.+?\.)\s+(.+)$/s.exec(text) ?? [];
+    const words = document.createElement('span');
+    words.className = 'actions-bar__status-words';
+    let lead: HTMLElement = words;
+    let next: HTMLElement | null = null;
+    if (first && rest) {
+      lead = document.createElement('strong');
+      lead.className = 'actions-bar__status-lead';
+      lead.textContent = first;
+      next = document.createElement('span');
+      next.className = 'actions-bar__status-next';
+      next.textContent = rest;
+      words.append(lead, ' ', next);
+    } else {
+      words.textContent = text;
+    }
+    element.replaceChildren(words);
     element.hidden = false;
+    element.classList.remove('actions-bar__status--wrap');
     element.classList.toggle('actions-bar__status--done', kind === 'done');
     element.classList.toggle('actions-bar__status--error', kind === 'error');
+    // The line under the actions is one line tall, so a result never moves
+    // the tabs. A done result whose next step does not fit beside it shows
+    // the result alone (the live region still says both); a result that
+    // does not fit at all, or an error, which is all instruction, wraps
+    // instead and takes the room it needs while it shows.
+    const leadOverflows = lead !== words && lead.getBoundingClientRect().width > words.clientWidth + 1;
+    const cutShort = words.scrollHeight > words.clientHeight + 1;
+    const clipped = leadOverflows || (cutShort && (kind === 'error' || lead === words));
+    element.classList.toggle('actions-bar__status--wrap', clipped);
+    // A next step that dropped below the line leaves the line, so the
+    // result's surface ends where its words do.
+    if (!clipped && next !== null && next.offsetTop > lead.offsetTop) next.hidden = true;
     timer = setTimeout(idle, Math.max(COPY_STATUS_TIMEOUT_MS, text.length * STATUS_MS_PER_CHARACTER));
+    if (kind === 'done') settle = setTimeout(() => listen(true), STATUS_SETTLE_MS);
   };
 
   idle();
@@ -216,7 +286,7 @@ export function createCopyStatus(editor: EditorController): HTMLElement {
     if (timer !== undefined) idle();
   });
 
-  setResultDisplay(show);
+  setResultDisplay(show, idle);
   return element;
 }
 
@@ -238,17 +308,36 @@ async function copyEquation(
   trigger?: HTMLElement,
   format: OutputFormat = getSettings().copyFormat,
 ): Promise<void> {
+  const meta = FORMATS.find((f) => f.id === format);
+  await copyAndReport(editor, meta?.announceName ?? format, () => buildPayload(editor, format), trigger);
+}
+
+/**
+ * Copy what `build` makes from the equation and report the result, shown
+ * and spoken: "Copied as {name}. Paste into your document." Shared by the
+ * Copy buttons, Alt+C and the source view's Copy, so every copy reads the
+ * same. `trigger`, when given, gets focus back afterwards.
+ */
+export async function copyAndReport(
+  editor: EditorController,
+  name: string,
+  build: () => ClipboardPayload | Promise<ClipboardPayload>,
+  trigger?: HTMLElement,
+): Promise<void> {
   if (editor.isEmpty()) {
     const empty = 'Nothing to copy. The equation is empty.';
     report(empty, 'error');
     return;
   }
 
-  const meta = FORMATS.find((f) => f.id === format);
-
   try {
-    await copyToClipboard(buildPayload(editor, format));
-    const copied = `Copied as ${meta?.announceName ?? format}`;
+    const payload = await build();
+    if (!payload.plain) {
+      report(`${name} is not available.`, 'error');
+      return;
+    }
+    await copyToClipboard(payload);
+    const copied = `Copied as ${name}. Paste into your document.`;
     report(copied);
   } catch (error) {
     console.error('Copy failed:', error);

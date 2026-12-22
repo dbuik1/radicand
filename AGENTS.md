@@ -36,6 +36,11 @@ Hard invariants:
   the panel renders (also run as `postbuild`)
 - `npm run check:exports` – every exported value has an importer (also run
   by `typecheck`)
+- `npm run perf` – measures the built `dist/` at 1× and 4× CPU throttle:
+  time to a focused field, the longest task and slowest key while typing
+  straight after opening, fonts loaded before focus, the first symbol
+  search and draw recognition. `test:ext` fails if a task over 200 ms
+  blocks that early typing
 
 Editor behaviours (autocomplete, deletion, navigation, matrix keys in
 `src/sidepanel/editor/`) are heavily interlocking and have regressed each

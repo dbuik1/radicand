@@ -278,6 +278,7 @@ const STRUCTURAL = [
   ['\\begin{vmatrix}#?&#?\\\\#?&#?\\end{vmatrix}', '|∷|', 'determinant; matrix with bars'],
   ['\\begin{pmatrix}#?\\\\#?\\end{pmatrix}', '(⋮)', 'column vector'],
   ['\\begin{cases}#?&#?\\\\#?&#?\\end{cases}', '{⋮', 'cases; piecewise function'],
+  ['\\begin{aligned}#?&=#?\\\\&=#?\\end{aligned}', '⋮=', 'aligned equations; align; lines of working'],
   ['\\operatorname{#?}', 'fn', 'named operator; upright function name'],
   ['\\text{#?}', 'abc', 'text inside maths; words'],
   ['\\xrightarrow{#?}', '→', 'labelled arrow; maps to with label'],
@@ -310,7 +311,7 @@ for (const line of uni.split('\n')) {
   // supports many of them). Skip anything the user can simply type – plain
   // ASCII letters, digits and punctuation (escaped or not) would bury real
   // results, and `~` is an invisible non-breaking space. Calligraphic
-  // letters insert as \mathscr, not \mathcal: MathLive 0.110 loses
+  // letters insert as \mathscr, not \mathcal: MathLive 0.111 loses
   // \mathcal's style in the MathML export while \mathscr survives (see
   // src/sidepanel/editor/styling.ts).
   const command = (latexField.trim() || unicodeMathField.trim()).replace(
@@ -442,7 +443,96 @@ const DISPLAY_NAME_OVERRIDES = new Map([
   ['\\longmapsto', 'long maps to'],
   ['\\cdots', 'three dots, centred'],
   ['\\amalg', 'amalgamation'],
+  // Symbols the dataset gives one shared leading phrase ("succeeds" for ≻,
+  // ≽, ≿ and ⋩): each needs a name of its own, or the list shows the same
+  // label twice and a listener hears two identical options.
+  ['\\mapsfrom', 'maps from'],
+  ['\\varnothing', 'empty set, slashed zero'],
+  ['\\circeq', 'ring equals'],
+  ['\\veebar', 'exclusive or'],
+  ['\\varointclockwise', 'clockwise contour integral'],
+  ['\\ointctrclockwise', 'anticlockwise contour integral'],
+  // The bare large operators: the templates with limits own the plain
+  // names ("integral", "sum"), and "operator" says nothing to a listener.
+  ['\\int', 'integral sign'],
+  ['\\iint', 'double integral sign'],
+  ['\\iiint', 'triple integral sign'],
+  ['\\oint', 'contour integral sign'],
+  ['\\oiint', 'double contour integral'],
+  ['\\oiiint', 'triple contour integral'],
+  ['\\sum', 'summation sign'],
+  ['\\prod', 'product sign'],
+  ['\\coprod', 'coproduct sign'],
+  ['\\hslash', 'planck constant over two pi, slashed'],
+  ['\\backsimeq', 'reverse similar or equal'],
+  ['\\eqsim', 'equals or similar'],
+  ['\\doteq', 'equals with dot above'],
+  ['\\Doteq', 'equals with dots'],
+  ['\\doteqdot', 'equals with dots'],
+  ['\\fallingdotseq', 'equals with falling dots'],
+  ['\\risingdotseq', 'equals with rising dots'],
+  ['\\eqqcolon', 'equals colon'],
+  ['\\approxeq', 'approximate or equal'],
+  ['\\bumpeq', 'bumpy equals, single bump'],
+  ['\\triangleq', 'delta equals'],
+  ['\\leqq', 'less than or equal, double line'],
+  ['\\lneqq', 'less than, not equal, double line'],
+  ['\\lesssim', 'less than or similar'],
+  ['\\lessgtr', 'less than or greater than'],
+  ['\\lesseqgtr', 'less, equal or greater'],
+  ['\\lnsim', 'less than, not similar'],
+  ['\\geqq', 'greater than or equal, double line'],
+  ['\\gneqq', 'greater than, not equal, double line'],
+  ['\\gtrsim', 'greater than or similar'],
+  ['\\gtrless', 'greater than or less than'],
+  ['\\gtreqless', 'greater, equal or less'],
+  ['\\gnsim', 'greater than, not similar'],
+  ['\\preceq', 'precedes or equal'],
+  ['\\preccurlyeq', 'precedes or equal, curly'],
+  ['\\precsim', 'precedes or similar'],
+  ['\\precnsim', 'precedes, not similar'],
+  ['\\succeq', 'succeeds or equal'],
+  ['\\succcurlyeq', 'succeeds or equal, curly'],
+  ['\\succsim', 'succeeds or similar'],
+  ['\\succnsim', 'succeeds, not similar'],
+  ['\\nsucc', 'does not succeed'],
+  ['\\nsucceq', 'does not succeed or equal'],
+  ['\\nsubset', 'not a subset'],
+  ['\\nsubseteq', 'not a subset or equal'],
+  ['\\nsupset', 'not a superset'],
+  ['\\nsupseteq', 'not a superset or equal'],
+  ['\\subset', 'subset'],
+  ['\\subseteq', 'subset or equal'],
+  ['\\varsubsetneq', 'subset, not equal, variant'],
+  ['\\supset', 'superset'],
+  ['\\supseteq', 'superset or equal'],
+  ['\\supsetneq', 'superset, not equal'],
+  ['\\sqsubset', 'square subset'],
+  ['\\sqsubseteq', 'square subset or equal'],
+  ['\\sqsupset', 'square superset'],
+  ['\\sqsupseteq', 'square superset or equal'],
+  ['\\nvdash', 'does not prove'],
+  ['\\nvDash', 'not true'],
+  ['\\vartriangleright', 'contains as normal subgroup'],
+  ['\\trianglerighteq', 'contains as normal subgroup or equal'],
+  ['\\unrhd', 'contains as normal subgroup or equal'],
+  ['\\unlhd', 'normal subgroup or equal'],
+  ['\\rhd', 'right-pointing triangle'],
+  ['\\blacktriangleright', 'filled right-pointing triangle'],
+  ['\\blacktriangleleft', 'filled left-pointing triangle'],
+  ['\\ltimes', 'left closed times'],
+  ['\\rtimes', 'right closed times'],
+  ['\\curlyeqprec', 'equal or precedes'],
+  ['\\curlyeqsucc', 'equal or succeeds'],
+  ['\\ntriangleleft', 'not a normal subgroup of'],
+  ['\\ntrianglelefteq', 'not a normal subgroup or equal'],
+  ['\\ntriangleright', 'does not contain as normal subgroup'],
+  ['\\ntrianglerighteq', 'does not contain as normal subgroup or equal'],
+  ['\\mathbb{\\Sigma}', 'double-struck sum'],
 ]);
+// Names are shown as written, so an apostrophe is the typographic one.
+for (const entry of entries) entry.d = entry.d.replaceAll("'", '’');
+
 let overridden = 0;
 for (const entry of entries) {
   const override = DISPLAY_NAME_OVERRIDES.get(entry.c);

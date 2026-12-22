@@ -1,11 +1,11 @@
 /**
  * Draw-to-find: sketch a symbol with a pointer and insert one of the
  * closest matches – for when you know what a symbol looks like but not its
- * name. The Draw tab of the workspace
- * shows a drawing surface with Undo/Clear controls and a ranked candidate
- * list; the text search remains the keyboard-equivalent route to every
- * symbol, and a "Search instead" control beside Undo and Clear hands over
- * to it at any time, ink or no ink.
+ * name. The Draw tab of the workspace shows a drawing surface, one row of
+ * Undo stroke, Clear drawing and Search instead under it, and a row of
+ * ranked candidate tiles; the text search remains the keyboard-equivalent
+ * route to every symbol, and Search instead hands over to it at any time,
+ * ink or no ink.
  *
  * The recogniser and its prototype drawings (src/sidepanel/draw/, distilled
  * from the Detexify dataset) live in a module worker that starts on first
@@ -15,19 +15,25 @@
  * Accessibility: the surface itself is a pointer gesture area (focusable,
  * described, but not keyboard-drawable – the search is the documented
  * alternative); every control around it is a native button; candidates are
- * one Tab stop with roving tabindex like the palette grid; the status line
- * is the aria-live region, so what sighted users read is what gets
- * announced (with a visually-hidden suffix where the announcement needs a
- * fact the layout carries some other way). It is handed back separately so
- * the workspace can seat it in the mode header, under the title.
+ * one Tab stop with roving tabindex like the palette grid. The status line
+ * is the aria-live region, under the controls so a line of text arriving
+ * mid-drawing never moves the surface under the pen. While candidates
+ * show, the caption under the tiles names the chosen one and the status
+ * line steps off screen: it would repeat that name. It still announces,
+ * with a visually-hidden suffix where the words need a fact the layout
+ * carries some other way.
  */
 import type { EditorController } from './editor';
 import { addRecent } from './recent';
+import { evenGlyphSize, writeGlyph } from './glyph';
 import { SEARCH_SHORTCUT_LABEL } from './shortcut-labels';
 import { onSettingsChange } from './settings';
 import type { Stroke } from './draw/recogniser';
 import type { DrawCandidate, DrawRecognition } from './draw/templates';
 import type { DrawRecogniser } from './draw/recognition-client';
+
+/** Strokes can never match while the recogniser is down; the text search still works. */
+const UNAVAILABLE = `Drawing recognition is unavailable – search by name instead (${SEARCH_SHORTCUT_LABEL})`;
 
 let recogniserPromise: Promise<DrawRecogniser | null> | null = null;
 
@@ -45,7 +51,7 @@ function loadRecogniser(): Promise<DrawRecogniser | null> {
 export interface DrawToFind {
   /** The draw region: surface, controls and candidates. */
   region: HTMLElement;
-  /** The live status line, for the mode header. */
+  /** The live status line, inside the region above the candidates. */
   status: HTMLElement;
   /** Warm the recogniser and size the canvas – call when the mode shows. */
   open: () => void;
@@ -75,16 +81,15 @@ export function createDrawToFind(
   surface.className = 'draw-find__surface';
   surface.tabIndex = 0;
   surface.setAttribute('role', 'img');
-  surface.setAttribute('aria-label', 'Drawing area');
+  // Named by the words the empty surface shows, so what a screen reader
+  // hears on arrival matches what is on screen.
+  surface.setAttribute('aria-label', 'Draw a symbol');
 
   const canvas = document.createElement('canvas');
   canvas.className = 'draw-find__canvas';
 
-  // The caption inside the empty surface is also the surface's accessible
-  // description, so what a screen reader hears on arrival is what the
-  // caption says – including the keyboard route to the text search. It is
-  // out of the reading order itself (the description already carries it)
-  // and stays the description after ink hides it.
+  // The caption inside the empty surface repeats the surface's name, so it
+  // is out of the reading order.
   const hint = document.createElement('div');
   hint.className = 'draw-find__hint';
   hint.id = 'draw-hint';
@@ -106,22 +111,27 @@ export function createDrawToFind(
   const clearBtn = document.createElement('button');
   clearBtn.type = 'button';
   clearBtn.className = 'btn btn--secondary btn--slim';
-  clearBtn.textContent = 'Clear';
+  clearBtn.textContent = 'Clear drawing';
   clearBtn.disabled = true;
   // Always offered, never disabled: it is the keyboard route out of a mode
   // whose surface only a pointer can use.
   const searchInsteadBtn = document.createElement('button');
   searchInsteadBtn.type = 'button';
-  searchInsteadBtn.className = 'btn btn--secondary btn--slim draw-find__search-instead';
+  searchInsteadBtn.className = 'btn btn--ghost btn--slim draw-find__search-instead';
   searchInsteadBtn.title = `Search symbols by name (${SEARCH_SHORTCUT_LABEL})`;
+  // The key is in the tooltip and the keyboard shortcuts list; drawn on
+  // the button it would make the label too long for a slim button.
   const searchInsteadKey = document.createElement('kbd');
+  searchInsteadKey.className = 'visually-hidden';
   searchInsteadKey.setAttribute('aria-hidden', 'true');
-  searchInsteadKey.textContent = SEARCH_SHORTCUT_LABEL;
+  // The space before the key is in the hidden text, so the label keeps no
+  // trailing gap while a description still reads "Search instead Ctrl+/".
+  searchInsteadKey.textContent = ` ${SEARCH_SHORTCUT_LABEL}`;
   searchInsteadBtn.append('Search instead', searchInsteadKey);
   // The surface cannot be drawn on from the keyboard, so its description
   // ends with the way to search by name instead.
   searchInsteadBtn.id = 'draw-search-instead';
-  surface.setAttribute('aria-describedby', `${hint.id} ${searchInsteadBtn.id}`);
+  surface.setAttribute('aria-describedby', searchInsteadBtn.id);
   controls.append(undoBtn, clearBtn, searchInsteadBtn);
 
   // The visible status line doubles as the live region: what sighted users
@@ -148,13 +158,27 @@ export function createDrawToFind(
     status.classList.toggle('draw-find__status--strong', strong);
   };
 
+  // Glyph tiles in one row, so every match is in view under the surface
+  // in a 760px panel; the caption below names the chosen tile.
   const listbox = document.createElement('ul');
   listbox.className = 'draw-find__list';
   listbox.setAttribute('role', 'listbox');
   listbox.setAttribute('aria-label', 'Drawing matches');
+  listbox.setAttribute('aria-orientation', 'horizontal');
   listbox.hidden = true;
 
-  region.append(surface, controls, listbox);
+  // The options carry their own names, so the caption is for the eye only.
+  const caption = document.createElement('p');
+  caption.className = 'draw-find__caption';
+  caption.setAttribute('aria-hidden', 'true');
+  caption.hidden = true;
+  const captionName = document.createElement('span');
+  captionName.className = 'draw-find__name';
+  const captionCmd = document.createElement('code');
+  captionCmd.className = 'draw-find__cmd';
+  caption.append(captionName, captionCmd);
+
+  region.append(surface, controls, status, listbox, caption);
 
   // ------------------------------------------------------------- ink state
   const strokes: Stroke[] = [];
@@ -241,8 +265,22 @@ export function createDrawToFind(
 
   const clearResults = (): void => {
     listbox.hidden = true;
+    caption.hidden = true;
+    status.classList.remove('draw-find__status--offscreen');
     listbox.replaceChildren();
     shownCandidates = [];
+  };
+
+  /** Name the candidate in the caption under the tiles. */
+  const showCaption = (candidate: DrawCandidate | undefined): void => {
+    if (!candidate) return;
+    captionName.textContent = candidate.name;
+    captionCmd.textContent = candidate.latex;
+  };
+  /** The candidate the caption names when no pointer rests on a tile. */
+  const selectedCandidate = (): DrawCandidate | undefined => {
+    const options = [...listbox.querySelectorAll<HTMLLIElement>('[role="option"]')];
+    return shownCandidates[options.findIndex((option) => option.tabIndex === 0)];
   };
 
   /** Back to the empty state (ink gone, hint back, results gone). */
@@ -269,6 +307,7 @@ export function createDrawToFind(
     options[to]!.tabIndex = 0;
     options[to]!.setAttribute('aria-selected', 'true');
     options[to]!.focus();
+    showCaption(shownCandidates[to]);
   };
 
   listbox.addEventListener('keydown', (event: KeyboardEvent) => {
@@ -276,10 +315,14 @@ export function createDrawToFind(
     const active = options.findIndex((option) => option.tabIndex === 0);
     if (active === -1) return;
     let target: number | null = null;
+    // The tiles run left to right; the vertical arrows walk them too, as
+    // they would a list.
     switch (event.key) {
+      case 'ArrowRight':
       case 'ArrowDown':
         target = Math.min(active + 1, options.length - 1);
         break;
+      case 'ArrowLeft':
       case 'ArrowUp':
         target = Math.max(active - 1, 0);
         break;
@@ -315,7 +358,9 @@ export function createDrawToFind(
     const { candidates, matches, confident } = recognition;
     shownCandidates = candidates;
     if (candidates.length === 0) {
-      setStatus('No close match', { strong: true });
+      setStatus(`No close match – add a stroke, or search by name (${SEARCH_SHORTCUT_LABEL})`, {
+        strong: true,
+      });
       if (hadFocus) surface.focus();
       return;
     }
@@ -326,30 +371,26 @@ export function createDrawToFind(
       option.setAttribute('aria-selected', String(index === 0));
       option.classList.toggle('draw-find__option--best', index === 0);
       // Named by the description alone so the option reads the same as a
-      // search result; the command and glyph stay decorative.
+      // search result; the glyph stays decorative.
       option.setAttribute('aria-label', candidate.name);
       option.tabIndex = index === 0 ? 0 : -1;
 
       const glyph = document.createElement('span');
       glyph.className = 'draw-find__glyph';
       glyph.setAttribute('aria-hidden', 'true');
-      glyph.textContent = candidate.glyph;
+      writeGlyph(glyph, candidate.glyph);
 
-      const name = document.createElement('span');
-      name.className = 'draw-find__name';
-      name.textContent = candidate.name;
-
-      const command = document.createElement('span');
-      command.className = 'draw-find__cmd';
-      command.setAttribute('aria-hidden', 'true');
-      command.textContent = candidate.latex;
-
-      option.append(glyph, name, command);
+      option.append(glyph);
+      evenGlyphSize(glyph, candidate.glyph);
       // Keep the caret in the maths field: a click must not move focus first.
       option.addEventListener('mousedown', (event) => event.preventDefault());
       option.addEventListener('click', () => insertCandidate(candidate));
+      // A tile under the pointer names itself; leaving it names the chosen one.
+      option.addEventListener('pointerenter', () => showCaption(candidate));
+      option.addEventListener('pointerleave', () => showCaption(selectedCandidate()));
       listbox.appendChild(option);
     });
+    showCaption(candidates[0]);
 
     const best = candidates[0]!;
     // Early on, nudge towards more strokes; once the drawing is committed
@@ -363,6 +404,8 @@ export function createDrawToFind(
       });
     }
     listbox.hidden = false;
+    caption.hidden = false;
+    status.classList.add('draw-find__status--offscreen');
     if (hadFocus) {
       const first = listbox.querySelector<HTMLLIElement>('[role="option"]');
       first?.focus();
@@ -374,7 +417,7 @@ export function createDrawToFind(
     const recogniser = await load();
     if (generation !== recogniseGeneration) return; // drawing changed or closed
     if (recogniser === null) {
-      setStatus('Drawing recognition is unavailable.');
+      setStatus(UNAVAILABLE);
       return;
     }
     if (strokes.length === 0) {
@@ -390,7 +433,7 @@ export function createDrawToFind(
       renderCandidates(result);
     } catch (error) {
       console.error('Draw-to-find is unavailable:', error);
-      if (generation === recogniseGeneration) setStatus('Drawing recognition is unavailable.');
+      if (generation === recogniseGeneration) setStatus(UNAVAILABLE);
     }
   };
 
