@@ -203,11 +203,14 @@ the panel's buttons and keys.
 
 ## 7. Hear the equation
 
-**Read aloud** reads the equation in a voice installed on your computer,
-and turns into **Stop reading** while it plays. Chrome's online voices, the
-ones named *Google …*, send what they read to Google, so Read aloud never
-uses them. The rules that turn maths into words
-come from the Speech Rule Engine, and Settings › Speech chooses between two
+**Read aloud** reads the equation, and turns into **Stop reading** while it
+plays. In version 1.2.0 and earlier, it can use one of Chrome's online
+voices. An online voice sends the words being read over the internet to the
+company that provides the voice. Those versions pick the voice by
+themselves, so they can use an online voice without you choosing it. From
+version 1.3.0, Radicand speaks only with voices installed on your computer.
+
+The rules that turn maths into words come from the Speech Rule Engine, and Settings › Speech chooses between two
 styles:
 
 - **ClearSpeak** reads maths the way a teacher would say it aloud.
@@ -219,7 +222,7 @@ equation, and the maths in formula names. In the first moment after the
 panel opens, before the speech rules have loaded, those use MathLive's
 simpler wording.
 
-Settings › Speech also sets the **Voice**, from the voices installed on
+From version 1.3.0, Settings › Speech also sets the **Voice**, from the voices installed on
 your computer, and the **Speaking rate**, from 0.5 to 2 times normal speed,
 as a slider or a typed number. *Automatic* picks an English voice that
 matches the browser's language. If your computer has no voice of its own,
@@ -468,8 +471,8 @@ the panel down to 320 pixels wide.
 and Copy LaTeX for text editors. Some programs need *Paste* rather
 than *Paste as plain text*.
 
-**Nothing is spoken.** Read aloud uses only voices installed on your
-computer. If there are none, the line under the buttons says *No voice
+**Nothing is spoken.** From version 1.3.0, Read aloud uses only voices
+installed on your computer. If there are none, the line under the buttons says *No voice
 installed*; add one in the system's speech settings. If sound is off, it says *Speech could not play*; turn the sound
 on.
 
