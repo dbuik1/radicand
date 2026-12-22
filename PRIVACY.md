@@ -8,8 +8,9 @@ author. Everything it needs ships inside the extension.
 
 In version 1.2.0 and earlier, Read aloud and the equation field's own
 speech shortcuts can use one of Chrome's online voices. An online voice
-sends the words being read to Google. Radicand picks the voice by itself in
-these versions, so it can be an online one without you choosing it.
+sends the words being read over the internet to the company that provides
+the voice. Radicand picks the voice by itself in these versions, so it can
+be an online one without you choosing it.
 
 From version 1.3.0, Radicand speaks only with voices installed on your
 computer.
