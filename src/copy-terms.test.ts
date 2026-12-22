@@ -10,9 +10,11 @@ import { join, relative } from 'node:path';
  */
 const ROOT = join(__dirname, '..');
 
+// PRIVACY.md is the store listing's privacy page, so it describes the
+// published version and keeps that version's names. Add it here again when
+// the page is updated for 1.3.0.
 const DOCS = [
   'README.md',
-  'PRIVACY.md',
   'PRODUCT.md',
   'docs/user-guide.md',
   'docs/store/listing.md',
