@@ -1,19 +1,25 @@
 # Privacy policy
 
-Radicand collects no personal data. It has no accounts, no
-analytics and no advertising, and it makes no network requests: everything
-it needs ships inside the extension.
+Radicand collects no personal data. It has no accounts, no analytics and
+no advertising. It has no server of its own and sends nothing to its
+author. Everything it needs ships inside the extension.
 
-Read aloud uses only the voices installed on your computer. Chrome's
-online voices send the text they read to Google, so Radicand does not use
-them.
+## Speech
+
+In version 1.2.0 and earlier, Read aloud and the equation field's own
+speech shortcuts can use one of Chrome's online voices. An online voice
+sends the words being read to Google. Radicand picks the voice by itself in
+these versions, so it can be an online one without you choosing it.
+
+From version 1.3.0, Radicand speaks only with voices installed on your
+computer.
 
 ## What it stores
 
 Radicand keeps the following in the extension's own storage:
 
 - **Your library** of saved formulae and your **custom shortcuts**.
-- The **symbols you used most recently**, for the Recent category.
+- The **symbols you used most recently**.
 - Your **settings**, such as theme, text size and which parts of the
   interface are shown.
 - The **size and position of the pop-out window**, so it reopens where you
